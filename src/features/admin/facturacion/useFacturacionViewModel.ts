@@ -401,8 +401,9 @@ export const useFacturacionViewModel = () => {
             : (comprobanteInicialConfigurado
                 ? comprobanteInicialConfigurado.comprobante
                 : (receipt === ""
-                    ? (tipoEmpresa === "INFORMAL" ? "TICKET" : "FACTURA")
-                    : receipt.toUpperCase())));
+                    ? (tipoEmpresa === "INFORMAL" ? "TICKET" : (esRUS ? "BOLETA" : "FACTURA"))
+                    // RUS no emite Factura: si la última venta quedó en Factura, Boleta.
+                    : (esRUS && receipt.toUpperCase() === "FACTURA" ? "BOLETA" : receipt.toUpperCase()))));
 
     const [paymentMethod, setPaymentMethod] = useState<string>('Efectivo');
     const [isMixedPayment, setIsMixedPayment] = useState<boolean>(false);

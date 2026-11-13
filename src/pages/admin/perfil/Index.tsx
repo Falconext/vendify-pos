@@ -13,6 +13,7 @@ import MediosDePagoConfig from '@/pages/admin/empresa/MediosDePagoConfig';
 import ShalomProConexion from '@/components/ShalomProConexion';
 import OlvaConfiguracion from '@/components/OlvaConfiguracion';
 import { FechaAnteriorSerieToggle } from './FechaAnteriorSerieToggle';
+import { comprobanteDefaultEfectivo, esRegimenRus } from '@/features/admin/perfil/credencialesSunat';
 
 const ACCENT = 'var(--accent, #7551FF)';
 
@@ -781,9 +782,10 @@ export default function PerfilIndex() {
                                             { value: 'MANTENER_ULTIMO', titulo: 'Mantener el de la venta anterior', detalle: 'Si se emitió una boleta, la siguiente venta también empieza en boleta. Ideal si casi siempre emites el mismo comprobante.' },
                                             { value: 'NOTA_DE_VENTA', titulo: 'Siempre Nota de Venta', detalle: 'Cada venta empieza en Nota de Venta; si el cliente pide Boleta o Factura se cambia solo para esa venta y luego vuelve a Nota de Venta.' },
                                             { value: 'BOLETA', titulo: 'Siempre Boleta', detalle: 'Cada venta empieza en Boleta electrónica.' },
-                                            ...(String((perfil.empresa as any).regimenTributario || '').toUpperCase() === 'RUS' ? [] : [{ value: 'FACTURA', titulo: 'Siempre Factura', detalle: 'Cada venta empieza en Factura electrónica.' }]),
+                                            ...(esRegimenRus(perfil.empresa.regimenTributario) ? [] : [{ value: 'FACTURA', titulo: 'Siempre Factura', detalle: 'Cada venta empieza en Factura electrónica.' }]),
                                         ] as { value: 'MANTENER_ULTIMO' | 'NOTA_DE_VENTA' | 'BOLETA' | 'FACTURA'; titulo: string; detalle: string }[]).map((opt) => {
-                                            const activo = String((perfil.empresa as any).posComprobanteDefault || 'MANTENER_ULTIMO') === opt.value;
+                                            // RUS con "Siempre Factura" guardado de antes: el POS arranca en Boleta.
+                                            const activo = comprobanteDefaultEfectivo((perfil.empresa as any).posComprobanteDefault, perfil.empresa.regimenTributario) === opt.value;
                                             return (
                                                 <label key={opt.value} className={`flex items-start gap-3 rounded-lg border p-3 cursor-pointer transition-colors ${activo ? 'border-violet-400 bg-white dark:bg-slate-900' : 'border-gray-200 dark:border-slate-700 hover:border-violet-300'}`}>
                                                     <input
@@ -1036,14 +1038,16 @@ export default function PerfilIndex() {
                                                 type="text"
                                                 className="px-3 py-2 text-sm rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
                                                 placeholder="Client ID"
+                                                autoComplete="off"
                                                 value={sunatClientIdInput ?? (perfil.empresa.sunatClientId ?? '')}
                                                 onChange={e => setSunatClientIdInput(e.target.value)}
                                             />
                                             <input
                                                 type="password"
                                                 className="px-3 py-2 text-sm rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
-                                                placeholder="Client Secret"
-                                                value={sunatClientSecretInput ?? (perfil.empresa.sunatClientSecret ?? '')}
+                                                autoComplete="new-password"
+                                                placeholder={perfil.empresa.tieneSunatClientSecret ? 'Client Secret (guardado — escribe para cambiarlo)' : 'Client Secret'}
+                                                value={sunatClientSecretInput ?? ''}
                                                 onChange={e => setSunatClientSecretInput(e.target.value)}
                                             />
                                         </div>
@@ -1051,7 +1055,7 @@ export default function PerfilIndex() {
                                             disabled={vm.savingSunatValidez || (sunatClientIdInput === null && sunatClientSecretInput === null)}
                                             onClick={() => vm.handleSunatValidezSave(
                                                 sunatClientIdInput ?? (perfil.empresa.sunatClientId ?? ''),
-                                                sunatClientSecretInput ?? (perfil.empresa.sunatClientSecret ?? ''),
+                                                sunatClientSecretInput ?? '',
                                                 () => { setSunatClientIdInput(null); setSunatClientSecretInput(null); },
                                             )}
                                             className="mt-2 px-3 py-2 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold rounded-xl transition-colors"
@@ -1074,13 +1078,15 @@ export default function PerfilIndex() {
                                                     type="text"
                                                     className="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
                                                     placeholder="Client ID del SIRE"
-                                                    value={sireClientIdInput ?? (vm.sireEstado?.clientId ?? '')}
+                                                    autoComplete="off"
+                                                    value={sireClientIdInput ?? (vm.sireEstado?.clientId ?? perfil.empresa.sireClientId ?? '')}
                                                     onChange={e => setSireClientIdInput(e.target.value)}
                                                 />
                                                 <input
                                                     type="password"
                                                     className="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
-                                                    placeholder="Client Secret del SIRE"
+                                                    autoComplete="new-password"
+                                                    placeholder={perfil.empresa.tieneSireClientSecret ? 'Client Secret del SIRE (guardado — escribe para cambiarlo)' : 'Client Secret del SIRE'}
                                                     value={sireSecretInput}
                                                     onChange={e => setSireSecretInput(e.target.value)}
                                                 />
@@ -1088,12 +1094,14 @@ export default function PerfilIndex() {
                                                     type="text"
                                                     className="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
                                                     placeholder="Usuario SOL"
-                                                    value={sireUsuarioInput ?? (vm.sireEstado?.usuarioSol ?? '')}
+                                                    autoComplete="off"
+                                                    value={sireUsuarioInput ?? (vm.sireEstado?.usuarioSol ?? perfil.empresa.sireUsuarioSol ?? '')}
                                                     onChange={e => setSireUsuarioInput(e.target.value)}
                                                 />
                                                 <input
                                                     type="password"
                                                     className="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                                                    autoComplete="new-password"
                                                     placeholder={vm.sireEstado?.configurado ? 'Clave SOL (guardada — escribe para cambiarla)' : 'Clave SOL'}
                                                     value={sireClaveInput}
                                                     onChange={e => setSireClaveInput(e.target.value)}
@@ -1103,9 +1111,9 @@ export default function PerfilIndex() {
                                                 <button
                                                     disabled={vm.savingSire}
                                                     onClick={() => vm.handleSireSave({
-                                                        clientId: sireClientIdInput ?? (vm.sireEstado?.clientId ?? ''),
+                                                        clientId: sireClientIdInput ?? (vm.sireEstado?.clientId ?? perfil.empresa.sireClientId ?? ''),
                                                         clientSecret: sireSecretInput,
-                                                        usuarioSol: sireUsuarioInput ?? (vm.sireEstado?.usuarioSol ?? ''),
+                                                        usuarioSol: sireUsuarioInput ?? (vm.sireEstado?.usuarioSol ?? perfil.empresa.sireUsuarioSol ?? ''),
                                                         claveSol: sireClaveInput,
                                                     }).then(() => { setSireSecretInput(''); setSireClaveInput(''); })}
                                                     className="px-3 py-2 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition-colors"

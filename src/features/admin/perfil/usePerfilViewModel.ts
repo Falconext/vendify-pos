@@ -3,6 +3,7 @@ import { get, patch, post } from '@/utils/fetch';
 import useAlertStore from '@/zustand/alert';
 import useEmpresasStore from '@/zustand/empresas';
 import { useAuthStore } from '@/zustand/auth';
+import { payloadSire, payloadSunatValidez } from './credencialesSunat';
 import React from 'react';
 
 type WhatsAppProvider = 'PLATFORM' | 'EMPRESA' | 'DISABLED';
@@ -18,7 +19,7 @@ interface WhatsAppSettingsForm {
 interface PerfilData {
     id: number; nombre: string; email: string; rol: string; celular?: string; telefono?: string;
     empresaId: number; estado: string; fechaCreacion: string; fechaActualizacion: string;
-    empresa: { id: number; razonSocial: string; nombreComercial: string; paginaWeb?: string | null; direccion: string; logo?: string; ruc: string; tipoEmpresa: string; fechaCreacion: string; fechaActivacion?: string; fechaExpiracion?: string; usaCodigoBarrasManual?: boolean | null; usarPrecioLoteFefo?: boolean | null; permitirVentaSinStock?: boolean | null; leyAmazonia?: boolean | null; cobranzaCampo?: boolean | null; mostrarQrSunat?: boolean | null; formatoImpresionDefault?: string | null; imprimirAutomatico?: boolean | null; permitirFechaAnteriorEnSerie?: boolean | null; mostrarMarcaSistema?: boolean | null; cotizMostrarEmail?: boolean | null; cotizMostrarCuentas?: boolean | null; cotizMostrarRazonSocial?: boolean | null; cotizMostrarDetraccion?: boolean | null; ticketLogoSize?: number | null; directorTecnico?: string | null; sunatClientId?: string | null; sunatClientSecret?: string | null; whatsappProvider?: WhatsAppProvider | null; whatsappPhoneNumberId?: string | null; whatsappBusinessId?: string | null; whatsappActivo?: boolean | null; whatsappApiTokenConfigured?: boolean; shalomEmail?: string | null; shalomConfigured?: boolean; rubro: { id: number; nombre: string; descripcion: string }; plan: { id: number; nombre: string; descripcion: string; costo: number; duracionDias: number; tipoFacturacion: string; esPrueba: boolean; activo: boolean; tieneGestionLotes: boolean }; departamento?: string; provincia?: string; distrito?: string; ubicacion?: { codigo: string; departamento: string; provincia: string; distrito: string } };
+    empresa: { id: number; razonSocial: string; nombreComercial: string; paginaWeb?: string | null; direccion: string; logo?: string; ruc: string; tipoEmpresa: string; fechaCreacion: string; fechaActivacion?: string; fechaExpiracion?: string; usaCodigoBarrasManual?: boolean | null; usarPrecioLoteFefo?: boolean | null; permitirVentaSinStock?: boolean | null; leyAmazonia?: boolean | null; cobranzaCampo?: boolean | null; mostrarQrSunat?: boolean | null; formatoImpresionDefault?: string | null; imprimirAutomatico?: boolean | null; permitirFechaAnteriorEnSerie?: boolean | null; mostrarMarcaSistema?: boolean | null; cotizMostrarEmail?: boolean | null; cotizMostrarCuentas?: boolean | null; cotizMostrarRazonSocial?: boolean | null; cotizMostrarDetraccion?: boolean | null; ticketLogoSize?: number | null; directorTecnico?: string | null; sunatClientId?: string | null; /** Nunca el valor real: el backend manda un marcador si hay uno guardado. */ sunatClientSecret?: string | null; tieneSunatClientSecret?: boolean; tieneSireClientSecret?: boolean; sireClientId?: string | null; sireUsuarioSol?: string | null; tieneSireClaveSol?: boolean; regimenTributario?: string | null; whatsappProvider?: WhatsAppProvider | null; whatsappPhoneNumberId?: string | null; whatsappBusinessId?: string | null; whatsappActivo?: boolean | null; whatsappApiTokenConfigured?: boolean; shalomEmail?: string | null; shalomConfigured?: boolean; rubro: { id: number; nombre: string; descripcion: string }; plan: { id: number; nombre: string; descripcion: string; costo: number; duracionDias: number; tipoFacturacion: string; esPrueba: boolean; activo: boolean; tieneGestionLotes: boolean }; departamento?: string; provincia?: string; distrito?: string; ubicacion?: { codigo: string; departamento: string; provincia: string; distrito: string } };
 }
 
 const whatsappFormFromPerfil = (perfil: PerfilData): WhatsAppSettingsForm => ({
@@ -442,13 +443,13 @@ export const usePerfilViewModel = () => {
         if (savingSunatValidez) return;
         try {
             setSavingSunatValidez(true);
-            await useEmpresasStore.getState().actualizarMiEmpresa({
-                sunatClientId: clientId,
-                sunatClientSecret: clientSecret,
-            } as any);
+            // El secret solo viaja si se escribió uno: vacío conserva el guardado
+            // (el backend nunca lo devuelve, así que no hay valor que reenviar).
+            const secret = clientSecret.trim();
+            await useEmpresasStore.getState().actualizarMiEmpresa(payloadSunatValidez(clientId, clientSecret) as any);
             setPerfil(prev => {
                 if (!prev) return prev;
-                return { ...prev, empresa: { ...prev.empresa, sunatClientId: clientId, sunatClientSecret: clientSecret } };
+                return { ...prev, empresa: { ...prev.empresa, sunatClientId: clientId, tieneSunatClientSecret: Boolean(prev.empresa.tieneSunatClientSecret || secret) } };
             });
             onDone?.();
             useAlertStore.getState().alert('Credenciales de Consulta de Validez SUNAT guardadas', 'success');
@@ -490,13 +491,20 @@ export const usePerfilViewModel = () => {
         if (savingSire) return;
         try {
             setSavingSire(true);
-            await useEmpresasStore.getState().actualizarMiEmpresa({
-                sireClientId: datos.clientId.trim(),
-                sireClientSecret: datos.clientSecret.trim(),
-                sireUsuarioSol: datos.usuarioSol.trim(),
-                // Solo se manda si el usuario escribió una: vacío conserva la guardada.
-                ...(datos.claveSol ? { sireClaveSol: datos.claveSol } : {}),
-            } as any);
+            // Secret y clave SOL solo viajan si se escribieron: vacío conserva lo
+            // guardado (antes el secret vacío lo borraba).
+            const secret = datos.clientSecret.trim();
+            await useEmpresasStore.getState().actualizarMiEmpresa(payloadSire(datos) as any);
+            setPerfil(prev => (prev ? {
+                ...prev,
+                empresa: {
+                    ...prev.empresa,
+                    sireClientId: datos.clientId.trim() || null,
+                    sireUsuarioSol: datos.usuarioSol.trim() || null,
+                    tieneSireClientSecret: Boolean(prev.empresa.tieneSireClientSecret || secret),
+                    tieneSireClaveSol: Boolean(prev.empresa.tieneSireClaveSol || datos.claveSol),
+                },
+            } : prev));
             await cargarEstadoSire();
             useAlertStore.getState().alert('Credenciales del SIRE guardadas', 'success');
         } catch (error: any) {
