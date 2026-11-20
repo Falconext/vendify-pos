@@ -8,6 +8,7 @@ import { useModulosStore, IModulo } from '@/zustand/modulos';
 import useAlertStore from '@/zustand/alert';
 import { useSedesStore } from '@/zustand/sedes';
 import { useAuthStore } from '@/zustand/auth';
+import { alternarModulo, desdeAccesoCompleto } from '@/utils/permisosModulos';
 
 interface Props {
   isOpen: boolean;
@@ -107,34 +108,27 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
   };
 
   const handlePermisoToggle = (moduloId: string) => {
-    setFormData(prev => {
-      const nuevosPermisos = prev.permisos.includes(moduloId)
-        ? prev.permisos.filter(p => p !== moduloId)
-        : [...prev.permisos, moduloId];
-
-      // Si se deselecciona el módulo, quitar también sus submódulos
-      if (prev.permisos.includes(moduloId)) {
-        const modulo = modulos.find(m => m.codigo === moduloId);
-        const subIds = (modulo?.subModulos || []).map(s => s.id);
-        return {
-          ...prev,
-          permisos: nuevosPermisos,
-          subModuloIds: (prev.subModuloIds || []).filter(id => !subIds.includes(id)),
-        };
-      }
-
-      return { ...prev, permisos: nuevosPermisos };
-    });
+    const modulo = modulos.find(m => m.codigo === moduloId);
+    // Al desmarcar se quitan todos sus submódulos; al marcar, solo los del plan.
+    const subIds = formData.permisos.includes(moduloId)
+      ? (modulo?.subModulos || []).map(s => s.id)
+      : (modulo ? submodulosDelPlan(modulo).map((s: any) => s.id as number) : []);
+    setFormData(prev => ({ ...prev, ...alternarModulo(
+      { permisos: prev.permisos, subModuloIds: prev.subModuloIds || [] }, moduloId, subIds,
+    ) }));
   };
 
   const handleAccesoCompleto = () => {
     const tieneAccesoCompleto = formData.permisos.includes('*');
     if (tieneAccesoCompleto) {
-      // Al quitar acceso completo, pre-seleccionar todos los módulos individualmente
-      const todosLosCodigos = modulosParaPermisos
-        .map((m: any) => m.codigo)
-        .filter(Boolean) as string[];
-      setFormData(prev => ({ ...prev, permisos: todosLosCodigos }));
+      // Al quitar acceso completo queda todo marcado módulo por módulo, con
+      // sus submódulos: si no, los módulos salían marcados con 0 submódulos y
+      // el usuario dejaba de ver esas opciones del menú.
+      const todo = desdeAccesoCompleto(modulosParaPermisos.map((m: any) => ({
+        codigo: m.codigo as string,
+        subIds: submodulosDelPlan(m).map((s: any) => s.id as number),
+      })));
+      setFormData(prev => ({ ...prev, ...todo }));
     } else {
       setFormData(prev => ({ ...prev, permisos: ['*'], subModuloIds: prev.subModuloIds }));
     }
@@ -561,9 +555,17 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
                     {subActivos.length > 0 && (
                       <div className="flex items-center gap-2">
                         {tienePermiso && !tieneAccesoCompleto && (
-                          <span className="text-xs text-blue-600 font-medium">
-                            {subSeleccionados.length}/{subActivos.length} submódulos
-                          </span>
+                          // Con otros submódulos elegidos, un módulo sin ninguno
+                          // no muestra nada en el menú del usuario: se avisa.
+                          subSeleccionados.length === 0 && (formData.subModuloIds || []).length > 0 ? (
+                            <span className="text-xs text-amber-600 font-medium" title="Elige al menos un submódulo o el usuario no verá este módulo">
+                              0/{subActivos.length} · no verá nada
+                            </span>
+                          ) : (
+                            <span className="text-xs text-blue-600 font-medium">
+                              {subSeleccionados.length}/{subActivos.length} submódulos
+                            </span>
+                          )
                         )}
                         <button
                           type="button"
