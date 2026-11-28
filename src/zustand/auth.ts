@@ -5,6 +5,7 @@ import { IUser, ISede } from "../interfaces/auth";
 import useAlertStore from "./alert";
 import { devtools } from "zustand/middleware";
 import { BRAND } from "@/lib/branding";
+import { sedeParaRetomar } from "./sede-activa";
 
 export interface IAuthState {
   auth: IUser | null;
@@ -38,6 +39,13 @@ export const useAuthStore = create<IAuthState>()(
       } catch {
         return null;
       }
+    };
+
+    // Sin SEDE_ACTIVA en este navegador la sede sale del token (sede-activa.ts).
+    const retomarSede = (usuario: any): ISede | null => {
+      const sede = sedeParaRetomar(localStorage.getItem(SEDE_ACTIVA_KEY), getTokenSafe(), usuario?.sedes);
+      if (sede) localStorage.setItem(SEDE_ACTIVA_KEY, JSON.stringify(sede));
+      return sede;
     };
 
     const clearPendingSedeSelection = () => {
@@ -125,8 +133,7 @@ export const useAuthStore = create<IAuthState>()(
       try {
         const resp: any = await withTimeout(get(`auth/me`), AUTH_ME_TIMEOUT_MS);
         if (resp.code === 1) {
-          const sedeActivaStr = localStorage.getItem(SEDE_ACTIVA_KEY);
-          const sedeActiva: ISede | null = sedeActivaStr ? JSON.parse(sedeActivaStr) : null;
+          const sedeActiva = retomarSede(resp.data);
           set({ auth: resp.data, success: true, isLoading: false, sedeActiva, bootstrapDone: true });
         } else {
           set({ auth: null, success: false, isLoading: false, bootstrapDone: true });
@@ -285,8 +292,7 @@ export const useAuthStore = create<IAuthState>()(
         try {
           const resp: any = await withTimeout(get(`auth/me`), AUTH_ME_TIMEOUT_MS);
           if (resp.code === 1) {
-            const sedeActivaStr = localStorage.getItem(SEDE_ACTIVA_KEY);
-            const sedeActiva: ISede | null = sedeActivaStr ? JSON.parse(sedeActivaStr) : null;
+            const sedeActiva = retomarSede(resp.data);
             set({ auth: resp.data, success: true, sedeActiva });
           } else {
             // El servidor rechazó el token (ej. 401) — cerrar sesión
