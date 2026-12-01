@@ -885,6 +885,19 @@ export default function AdminLayout() {
                         Configuración
                       </button>
                     </li>
+                    {/* Auditoría: quién anuló, cambió precios o tocó permisos. Solo el dueño. */}
+                    {auth?.rol === 'ADMIN_EMPRESA' && (
+                      <li>
+                        <button
+                          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-[13px] font-medium text-gray-600 dark:text-gray-300 hover:bg-violet-50 dark:hover:bg-violet-900/20 hover:text-violet-600 dark:hover:text-violet-400 transition-colors"
+                          onClick={() => { setIsUserMenuOpen(false); setNameNavbar('Auditoría'); navigate('/administrador/auditoria') }}
+                          role="menuitem"
+                        >
+                          <Icon icon="solar:shield-check-bold-duotone" width="18" />
+                          Auditoría
+                        </button>
+                      </li>
+                    )}
                     {!isDesktopBuild && !isAlmacen && (auth?.empresa?.slugTienda || hasPlanFeature(auth, 'tieneTienda')) && (
                       <li>
                         <button

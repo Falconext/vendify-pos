@@ -36,6 +36,7 @@ import Lotes from './pages/admin/kardex/Lotes'
 import LibroControl from './pages/admin/kardex/LibroControl'
 import SeriesGarantias from './pages/admin/kardex/SeriesGarantias'
 import UsuariosIndex from './pages/admin/usuarios/Index'
+import AuditoriaPage from './pages/admin/auditoria/Index'
 import VendedoresView from './features/admin/users/VendedoresView'
 import SedesIndex from './pages/admin/sedes/Index'
 import NotificacionesIndex from './pages/admin/notificaciones/Index'
@@ -225,6 +226,15 @@ function App() {
           <Route path="usuarios/repartidores" element={<RepartidoresView />} />
           <Route path="usuarios/clientes" element={<ClientesPage />} />
           <Route path="usuarios/proveedores" element={<ProveedoresPage />} />
+          {/* Auditoría: solo el dueño de la cuenta (el servidor también lo exige). */}
+          <Route
+            path="auditoria"
+            element={
+              <RoleRoute allowedRoles={["ADMIN_EMPRESA"]} fallbackPath="/administrador">
+                <AuditoriaPage />
+              </RoleRoute>
+            }
+          />
           <Route path="sedes" element={<SedesIndex />} />
           <Route path="notificaciones" element={<NotificacionesIndex />} />
           <Route path="tienda/configuracion" element={<ConfiguracionTienda />} />
