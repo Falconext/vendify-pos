@@ -115,8 +115,13 @@ export const useUsersViewModel = () => {
         return rol;
     };
 
-    const getPermisosData = (permisos: string[] = [], rol?: string) => {
-        if (rol === 'ADMIN_EMPRESA') return { type: 'full', label: 'Acceso completo' };
+    const principalId: number | null = (auth as any)?.empresa?.usuarioPrincipalId ?? null;
+
+    const getPermisosData = (permisos: string[] = [], rol?: string, usuarioId?: number) => {
+        // Un admin ve todo, salvo que el usuario principal le haya dejado una lista.
+        const adminLimitado = rol === 'ADMIN_EMPRESA' && !!principalId && usuarioId !== principalId
+            && (permisos || []).length > 0 && !(permisos || []).includes('*');
+        if (rol === 'ADMIN_EMPRESA' && !adminLimitado) return { type: 'full', label: 'Acceso completo' };
         if (!permisos || permisos.length === 0) return { type: 'none', label: 'Sin permisos' };
         if (permisos.includes('*')) return { type: 'full', label: 'Acceso completo' };
 
@@ -132,6 +137,7 @@ export const useUsersViewModel = () => {
     return {
         // State
         usuarios,
+        principalId,
         totalUsuarios,
         limiteUsuarios,
         limiteAlcanzado,

@@ -28,6 +28,24 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
   // backend ignora el campo si lo manda un no-admin, igual que con '*').
   const actorEsAdmin = auth?.rol === 'ADMIN_EMPRESA' || auth?.rol === 'ADMIN_SISTEMA';
 
+  // Usuario principal (dueño): con él marcado, solo él
+  // limita los módulos de los demás administradores y nadie más toca su cuenta.
+  // Sin principal, un administrador ve todo y sus módulos no se editan.
+  const principalId: number | null = (auth as any)?.empresa?.usuarioPrincipalId ?? null;
+  const actorEsPrincipal = !!principalId && auth?.id === principalId;
+  const objetivoEsAdmin = isEdit && user?.rol === 'ADMIN_EMPRESA';
+  const objetivoEsPrincipal = isEdit && !!principalId && user?.id === principalId;
+  const modulosDeAdminEditables = objetivoEsAdmin && actorEsPrincipal && !objetivoEsPrincipal;
+  const modulosBloqueados = objetivoEsAdmin && !modulosDeAdminEditables;
+  const cuentaBloqueada = objetivoEsPrincipal && !actorEsPrincipal;
+  const avisoModulos = !modulosBloqueados
+    ? ''
+    : objetivoEsPrincipal
+      ? 'Es el usuario principal: ve todos los módulos.'
+      : principalId
+        ? 'Los permisos de un administrador los cambia solo el usuario principal.'
+        : 'Los administradores ven todos los módulos. Para limitar lo que ve, cámbialo a Usuario.';
+
   const [formData, setFormData] = useState<IFormUsuario>({
     nombre: '',
     email: '',
@@ -64,7 +82,10 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
         dni: user.dni,
         celular: user.celular,
         password: '',
-        permisos: user.rol === 'ADMIN_EMPRESA' ? ['*'] : (user.permisos || []),
+        // Un admin ve todo salvo que el principal le haya dejado una lista.
+        permisos: user.rol === 'ADMIN_EMPRESA'
+          ? (principalId && user.id !== principalId && (user.permisos || []).length ? (user.permisos || []) : ['*'])
+          : (user.permisos || []),
         sedeIds: (user.sedes || []).map(s => s.id),
         sedeDefaultId: user.sedeId ?? undefined,
         sedesSinVenta: (user.sedes || []).filter(s => s.puedeVender === false).map(s => s.id),
@@ -240,6 +261,8 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
       if (isEdit && user) {
         const updateData: Partial<IFormUsuario> = { ...formData };
         if (!formData.password) delete updateData.password;
+        // Módulos que este usuario no decide: no se mandan (el servidor los rechazaría).
+        if (modulosBloqueados) { delete updateData.permisos; delete updateData.subModuloIds; }
         if (updateData.comisionGlobal === '' as any || updateData.comisionGlobal === undefined) {
           updateData.comisionGlobal = undefined;
         } else {
@@ -331,6 +354,11 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
       width="900px"
     >
       <form onSubmit={handleSubmit} className="space-y-6 p-6">
+        {cuentaBloqueada && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200" data-testid="aviso-cuenta-principal">
+            Es el usuario principal de la cuenta: solo él puede modificar sus datos y su clave.
+          </div>
+        )}
         {/* Información Personal */}
         <div className="bg-white dark:bg-[#111827] rounded-2xl border border-gray-100 dark:border-transparent p-5">
           <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-5 flex items-center gap-2">
@@ -511,6 +539,12 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
 
           {errors.permisos && <p className="text-red-600 text-sm mb-4">{errors.permisos}</p>}
 
+          {avisoModulos && (
+            <p className="mb-3 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800 dark:border-blue-800/50 dark:bg-blue-950/30 dark:text-blue-200" data-testid="aviso-modulos-admin">
+              {avisoModulos}
+            </p>
+          )}
+          <fieldset disabled={modulosBloqueados} className={modulosBloqueados ? 'opacity-50 pointer-events-none' : ''} data-testid="permisos-modulos">
           {/* Acceso completo */}
           <div className="mb-4">
             <label className="flex items-center space-x-3 p-3 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20 border border-green-200 dark:border-green-800/50 rounded-xl cursor-pointer hover:from-green-100 hover:to-emerald-100 dark:hover:from-green-900/30 dark:hover:to-emerald-900/30 transition-colors shadow-sm">
@@ -627,6 +661,7 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
               );
             })}
           </div>
+          </fieldset>
         </div>
 
         {/* Error del servidor */}
@@ -642,7 +677,7 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
           <Button type="button" color="black" outline onClick={onClose} disabled={loading}>
             Cancelar
           </Button>
-          <Button type="submit" color="secondary" disabled={loading}>
+          <Button type="submit" color="secondary" disabled={loading || cuentaBloqueada}>
             {loading ? (
               <>
                 <Icon icon="mdi:loading" width={20} height={20} className="animate-spin mr-2" />

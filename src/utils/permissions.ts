@@ -1,10 +1,13 @@
 // Utilidades para manejo de permisos de usuarios
 
 export interface IUserPermissions {
+  id?: number;
   permisos?: string[];
   rol?: 'ADMIN_SISTEMA' | 'ADMIN_EMPRESA' | 'USUARIO_EMPRESA' | 'RESELLER';
   subModulos?: { id: number; codigo: string; nombre: string; moduloId: number; ruta?: string | null; orden?: number }[];
   empresa?: {
+    /** Usuario principal (dueño): con él marcado, los permisos también limitan a los demás admins. */
+    usuarioPrincipalId?: number | null;
     plan?: {
       [key: string]: any;
       modulosAsignados?: { modulo: { id?: number; codigo: string; nombre?: string; icono?: string | null; ruta?: string | null; orden?: number } }[];
@@ -31,6 +34,19 @@ const getModuleCandidates = (modulo: string): string[] =>
 const getSubModuleCandidates = (subModuloCodigo: string): string[] =>
   SUBMODULE_ALIASES[subModuloCodigo] ?? [subModuloCodigo];
 
+/**
+ * Administrador al que el usuario principal le limitó los módulos (PUNTO
+ * FERRETERO 03-12). Solo en empresas con principal marcado, sin ser él, y con
+ * una lista concreta: vacía o con '*' sigue viendo todo. Igual que el backend
+ * (usuarios/usuario-principal.ts).
+ */
+export const adminConModulosLimitados = (user: IUserPermissions | null): boolean => {
+  const principalId = user?.empresa?.usuarioPrincipalId;
+  if (!user || user.rol !== 'ADMIN_EMPRESA' || !principalId || user.id === principalId) return false;
+  const permisos = Array.isArray(user.permisos) ? user.permisos : [];
+  return permisos.length > 0 && !permisos.includes('*');
+};
+
 const normalizePerms = (perms: string[] = []): string[] => {
   const mapped = perms.map((p) => PERM_MAP[p] ?? p);
   return Array.from(new Set(mapped));
@@ -53,7 +69,7 @@ export const hasPermission = (user: IUserPermissions | null, modulo: string): bo
     if (!moduloCandidates.some((candidate) => planModulos.includes(candidate))) return false;
   }
 
-  if (user.rol === 'ADMIN_EMPRESA') return true;
+  if (user.rol === 'ADMIN_EMPRESA' && !adminConModulosLimitados(user)) return true;
 
   // 2. Validar permisos individuales de usuario
   if (!user.permisos || user.permisos.length === 0) return false;
@@ -119,7 +135,7 @@ export const hasSubPermission = (user: IUserPermissions | null, subModuloCodigo:
     ) return false;
   }
 
-  if (user.rol === 'ADMIN_EMPRESA') return true;
+  if (user.rol === 'ADMIN_EMPRESA' && !adminConModulosLimitados(user)) return true;
 
   // Capa 2: restricción del Usuario
   const userSubModulos = user.subModulos?.map((s) => s.codigo);
