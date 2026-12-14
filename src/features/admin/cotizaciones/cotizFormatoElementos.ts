@@ -59,6 +59,11 @@ export const COTIZ_ELEMENTOS: ElemDef[] = [
   // de línea como valor de venta. El bloque de totales no cambia — ya muestra
   // Op. gravadas (sin IGV) + IGV + Total.
   { key: 'preciosSinIgv', label: 'Precios unitarios sin IGV', hasVisible: true, defaultVisible: false, esModo: true, defaultSize: 12, min: 12, max: 12, grupo: 'Cuerpo', soloEn: ['cotizFormatoConfig', 'notaVentaFormatoConfig'] },
+  // Opciones on/off del bloque de pago (GONBAQUI): en transferencia el vuelto
+  // siempre es 0.00 y no quieren ni los últimos dígitos de su cuenta impresos.
+  { key: 'vuelto', label: 'Vuelto', hasVisible: true, esModo: true, defaultSize: 12, min: 12, max: 12, grupo: 'Cuerpo' },
+  { key: 'cuentaMedioPago', label: 'Cuenta en el medio de pago', hasVisible: true, esModo: true, defaultSize: 12, min: 12, max: 12, grupo: 'Cuerpo' },
+  { key: 'sonIzquierda', label: 'Total en letras a la izquierda', hasVisible: true, defaultVisible: false, esModo: true, defaultSize: 12, min: 12, max: 12, grupo: 'Cuerpo' },
   { key: 'qrPagos', label: 'QR de pago (Yape / Plin)', hasVisible: true, defaultVisible: false, defaultSize: 90, min: 60, max: 180, unit: 'px', grupo: 'Cuerpo' },
   { key: 'cuentas', label: 'Cuentas bancarias', hasVisible: true, defaultSize: 10, min: 7, max: 16, grupo: 'Pie' },
   // El mensaje del pie es editable: si la empresa no escribe uno propio se usa el

@@ -289,7 +289,7 @@ console.log(formValues)
     };
     const formatPaymentExtra = (payment: any) => {
         const extras = [];
-        if (payment?.cuentaBancariaLabel) extras.push(`Cuenta: ${payment.cuentaBancariaLabel}`);
+        if (payment?.cuentaBancariaLabel && fc('cuentaMedioPago').visible) extras.push(`Cuenta: ${payment.cuentaBancariaLabel}`);
         if (payment?.referencia) extras.push(`Op/Voucher: ${payment.referencia}`);
         const method = (payment?.method || '').toUpperCase();
         if (method === 'TARJETA') {
@@ -561,10 +561,12 @@ console.log(formValues)
                                 <span>S/ {recibidoEdicion.toFixed(2)}</span>
                             </p>
                         )}
+                        {(devolucionEdicion > 0 || fc('vuelto').visible) && (
                         <p className={`text-[16px] flex justify-between`}>
                             <span>{devolucionEdicion > 0 ? 'DEVOLUCIÓN:' : 'VUELTO:'}</span>
                             <span>S/ {(devolucionEdicion > 0 ? devolucionEdicion : displayVuelto).toFixed(2)}</span>
                         </p>
+                        )}
                         <p className={`text-[16px] flex justify-between`}>
                             <span>{saldoContado > 0 && displayPagado > 0 ? 'ADELANTO:' : 'PAGADO:'}</span>
                             <span>{monedaSimbolo} {displayPagado.toFixed(2)}</span>
@@ -814,7 +816,7 @@ console.log(formValues)
 
                                 {/* Total in Words & Footer Section */}
                                 {fc('sonTexto').visible && (
-                                <div className="border border-black rounded-lg p-2 mb-2 font-bold text-center bg-gray-50" style={{ fontSize: px('sonTexto') }}>
+                                <div className={`border border-black rounded-lg p-2 mb-2 font-bold bg-gray-50 ${fc('sonIzquierda').visible ? 'text-left' : 'text-center'}`} style={{ fontSize: px('sonTexto') }}>
                                     SON: {sonEnMoneda}
                                 </div>
                                 )}
@@ -1117,8 +1119,10 @@ console.log(formValues)
                                                     <span>S/ {recibidoEdicion.toFixed(2)}</span>
                                                 </>)}
 
-                                                <span className="font-bold">{devolucionEdicion > 0 ? 'DEVOLUCIÓN:' : 'VUELTO:'}</span>
-                                                <span>S/ {(devolucionEdicion > 0 ? devolucionEdicion : displayVuelto).toFixed(2)}</span>
+                                                {(devolucionEdicion > 0 || fc('vuelto').visible) && (<>
+                                                    <span className="font-bold">{devolucionEdicion > 0 ? 'DEVOLUCIÓN:' : 'VUELTO:'}</span>
+                                                    <span>{monedaSimbolo} {(devolucionEdicion > 0 ? devolucionEdicion : displayVuelto).toFixed(2)}</span>
+                                                </>)}
 
                                                 <span className="font-bold">{(saldoContado > 0 || (isCreditPayment && saldoCredito > 0)) && displayPagado > 0 ? 'ADELANTO:' : 'PAGADO:'}</span>
                                                 <span>{monedaSimbolo} {displayPagado.toFixed(2)}</span>
@@ -1252,7 +1256,7 @@ console.log(formValues)
                                 </div>
 
                                 {fc('sonTexto').visible && (
-                                <div className="border border-black rounded-lg p-2 mb-2 font-bold text-center bg-gray-50" style={{ fontSize: px('sonTexto') }}>
+                                <div className={`border border-black rounded-lg p-2 mb-2 font-bold bg-gray-50 ${fc('sonIzquierda').visible ? 'text-left' : 'text-center'}`} style={{ fontSize: px('sonTexto') }}>
                                     SON: {totalInWords || ''}
                                 </div>
                                 )}
