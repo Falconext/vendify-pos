@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '@iconify/react';
+import { useSearchParams } from 'react-router-dom';
 import ModalConfirm from '@/components/ModalConfirm';
 import {
     useListasPrecioStore,
@@ -41,10 +42,15 @@ const ReprecioMasivo = () => {
     } = useListasPrecioStore();
     const { categories, getAllCategories } = useCategoriesStore();
 
-    const [listaPrecioId, setListaPrecioId] = useState<number | null>(null);
+    // Desde "Descuento masivo" de una lista llega ya con la lista y la operación.
+    const [params] = useSearchParams();
+    const listaInicial = Number(params.get('lista')) || null;
+    const operacionInicial = OPERACIONES.find((o) => o.v === params.get('operacion'))?.v ?? 'AUMENTAR';
+
+    const [listaPrecioId, setListaPrecioId] = useState<number | null>(listaInicial);
     const [categoriaId, setCategoriaId] = useState<number>(0);
     const [search, setSearch] = useState('');
-    const [operacion, setOperacion] = useState<OperacionReprecio>('AUMENTAR');
+    const [operacion, setOperacion] = useState<OperacionReprecio>(operacionInicial);
     const [modo, setModo] = useState<ModoReprecio>('PORCENTAJE');
     // Con Excel se cambia el precio normal del Kardex; la otra vista, una lista.
     const [vista, setVista] = useState<'LISTA' | 'EXCEL'>('LISTA');
@@ -63,7 +69,10 @@ const ReprecioMasivo = () => {
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
-        if (listaPrecioId == null && listas.length > 0) setListaPrecioId(listas[0].id);
+        // Una lista que no es de la empresa (o ya no existe) no se queda elegida.
+        if (listas.length > 0 && (listaPrecioId == null || !listas.some((l) => l.id === listaPrecioId))) {
+            setListaPrecioId(listas[0].id);
+        }
     }, [listas, listaPrecioId]);
 
     // Cualquier cambio en los parámetros invalida la vista previa: mostrar

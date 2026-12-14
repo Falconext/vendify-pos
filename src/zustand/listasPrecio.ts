@@ -200,7 +200,9 @@ export const useListasPrecioStore = create<IListasPrecioState>()(
     previsualizarReprecio: async (filtro, operacion) => {
       try {
         const resp: any = await post('lista-precio/reprecio-masivo/previsualizar', { filtro, operacion });
-        return resp.code === 1 ? (resp.data?.filas ?? []) : [];
+        if (resp.code === 1) return resp.data?.filas ?? [];
+        // Ej.: más productos que el tope; sin esto la vista previa quedaba vacía sin explicar por qué.
+        throw new Error(resp.error || resp.message || 'No se pudo previsualizar');
       } catch (e: any) {
         useAlertStore.getState().alert(e.message || 'No se pudo previsualizar', 'error');
         return [];

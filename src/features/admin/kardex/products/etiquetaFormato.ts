@@ -101,3 +101,29 @@ export function estiloPagina(f: FormatoEtiqueta): string {
     ? `@page { size: A4; margin: 6mm; } ${base}`
     : `@page { size: ${f.ancho * f.columnas}mm ${f.alto}mm; margin: 0; } ${base}`;
 }
+
+// ── Solo productos con stock ────────────────────────────────────────────────
+// Al imprimir "todos" salían también los que no hay en la tienda. Encendido por
+// defecto; se recuerda en el equipo igual que el tamaño.
+const CLAVE_SOLO_CON_STOCK = 'ETIQUETAS_SOLO_CON_STOCK';
+
+/** Sin dato de stock (backend viejo) se deja pasar: mejor de más que esconder todo. */
+export function tieneStockParaEtiqueta(p: { stock?: number | null }): boolean {
+  return p.stock == null || Number(p.stock) > 0;
+}
+
+export function leerSoloConStock(): boolean {
+  try {
+    return localStorage.getItem(CLAVE_SOLO_CON_STOCK) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+export function guardarSoloConStock(valor: boolean): void {
+  try {
+    localStorage.setItem(CLAVE_SOLO_CON_STOCK, valor ? '1' : '0');
+  } catch {
+    // Sin almacenamiento: vale solo para esta sesión.
+  }
+}

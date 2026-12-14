@@ -2,9 +2,12 @@ import {
   FORMATOS_PREDEFINIDOS,
   estiloPagina,
   guardarFormato,
+  guardarSoloConStock,
   leerFormatoGuardado,
+  leerSoloConStock,
   medidasCodigo,
   normalizarFormato,
+  tieneStockParaEtiqueta,
 } from '../etiquetaFormato';
 
 const sinTextos = { nombre: false, variante: false, precio: false };
@@ -74,5 +77,29 @@ describe('página de impresión', () => {
 
   it('A4 sigue con su margen', () => {
     expect(estiloPagina(normalizarFormato({ id: 'a4-65x35' }))).toContain('size: A4');
+  });
+});
+
+describe('solo productos con stock', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('viene encendido y se recuerda al apagarlo', () => {
+    expect(leerSoloConStock()).toBe(true);
+    guardarSoloConStock(false);
+    expect(leerSoloConStock()).toBe(false);
+    guardarSoloConStock(true);
+    expect(leerSoloConStock()).toBe(true);
+  });
+
+  it('deja fuera stock 0 y negativo, y pasa el fraccionado', () => {
+    expect(tieneStockParaEtiqueta({ stock: 0 })).toBe(false);
+    expect(tieneStockParaEtiqueta({ stock: -2 })).toBe(false);
+    expect(tieneStockParaEtiqueta({ stock: 0.5 })).toBe(true);
+    expect(tieneStockParaEtiqueta({ stock: 12 })).toBe(true);
+  });
+
+  it('sin dato de stock no esconde el producto', () => {
+    expect(tieneStockParaEtiqueta({})).toBe(true);
+    expect(tieneStockParaEtiqueta({ stock: null })).toBe(true);
   });
 });

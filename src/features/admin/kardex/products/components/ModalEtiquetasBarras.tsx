@@ -12,9 +12,12 @@ import {
   LIMITES,
   estiloPagina,
   guardarFormato,
+  guardarSoloConStock,
   leerFormatoGuardado,
+  leerSoloConStock,
   medidasCodigo,
   normalizarFormato,
+  tieneStockParaEtiqueta,
   type FormatoEtiqueta,
 } from '../etiquetaFormato';
 
@@ -28,6 +31,7 @@ interface EtiquetaProducto {
   precio: number;
   variante: string | null;
   esVariante: boolean;
+  stock?: number;
 }
 
 interface Props {
@@ -59,6 +63,12 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
   const [mostrarVariante, setMostrarVariante] = useState(false);
   const [mostrarPrecio, setMostrarPrecio] = useState(false);
 
+  const [soloConStock, setSoloConStock] = useState<boolean>(leerSoloConStock);
+  const cambiarSoloConStock = (v: boolean) => {
+    setSoloConStock(v);
+    guardarSoloConStock(v);
+  };
+
   useEffect(() => {
     if (!isOpen || !productoIds.length) return;
     let cancelado = false;
@@ -82,7 +92,13 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
     };
   }, [isOpen, productoIds]);
 
-  const sinCodigo = useMemo(() => productos.filter((p) => !p.valido), [productos]);
+  // Lo que se lista e imprime: con "solo con stock", los agotados ni aparecen.
+  const visibles = useMemo(
+    () => (soloConStock ? productos.filter(tieneStockParaEtiqueta) : productos),
+    [productos, soloConStock],
+  );
+  const ocultosSinStock = productos.length - visibles.length;
+  const sinCodigo = useMemo(() => visibles.filter((p) => !p.valido), [visibles]);
 
   /** Asigna EAN-13 interno a los que aún no tienen y refresca la lista. */
   const generarFaltantes = async () => {
@@ -109,13 +125,13 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
   /** Una entrada por etiqueta física a imprimir (producto × cantidad). */
   const etiquetas = useMemo(() => {
     const out: EtiquetaProducto[] = [];
-    for (const p of productos) {
+    for (const p of visibles) {
       if (!seleccionados.has(p.id) || !p.valido) continue;
       const n = Math.max(1, Math.min(200, Number(cantidades[p.id]) || 1));
       for (let i = 0; i < n; i++) out.push(p);
     }
     return out;
-  }, [productos, seleccionados, cantidades]);
+  }, [visibles, seleccionados, cantidades]);
 
   const codigo = medidasCodigo(cfg, { nombre: mostrarNombre, variante: mostrarVariante, precio: mostrarPrecio });
   const filas = useMemo(() => {
@@ -181,7 +197,7 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
               <h2 className="truncate text-base font-bold text-gray-800 dark:text-white sm:text-lg">Etiquetas de código de barras</h2>
               <p className="text-xs text-gray-500">
                 {etiquetas.length} etiqueta{etiquetas.length === 1 ? '' : 's'} a imprimir ·{' '}
-                {seleccionados.size} de {productos.length} productos
+                {visibles.filter((p) => seleccionados.has(p.id)).length} de {visibles.length} productos
               </p>
             </div>
           </div>
@@ -272,6 +288,24 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
               </div>
             </div>
 
+            <div>
+              <p className="mb-2 text-[10px] font-black uppercase tracking-wide text-gray-500">Qué productos</p>
+              <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 dark:text-gray-300">
+                <input
+                  type="checkbox"
+                  checked={soloConStock}
+                  onChange={(e) => cambiarSoloConStock(e.target.checked)}
+                  className="h-4 w-4 accent-violet-600"
+                />
+                Solo productos con stock
+              </label>
+              {soloConStock && ocultosSinStock > 0 && (
+                <p className="mt-1 text-[11px] leading-snug text-gray-400">
+                  {ocultosSinStock} sin stock no se imprimen.
+                </p>
+              )}
+            </div>
+
             {sinCodigo.length > 0 && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/50 dark:bg-amber-900/20">
                 <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
@@ -321,7 +355,7 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
                     </tr>
                   </thead>
                   <tbody>
-                    {productos.map((p) => (
+                    {visibles.map((p) => (
                       <tr key={p.id} className="border-t border-gray-100 dark:border-slate-800">
                         <td className="py-1.5 pr-2">
                           <input

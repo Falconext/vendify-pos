@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Icon } from '@iconify/react';
 import DataTable from '@/components/Datatable';
+import { useNavigate } from 'react-router-dom';
 import Loading from '@/components/Loading';
 import ModalConfirm from '@/components/ModalConfirm';
 import { useState } from 'react';
@@ -8,6 +9,7 @@ import { useListasPrecioStore, IListaPrecio } from '@/zustand/listasPrecio';
 import ListaPrecioModal from './ListaPrecioModal';
 
 const ListasPrecioIndex = () => {
+    const navigate = useNavigate();
     const { listas, loading, listar, eliminar } = useListasPrecioStore();
     const [showModal, setShowModal] = useState(false);
     const [selected, setSelected] = useState<IListaPrecio | null>(null);
@@ -23,6 +25,8 @@ const ListasPrecioIndex = () => {
     const confirmDelete = async () => { if (toDelete) { await eliminar(toDelete.id); setShowConfirm(false); setToDelete(null); } };
 
     const actions = [
+        // Descuento a toda la lista o a una categoría, sin entrar producto por producto.
+        { onClick: (data: any) => navigate(`/administrador/listas-precio/reprecio?lista=${data._original.id}&operacion=DISMINUIR`), icon: <Icon icon="solar:sale-bold" width={18} />, tooltip: 'Descuento masivo (todos o por categoría)', color: 'violet' as const },
         { onClick: (data: any) => handleEdit(data._original), icon: <Icon icon="solar:pen-bold" width={18} />, tooltip: 'Editar', color: 'blue' as const },
         { onClick: (data: any) => handleDelete(data._original), icon: <Icon icon="solar:trash-bin-trash-bold" width={18} />, tooltip: 'Eliminar', color: 'rose' as const },
     ];
