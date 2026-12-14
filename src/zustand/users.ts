@@ -61,6 +61,7 @@ export interface IUsuario {
   soloImagenesProductos?: boolean;
   soloNotasPedido?: boolean;
   inventarioSoloLectura?: boolean;
+  bloquearEstadoDespacho?: boolean;
 }
 
 export interface IFormUsuario {
@@ -89,6 +90,7 @@ export interface IFormUsuario {
   soloImagenesProductos?: boolean;
   soloNotasPedido?: boolean;
   inventarioSoloLectura?: boolean;
+  bloquearEstadoDespacho?: boolean;
 }
 
 export interface IUsersState {

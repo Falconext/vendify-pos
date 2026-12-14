@@ -50,6 +50,7 @@ import ModalRegistrarPago from '@/pages/admin/facturacion/ModalRegistrarPago';
 import ModalHistorialPagos from '@/pages/admin/facturacion/ModalHistorialPagos';
 import ClaveRetiroCelda from './ClaveRetiroCelda';
 import { ocultaCodigosCourier } from '@/utils/asesorComercial';
+import { AVISO_ESTADO_DESPACHO_BLOQUEADO, useEstadoDespachoBloqueado } from '@/utils/estadoDespachoBloqueado';
 import ModalDetalleCuenta from '@/pages/admin/facturacion/ModalDetalleCuenta';
 import TableActionMenu from '@/components/TableActionMenu';
 import { etiquetaMedioPago, lineasPagoMixto } from '@/utils/pagoMixto';
@@ -250,14 +251,26 @@ function KpiCard({ label, value, detail, icon, tone }: {
 }
 
 // Dropdown selector de estado inline para filas con despacho
-function EstadoDespachoSelector({ item, onChange }: {
+function EstadoDespachoSelector({ item, onChange, bloqueado = false }: {
     item: VentaPanelItem;
     onChange: (item: VentaPanelItem, nuevoEstado: string) => void;
+    /** Usuario con "No cambia el estado del despacho": lo ve, no lo cambia. */
+    bloqueado?: boolean;
 }) {
     if (item.estadoDespacho === 'NO_APLICA') {
         return <Pill label="—" cls={DESPACHO_CLS.NO_APLICA} />;
     }
     return (
+        bloqueado ? (
+            <span
+                data-testid="estado-despacho-solo-lectura"
+                title={AVISO_ESTADO_DESPACHO_BLOQUEADO}
+                className={`inline-flex items-center gap-1 text-xs font-semibold rounded-full px-2.5 py-1 ${DESPACHO_CLS[item.estadoDespacho] ?? DESPACHO_CLS.PREPARANDO}`}
+            >
+                <Icon icon="solar:lock-keyhole-minimalistic-bold" width={11} />
+                {ESTADOS_DESPACHO.find((e) => e.value === item.estadoDespacho)?.label ?? item.estadoDespacho}
+            </span>
+        ) : (
         <select
             value={item.estadoDespacho}
             onChange={(e) => onChange(item, e.target.value)}
@@ -267,6 +280,7 @@ function EstadoDespachoSelector({ item, onChange }: {
                 <option key={e.value} value={e.value}>{e.label}</option>
             ))}
         </select>
+        )
     );
 }
 
@@ -289,6 +303,7 @@ const OLVA_COURIER = 'OLVA';
 
 export default function PanelVentasView() {
     const vm = usePanelVentasViewModel();
+    const estadoBloqueado = useEstadoDespachoBloqueado();
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
     const { alert } = useAlertStore();
@@ -1538,7 +1553,7 @@ export default function PanelVentasView() {
                                             )}
                                             {col('despacho') && (
                                                 <td className="px-3 py-2.5">
-                                                    <EstadoDespachoSelector item={item} onChange={vm.actualizarEstado} />
+                                                    <EstadoDespachoSelector item={item} onChange={vm.actualizarEstado} bloqueado={estadoBloqueado} />
                                                 </td>
                                             )}
                                             {col('fechaEnvio') && (
@@ -2088,7 +2103,7 @@ export default function PanelVentasView() {
                     orderNumber={shalomTracking.orderNumber}
                     orderCode={shalomTracking.orderCode}
                     onClose={() => setShalomTracking(null)}
-                    onEntregado={async () => { await vm.actualizarEstado(shalomTracking.item, 'ENTREGADO'); }}
+                    onEntregado={estadoBloqueado ? undefined : async () => { await vm.actualizarEstado(shalomTracking.item, 'ENTREGADO'); }}
                     wrapperClassName="top-[-30px]"
                 />
             )}
@@ -2096,7 +2111,7 @@ export default function PanelVentasView() {
                 <OlvaTrackingModal
                     trackingNumber={olvaTracking.trackingNumber}
                     onClose={() => setOlvaTracking(null)}
-                    onEntregado={async () => { await vm.actualizarEstado(olvaTracking.item, 'ENTREGADO'); }}
+                    onEntregado={estadoBloqueado ? undefined : async () => { await vm.actualizarEstado(olvaTracking.item, 'ENTREGADO'); }}
                     wrapperClassName="top-[-30px]"
                 />
             )}

@@ -49,6 +49,9 @@ export interface IUser {
     exigirNroOperacion?: boolean
     sinPanelesDespacho?: boolean
     sinFechaRetroactiva?: boolean
+    // Reparto propio (ver utils/rolReparto.ts).
+    /** Ve el panel del jefe de reparto y asigna pedidos. */
+    bloquearEstadoDespacho?: boolean
 }
 
 export interface IResponse {

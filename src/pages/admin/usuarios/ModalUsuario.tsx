@@ -66,6 +66,7 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
     soloImagenesProductos: false,
     soloNotasPedido: false,
     inventarioSoloLectura: false,
+    bloquearEstadoDespacho: false,
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -110,6 +111,7 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
         soloImagenesProductos: user.soloImagenesProductos ?? false,
         soloNotasPedido: (user as any).soloNotasPedido ?? false,
         inventarioSoloLectura: (user as any).inventarioSoloLectura ?? false,
+        bloquearEstadoDespacho: (user as any).bloquearEstadoDespacho ?? false,
       });
     } else {
       setFormData({
@@ -136,6 +138,7 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
         soloImagenesProductos: false,
         soloNotasPedido: false,
         inventarioSoloLectura: false,
+        bloquearEstadoDespacho: false,
       });
     }
     setErrors({});
@@ -218,6 +221,7 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
     { key: 'sinFechaRetroactiva', icon: 'solar:calendar-mark-bold-duotone', label: 'Sin fechas pasadas', descripcion: 'Emitirá siempre con la fecha de hoy: no podrá elegir días anteriores.', soloAdmin: true },
     { key: 'soloNotasPedido', icon: 'solar:clipboard-list-bold-duotone', label: 'Solo notas de pedido', descripcion: 'En el punto de venta solo podrá emitir notas de pedido. La boleta o factura la emite el administrador al convertir el pedido.', soloAdmin: true },
     { key: 'inventarioSoloLectura', icon: 'solar:eye-bold-duotone', label: 'Inventario solo lectura', descripcion: 'Verá el inventario y el stock, pero no podrá hacer ajustes, traslados, entradas/salidas ni cambiar el stock de un producto.', soloAdmin: true },
+    { key: 'bloquearEstadoDespacho', icon: 'solar:delivery-bold-duotone', label: 'No cambia el estado del despacho', descripcion: 'Verá el estado del envío (Preparando, En camino, Entregado…) pero no podrá cambiarlo ni marcarlo como entregado o devuelto. Lo cambia el administrador.', soloAdmin: true },
     { key: 'puedeAnularComprobantes', icon: 'solar:shield-check-bold-duotone', label: 'Permitir anular/eliminar comprobantes', descripcion: 'Por defecto solo el administrador puede anular o eliminar una venta/nota de venta. Activa esto para que este usuario también pueda.', soloAdmin: true },
     { key: 'soloImagenesProductos', icon: 'solar:gallery-edit-bold-duotone', label: 'Solo gestionar fotos de productos', descripcion: 'Solo entrará a la lista de productos, sin precios ni costos, y al editar solo verá las fotos: subir, cambiar u ordenar. No podrá tocar datos ni entrar a ningún otro módulo.', soloAdmin: true },
   ];

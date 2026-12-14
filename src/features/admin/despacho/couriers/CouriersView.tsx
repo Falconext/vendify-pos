@@ -13,6 +13,7 @@ import { useCouriersViewModel } from './useCouriersViewModel';
 import DestinosMap from './DestinosMap';
 import SinRecogerTab from './SinRecogerTab';
 import { useSinRecoger } from './useSinRecoger';
+import { useEstadoDespachoBloqueado } from '@/utils/estadoDespachoBloqueado';
 
 function Skeleton() {
     return (
@@ -260,6 +261,7 @@ export default function CouriersView() {
     const retrasados = data?.resumen.retrasados ?? 0;
     const [destinoActivo, setDestinoActivo] = useState<string | null>(null);
     const sinRecoger = useSinRecoger();
+    const estadoBloqueado = useEstadoDespachoBloqueado();
     const vencidos = sinRecoger.data?.resumen.vencidos ?? 0;
 
     return (
@@ -319,7 +321,7 @@ export default function CouriersView() {
                 </div>
 
                 {activeTab === 'sin-recoger' && (
-                    <SinRecogerTab data={sinRecoger.data} cargando={sinRecoger.cargando} error={sinRecoger.error} onRecargar={sinRecoger.recargar} onDevolver={sinRecoger.devolver} />
+                    <SinRecogerTab data={sinRecoger.data} cargando={sinRecoger.cargando} error={sinRecoger.error} onRecargar={sinRecoger.recargar} onDevolver={estadoBloqueado ? undefined : sinRecoger.devolver} />
                 )}
 
                 {/* ── Barra de período ── */}

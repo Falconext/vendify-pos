@@ -13,7 +13,8 @@ interface Props {
     cargando: boolean;
     error: string | null;
     onRecargar: () => void;
-    onDevolver: (ids: number[], nota: string) => Promise<number>;
+    /** Sin esto (usuario con "No cambia el estado del despacho") no se ofrece marcar devuelto. */
+    onDevolver?: (ids: number[], nota: string) => Promise<number>;
 }
 
 /** Pestaña "Sin recoger" de Couriers: paquetes en la agencia y cuántos días llevan ahí. */
@@ -63,6 +64,7 @@ export default function SinRecogerTab({ data, cargando, error, onRecargar, onDev
     };
     const devolver = async () => {
         setDevolviendo(true);
+        if (!onDevolver) return;
         const ok = await onDevolver(seleccion.map((p) => p.comprobanteId), nota);
         setDevolviendo(false);
         setConfirmando(false);
@@ -126,9 +128,11 @@ export default function SinRecogerTab({ data, cargando, error, onRecargar, onDev
                         <button onClick={descargar} disabled={!objetivo.length} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-gray-200 px-3 text-xs font-bold text-gray-700 hover:bg-gray-50 disabled:opacity-40 dark:border-slate-700 dark:text-gray-200 dark:hover:bg-slate-800">
                             <Icon icon="solar:file-download-bold" /> Excel
                         </button>
+                        {onDevolver && (
                         <button onClick={() => setConfirmando(true)} disabled={!seleccion.length} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-rose-200 px-3 text-xs font-bold text-rose-600 hover:bg-rose-50 disabled:opacity-40 dark:border-rose-900/50 dark:text-rose-400 dark:hover:bg-rose-900/20">
                             <Icon icon="solar:undo-left-round-bold" /> Marcar como devuelto{seleccion.length ? ` (${seleccion.length})` : ''}
                         </button>
+                        )}
                         <button onClick={onRecargar} aria-label="Actualizar" className="flex h-9 w-9 items-center justify-center rounded-xl bg-gray-900 text-white hover:bg-gray-800"><Icon icon="solar:refresh-bold" /></button>
                     </div>
                 </div>

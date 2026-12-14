@@ -23,6 +23,8 @@ const getMock = jest.fn((url: string, opts?: any) => {
 const alertMock = jest.fn();
 jest.mock('@/utils/apiClient', () => ({ __esModule: true, default: { get: (u: string, o?: any) => getMock(u, o), put: jest.fn(), post: jest.fn(), patch: jest.fn() } }));
 jest.mock('@/zustand/alert', () => ({ __esModule: true, default: Object.assign(() => ({ alert: alertMock }), { getState: () => ({ alert: alertMock }) }) }));
+// La vista lee de la sesión si el usuario puede cambiar el estado del despacho.
+jest.mock('@/zustand/auth', () => ({ useAuthStore: (sel?: any) => { const st = { auth: { rol: 'ADMIN_EMPRESA' } }; return sel ? sel(st) : st; } }));
 jest.mock('@/zustand/repartidores', () => ({ useRepartidoresStore: () => ({ repartidores: [], fetchRepartidores: () => Promise.resolve() }) }));
 jest.mock('react-router-dom', () => ({ useLocation: () => ({ search: '?fecha=2026-09-21' }), useNavigate: () => jest.fn() }));
 jest.mock('@iconify/react', () => ({ Icon: () => null }));

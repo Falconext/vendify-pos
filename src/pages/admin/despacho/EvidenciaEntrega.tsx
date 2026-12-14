@@ -12,6 +12,7 @@ import apiClient from '@/utils/apiClient';
 import useAlertStore from '@/zustand/alert';
 import { useAuthStore } from '@/zustand/auth';
 import { prepararFoto } from '@/utils/fotoParaSubir';
+import { useEstadoDespachoBloqueado } from '@/utils/estadoDespachoBloqueado';
 
 const ACCENT = 'var(--accent, #7551FF)';
 
@@ -53,6 +54,8 @@ export function EvidenciaEntrega({
     const { alert } = useAlertStore();
     const rol = useAuthStore((s) => s.auth?.rol);
     const puedeAnular = rol === 'ADMIN_EMPRESA' || rol === 'ADMIN_SISTEMA';
+    // Con "No cambia el estado del despacho" sube la foto pero no lo da por entregado.
+    const estadoBloqueado = useEstadoDespachoBloqueado();
 
     const inputRef = useRef<HTMLInputElement>(null);
     const [subiendo, setSubiendo] = useState(false);

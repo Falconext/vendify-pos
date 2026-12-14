@@ -14,6 +14,7 @@ import ShalomTrackingModal from '@/components/ShalomTrackingModal';
 import OlvaTrackingModal from '@/components/OlvaTrackingModal';
 import { useRepartidoresStore } from '@/zustand/repartidores';
 import { mapDetalleToInvoiceProduct } from '@/features/admin/facturacion/utils/comprobanteProductMapper';
+import { AVISO_ESTADO_DESPACHO_BLOQUEADO, useEstadoDespachoBloqueado } from '@/utils/estadoDespachoBloqueado';
 
 const ACCENT = 'var(--accent, #7551FF)';
 const OLVA_COURIER = 'OLVA';
@@ -556,6 +557,7 @@ function ModalTrazabilidadPedidoTienda({ item, onClose }: { item: DespachoItem; 
 }
 
 export default function DespachoView() {
+    const estadoBloqueado = useEstadoDespachoBloqueado();
     const location = useLocation();
     const navigate = useNavigate();
     const query = new URLSearchParams(location.search);
@@ -903,7 +905,16 @@ export default function DespachoView() {
                     )}
                 </div>
             ),
-            'Estado': (
+            'Estado': estadoBloqueado ? (
+                <span
+                    data-testid="estado-despacho-solo-lectura"
+                    title={AVISO_ESTADO_DESPACHO_BLOQUEADO}
+                    className={`inline-flex items-center gap-1 h-8 px-2 text-xs rounded-lg border ${ESTADO_COLOR[item.estado] || 'bg-slate-100 text-slate-600 border-slate-200'}`}
+                >
+                    <Icon icon="solar:lock-keyhole-minimalistic-bold" width={12} />
+                    {ESTADOS_DESPACHO.find(e => e.value === toDespachoEstado(item.estado))?.label ?? item.estado}
+                </span>
+            ) : (
                 <select
                     value={toDespachoEstado(item.estado)}
                     onChange={e => actualizarEstado(item, e.target.value)}
