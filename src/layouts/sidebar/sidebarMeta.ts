@@ -1,5 +1,5 @@
 import { detectarFuncionesRubro } from '@/utils/rubro-features';
-import { hasPlanFeature } from '@/utils/permissions';
+import { hasPlanFeature, hasSubPermission } from '@/utils/permissions';
 import { tieneModuloProduccion } from '@/utils/moduloProduccion';
 
 const isDesktopBuild = String(import.meta.env.VITE_VENDIFY_DESKTOP || '').toLowerCase() === 'true';
@@ -18,7 +18,6 @@ export interface ModuleMeta {
   navRoute?: (auth: any) => string;
   pathPrefix?: (auth: any) => string;
   exactPath?: boolean;
-  extraItems?: (auth: any) => SidebarSubItem[];
 }
 
 export interface SubModuleMeta {
@@ -26,12 +25,6 @@ export interface SubModuleMeta {
   labelOverride?: (auth: any) => string | undefined;
   end?: boolean;
 }
-
-/** Mi negocio → Agenda: solo si el plan tiene la característica. */
-export const itemsAgenda = (auth: any): SidebarSubItem[] =>
-  hasPlanFeature(auth, 'tieneAgenda')
-    ? [{ codigo: 'mi-negocio:agenda', nombre: 'Agenda', ruta: '/administrador/mi-negocio/agenda' }]
-    : [];
 
 const isRestaurante = (auth: any) => {
   const r = auth?.empresa?.rubro?.nombre?.toLowerCase() || '';
@@ -141,26 +134,6 @@ export const MODULE_META: Record<string, ModuleMeta> = {
     iconOverride: (auth) => isRestaurante(auth) ? 'solar:chef-hat-bold-duotone' : 'solar:box-bold-duotone',
     navRoute: () => '/administrador/kardex/productos',
     pathPrefix: () => '/administrador/kardex',
-    extraItems: (auth) => {
-      const items: SidebarSubItem[] = [];
-      if (isFarmacia(auth)) {
-        items.push(
-          { codigo: 'kardex:lotes', nombre: 'Lotes', ruta: '/administrador/kardex/lotes' },
-          { codigo: 'kardex:libro-control', nombre: 'Libro Control', ruta: '/administrador/kardex/libro-control' },
-        );
-      }
-      // Entradas y salidas: varios productos de una vez cuando no es compra ni venta.
-      items.push({ codigo: 'kardex:entradas-salidas', nombre: 'Entradas y salidas', ruta: '/administrador/kardex/entradas-salidas' });
-      // Mermas: cuánto se perdió por producto roto, vencido o extraviado.
-      items.push({ codigo: 'kardex:mermas', nombre: 'Mermas', ruta: '/administrador/kardex/mermas' });
-      // Inventario valorizado: costo, precio de venta y ganancia potencial.
-      items.push({ codigo: 'kardex:inventario-valorizado', nombre: 'Inventario valorizado', ruta: '/administrador/kardex/inventario-valorizado' });
-      // Listas de Precio: gestión de precios por sede/usuario (multi-local).
-      items.push({ codigo: 'kardex:listas-precio', nombre: 'Listas de Precio', ruta: '/administrador/kardex/listas-precio' });
-      // Reprecio masivo: cambiar el precio de muchos productos de una vez.
-      items.push({ codigo: 'kardex:reprecio-masivo', nombre: 'Reprecio Masivo', ruta: '/administrador/kardex/listas-precio/reprecio' });
-      return items;
-    },
   },
 
   produccion: {
@@ -218,8 +191,6 @@ export const MODULE_META: Record<string, ModuleMeta> = {
   'mi-negocio': {
     navRoute: () => '/administrador/mi-negocio/resumen',
     pathPrefix: () => '/administrador/mi-negocio',
-    // El módulo "Mi negocio" del menú es `mi-negocio` (no `ecommerce`).
-    extraItems: itemsAgenda,
   },
 
   ecommerce: {
@@ -235,18 +206,6 @@ export const MODULE_META: Record<string, ModuleMeta> = {
   ventas: {
     navRoute: () => '/administrador/ventas',
     pathPrefix: () => '/administrador/ventas',
-    // Tablero de couriers (Shalom / Olva / propios): solo si el plan tiene
-    // alguno de los dos couriers habilitados.
-    extraItems: (auth) =>
-      hasPlanFeature(auth, 'tieneShalom') || hasPlanFeature(auth, 'tieneOlva')
-        ? [
-            {
-              codigo: 'ventas:couriers',
-              nombre: 'Couriers Shalom / Olva',
-              ruta: '/administrador/ventas/couriers',
-            },
-          ]
-        : [],
   },
 
   caja: {
@@ -265,12 +224,6 @@ export const MODULE_META: Record<string, ModuleMeta> = {
     condition: (auth) => !isDesktopBuild && hasPlanFeature(auth, 'tieneTienda'),
     navRoute: () => '/administrador/tienda/pedidos',
     pathPrefix: () => '/administrador/tienda',
-    extraItems: () => [
-      { codigo: 'tienda:libro-reclamaciones', nombre: 'Libro de Reclamaciones', ruta: '/administrador/tienda/libro-reclamaciones' },
-      { codigo: 'tienda:reviews', nombre: 'Comentarios y rating', ruta: '/administrador/tienda/reviews' },
-      { codigo: 'tienda:blog', nombre: 'Blog', ruta: '/administrador/tienda/blog' },
-      { codigo: 'tienda:template', nombre: 'Diseño y template', ruta: '/administrador/tienda/template' },
-    ],
   },
 
   usuarios: {
@@ -281,27 +234,35 @@ export const MODULE_META: Record<string, ModuleMeta> = {
   clientes: {
     navRoute: () => '/administrador/clientes',
     pathPrefix: () => '/administrador/clientes',
-    extraItems: (auth) => {
-      if (!isFarmacia(auth)) return [];
-      return [
-        { codigo: 'clientes:medicos', nombre: '🩺 Médicos', ruta: '/administrador/medicos' },
-      ];
-    },
   },
 
   vehiculos: {
     condition: (auth) => isVehicular(auth),
     navRoute: () => '/administrador/vehiculos',
     pathPrefix: () => '/administrador/vehiculos',
-    extraItems: () => [
-      // `end: true` → match exacto: no se marca activo en /vehiculos/contratos.
-      { codigo: 'vehiculos:lista', nombre: 'Vehículos registrados', ruta: '/administrador/vehiculos', end: true },
-      { codigo: 'vehiculos:contratos', nombre: 'Contratos / Suscripciones', ruta: '/administrador/vehiculos/contratos' },
-    ],
   },
 };
 
+/**
+ * Todo submódulo del menú existe en la tabla `SubModulo` (Sistema → Módulos) y
+ * se da por plan y por usuario. Acá solo quedan las condiciones que no dependen
+ * del plan: rubro y características vendibles. Antes varios estaban escritos en
+ * duro (`extraItems`) y no se podían gestionar; ver la migración
+ * 20261213100000_submodulos_del_menu de la API.
+ */
 export const SUBMODULE_META: Record<string, SubModuleMeta> = {
+  // Mi negocio → Agenda: solo si el plan tiene la característica.
+  'mi-negocio:agenda': { condition: (auth) => hasPlanFeature(auth, 'tieneAgenda') },
+  // Tablero de couriers: solo si el plan tiene Shalom u Olva.
+  'ventas:couriers': { condition: (auth) => hasPlanFeature(auth, 'tieneShalom') || hasPlanFeature(auth, 'tieneOlva') },
+  'kardex:lotes': { condition: (auth) => isFarmacia(auth) },
+  'kardex:libro-control': { condition: (auth) => isFarmacia(auth) },
+  'clientes:medicos': {
+    condition: (auth) => isFarmacia(auth),
+    labelOverride: () => '🩺 Médicos',
+  },
+  // `end`: "Vehículos registrados" no se marca activo en /vehiculos/contratos.
+  'vehiculos:lista': { end: true },
   'comprobantes:lista': {
     condition: (auth) => auth?.empresa?.tipoEmpresa === 'FORMAL',
     end: true,
@@ -333,4 +294,34 @@ export const SUBMODULE_META: Record<string, SubModuleMeta> = {
   'kardex:series-garantias': {
     condition: (auth) => detectarFuncionesRubro(auth?.empresa?.rubro).controlSeriesGarantia,
   },
+};
+
+const porOrden = (a: any, b: any) => (a.orden ?? 0) - (b.orden ?? 0);
+
+/**
+ * Submenú de un módulo: los submódulos que el plan le asignó (o, si el plan no
+ * eligió ninguno de ese módulo, todos los del módulo), filtrados por el permiso
+ * del usuario y por las condiciones de SUBMODULE_META. Sin ítems fijos: lo que
+ * no está en la tabla no sale.
+ */
+export const subItemsDelModulo = (auth: any, modulo: any): SidebarSubItem[] => {
+  const moduloId = modulo?.id ?? 0;
+  const delPlan = ((auth?.empresa?.plan?.subModulosAsignados ?? []) as any[])
+    .map(({ subModulo }) => subModulo)
+    .filter((sm) => sm?.moduloId === moduloId);
+  const fuente = delPlan.length > 0 ? delPlan : ((modulo?.subModulos ?? []) as any[]);
+  const vistos = new Set<string>();
+  return [...fuente].sort(porOrden).flatMap((sm): SidebarSubItem[] => {
+    if (!sm?.codigo || vistos.has(sm.codigo)) return [];
+    vistos.add(sm.codigo);
+    if (!hasSubPermission(auth, sm.codigo)) return [];
+    const meta = SUBMODULE_META[sm.codigo];
+    if (meta?.condition && !meta.condition(auth)) return [];
+    return [{
+      codigo: sm.codigo,
+      nombre: meta?.labelOverride?.(auth) ?? sm.nombre ?? sm.codigo,
+      ruta: sm.ruta || LEGACY_SUBMODULE_ROUTES[sm.codigo] || '#',
+      end: meta?.end,
+    }];
+  });
 };

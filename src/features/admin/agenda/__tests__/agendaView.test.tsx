@@ -36,7 +36,11 @@ jest.mock('@/zustand/auth', () => ({
 
 import AgendaView from '../AgendaView';
 import AgendaPage from '@/pages/admin/agenda/Agenda';
-import { itemsAgenda } from '@/layouts/sidebar/sidebarMeta';
+import { subItemsDelModulo } from '@/layouts/sidebar/sidebarMeta';
+
+// Mi negocio con Agenda en la tabla de submódulos, como la deja la migración.
+const MI_NEGOCIO = { id: 9, subModulos: [{ codigo: 'mi-negocio:agenda', nombre: 'Agenda', ruta: '/administrador/mi-negocio/agenda', moduloId: 9, orden: 4 }] };
+const itemsAgenda = (auth: any) => subItemsDelModulo(auth, MI_NEGOCIO).map(({ codigo, nombre, ruta }) => ({ codigo, nombre, ruta }));
 
 const ev = (p: Partial<AgendaOcurrencia> = {}): AgendaOcurrencia => ({
   id: `1:${p.inicio ?? '2026-11-02T14:00:00.000Z'}`,

@@ -4,7 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore, type IAuthState } from '@/zustand/auth'
 import NotificacionesCampana from '@/components/NotificacionesCampana'
 import AvisoVencimientoPlan from '@/components/AvisoVencimientoPlan'
-import { hasPermission, hasPlanFeature, hasSubPermission, getRedirectPath } from '@/utils/permissions'
+import { hasPermission, hasPlanFeature, getRedirectPath } from '@/utils/permissions'
 import { useThemeStore, SIDEBAR_COLOR_HEX, ZOOM_OPTIONS, type ZoomLevel } from '@/zustand/theme'
 import Configurator from '@/components/ui/Configurator'
 import { BRAND, getBrandByKey } from '@/lib/branding'
@@ -12,7 +12,7 @@ import { esRubroFabricacion } from '@/utils/rubro-features'
 import { AnimatePresence, motion } from 'framer-motion'
 import { accordionReveal, fadeIn, fadeUp, interactiveHover, navItemReveal, navStagger, pageTransition, scaleIn, slideRight } from '@/lib/motion/presets'
 import { useReducedMotionPreference } from '@/lib/motion/reducedMotion'
-import { MODULE_META, SUBMODULE_META, LEGACY_MODULE_ROUTES, LEGACY_SUBMODULE_ROUTES, type SidebarSubItem } from '@/layouts/sidebar/sidebarMeta'
+import { MODULE_META, LEGACY_MODULE_ROUTES, subItemsDelModulo } from '@/layouts/sidebar/sidebarMeta'
 
 const isDesktopBuild = String(import.meta.env.VITE_VENDIFY_DESKTOP || '').toLowerCase() === 'true'
 
@@ -223,38 +223,6 @@ export default function AdminLayout() {
     () => planModules.some(({ modulo }) => modulo.codigo === 'mi-negocio' || modulo.codigo === 'reportes'),
     [planModules],
   );
-
-  const planSubModulesAll = useMemo(() => {
-    return auth?.empresa?.plan?.subModulosAsignados ?? [];
-  }, [auth?.empresa?.plan?.subModulosAsignados]);
-
-  const mapSubModuleToSidebarItem = (subModulo: any): SidebarSubItem | null => {
-    if (!hasSubPermission(auth, subModulo.codigo)) return null;
-    const smMeta = SUBMODULE_META[subModulo.codigo];
-    if (smMeta?.condition && !smMeta.condition(auth)) return null;
-    return {
-      codigo: subModulo.codigo,
-      nombre: smMeta?.labelOverride?.(auth) ?? subModulo.nombre ?? subModulo.codigo,
-      ruta: subModulo.ruta ?? LEGACY_SUBMODULE_ROUTES[subModulo.codigo] ?? '#',
-      end: smMeta?.end,
-    } as SidebarSubItem;
-  };
-
-  const getModuleSubItems = (modulo: any): SidebarSubItem[] => {
-    const moduloId = modulo.id ?? 0;
-    const assignedSubModules = (planSubModulesAll as any[])
-      .filter((psm: any) => psm.subModulo.moduloId === moduloId)
-      .sort((a: any, b: any) => (a.subModulo.orden ?? 0) - (b.subModulo.orden ?? 0))
-      .map(({ subModulo }: any) => subModulo);
-
-    const sourceSubModules = assignedSubModules.length > 0
-      ? assignedSubModules
-      : [...(modulo.subModulos ?? [])].sort((a: any, b: any) => (a.orden ?? 0) - (b.orden ?? 0));
-
-    return sourceSubModules
-      .map(mapSubModuleToSidebarItem)
-      .filter(Boolean) as SidebarSubItem[];
-  };
 
   // Para ADMIN_SISTEMA con sistemaNegocio asignado, usar branding de su plataforma
   const sidebarBrand = isSystemAdmin && auth?.sistemaNegocio
@@ -580,9 +548,7 @@ export default function AdminLayout() {
                     ? location.pathname === '/administrador'
                     : location.pathname.startsWith(pathPrefix);
 
-                  const dbSubItems = getModuleSubItems(modulo);
-                  const extraItems = meta?.extraItems?.(auth) ?? [];
-                  const allSubItems = [...dbSubItems, ...extraItems];
+                  const allSubItems = subItemsDelModulo(auth, modulo);
                   // Solo UNA opción del submenú puede estar marcada. Con
                   // `startsWith` suelto, "/listas-precio/reprecio" encendía
                   // también a "/listas-precio" y se veían dos seleccionadas.
