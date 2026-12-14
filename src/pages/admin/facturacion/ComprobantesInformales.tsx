@@ -35,6 +35,7 @@ import ModalDetalleComprobante from "./ModalDetalleComprobante";
 import { mapDetalleToInvoiceProduct } from "@/features/admin/facturacion/utils/comprobanteProductMapper";
 import ModalImportarNotaVentaLote from "./ModalImportarNotaVentaLote";
 import ModalConfigCotizacion from "@/features/admin/cotizaciones/ModalConfigCotizacion";
+import { puedeCobrarSaldoOT } from '@/features/admin/facturacion/utils/puedeCobrarSaldoOT';
 import apiClient from "@/utils/apiClient";
 import { EditarDespachoModal, type NotasDelEnvio } from "@/pages/admin/despacho/EditarDespachoModal";
 import { ocultarPedidoConvertido, useRestriccionesAsesor } from "@/utils/asesorComercial";
@@ -461,10 +462,13 @@ const ComprobantesInformales = () => {
         }
     }
 
+    // La fila trae el monto como texto con símbolo ("S/ 105.00" o "US$ 20.00").
+    const montoDeTexto = (texto?: string) => parseFloat(String(texto ?? '').replace(/[^\d.]/g, '')) || 0;
+
     const handleCompletePay = async (data: any) => {
         setFormValues(data);
-        const saldoPendiente = parseFloat(data?.saldo?.replace('S/ ', '') || '0');
-        const totalComprobante = parseFloat(data?.total?.replace('S/ ', '') || '0');
+        const saldoPendiente = montoDeTexto(data?.saldo);
+        const totalComprobante = montoDeTexto(data?.total);
 
         // Usar el hook para iniciar el pago
         await paymentFlow.initiatePayment('PAGO_PARCIAL', {
@@ -494,8 +498,8 @@ const ComprobantesInformales = () => {
             serie: formValues.serie,
             correlativo: formValues.correlativo,
             cliente: { nombre: formValues.client },
-            mtoImpVenta: parseFloat(formValues?.total?.replace('S/ ', '') || '0'),
-            saldo: parseFloat(formValues?.saldo?.replace('S/ ', '') || '0')
+            mtoImpVenta: montoDeTexto(formValues?.total),
+            saldo: montoDeTexto(formValues?.saldo)
         };
 
         // Usar el hook para procesar el pago
@@ -1183,14 +1187,14 @@ const ComprobantesInformales = () => {
                     isOpen={isOpenModalPagoParcial}
                     isLoading={paymentFlow.isLoading}
                     paymentType={paymentFlow.payment.tipo}
-                    saldoPendiente={parseFloat(formValues?.saldo?.replace('S/ ', '') || '0')}
-                    totalComprobante={parseFloat(formValues?.total?.replace('S/ ', '') || '0')}
+                    saldoPendiente={montoDeTexto(formValues?.saldo)}
+                    totalComprobante={montoDeTexto(formValues?.total)}
                     comprobanteInfo={{
                         id: formValues.id,
                         serie: formValues.serie,
                         correlativo: formValues.correlativo,
                         cliente: formValues.client,
-                        total: parseFloat(formValues?.total?.replace('S/ ', '') || '0')
+                        total: montoDeTexto(formValues?.total)
                     }}
                     onConfirm={handleConfirmPago}
                     onCancel={() => {
@@ -1376,6 +1380,17 @@ const ComprobantesInformales = () => {
                                     }} className="w-full flex items-center gap-2 px-3 py-2 text-xs text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20">
                                         <Icon icon="mdi:pencil-outline" width={16} height={16} />
                                         <span>Editar comprobante</span>
+                                    </button>
+                                </>
+                            )}
+                            {/* Cobrar el saldo de una OT (ver puedeCobrarSaldoOT). */}
+                            {puedeCobrarSaldoOT(item, row.estadoEnvioSunat) && (
+                                <>
+                                    <div className="border-t border-gray-100 dark:border-slate-700 my-1" />
+                                    <button type="button" onClick={() => { handleCompletePay(row); handleCloseMenu(); }}
+                                        className="w-full flex items-center gap-2 px-3 py-2 text-xs text-violet-700 hover:bg-violet-50 dark:text-violet-400 dark:hover:bg-violet-950/30">
+                                        <Icon icon="solar:wallet-money-bold-duotone" width={16} height={16} />
+                                        <span>Cobrar saldo</span>
                                     </button>
                                 </>
                             )}
