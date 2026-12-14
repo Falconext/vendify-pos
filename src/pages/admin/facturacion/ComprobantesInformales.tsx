@@ -1336,9 +1336,11 @@ const ComprobantesInformales = () => {
                                         });
                                         handleCloseMenu();
                                     }}
-                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-sky-700 hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-950/30">
-                                    <Icon icon="solar:delivery-bold-duotone" width={16} height={16} />
-                                    <span>Generar Guía de Remisión</span>
+                                    className="w-full flex items-center gap-2 px-3 py-2 text-left text-xs text-sky-700 hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-950/30">
+                                    {/* Una línea y a la izquierda, como el resto del menú: el texto
+                                        largo se partía en dos y quedaba centrado (03-12). */}
+                                    <Icon icon="solar:document-add-bold-duotone" width={16} height={16} className="shrink-0" />
+                                    <span className="whitespace-nowrap">Guía de remisión</span>
                                 </button>
                             )}
                             {canAnularOEliminar && (
