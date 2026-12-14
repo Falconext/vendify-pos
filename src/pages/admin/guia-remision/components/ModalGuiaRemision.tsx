@@ -238,7 +238,8 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
 
     // ── Datos de guías anteriores (GONBAQUI 16-11) ──
     // Transportistas ya usados para elegirlos al escribir, y puntos de partida
-    // usados: el más reciente de esta sede se propone en vez del domicilio fiscal.
+    // usados: el más usado de esta sede se propone en vez del domicilio fiscal
+    // (no el último: un envío desde otro lado no debe cambiar el de siempre).
     const [sugerencias, setSugerencias] = useState<ISugerenciasGuia>({ transportistas: [], partidas: [] });
     const [verSugTransportista, setVerSugTransportista] = useState(false);
     useEffect(() => {
@@ -1254,6 +1255,20 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                                 ) : !pesoManual && (
                                                     <p data-testid="guia-peso-auto" className="mt-1 text-[11px] text-gray-400">Calculado de los bienes.</p>
                                                 )
+                                            )}
+                                            {/* GONBAQUI 17-11: vende por kilo pero sus productos están en Unidad (NIU), así que el peso no salía. */}
+                                            {pesoBienesKg === 0 && (formValues.detalles || []).length > 0 && (
+                                                <p data-testid="guia-peso-sin-kilos" className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+                                                    Tus bienes están en unidades y sin peso.{' '}
+                                                    <button type="button" data-testid="guia-pasar-a-kilos"
+                                                        onClick={() => {
+                                                            setPesoManual(false);
+                                                            setFormValues(prev => ({ ...prev, detalles: (prev.detalles || []).map((d: any) => ({ ...d, unidadMedida: 'KGM' })) }));
+                                                        }}
+                                                        className="font-medium text-blue-600 hover:underline dark:text-blue-400">
+                                                        ¿Son kilos? Pasar a kilos
+                                                    </button>
+                                                </p>
                                             )}
                                         </div>
                                         <Select

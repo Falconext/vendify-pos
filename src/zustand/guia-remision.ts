@@ -17,7 +17,7 @@ export interface IDetalleGuiaRemision {
 
 export interface ISugerenciasGuia {
     transportistas: { ruc: string; razonSocial: string; mtc: string; veces: number }[];
-    partidas: { direccion: string; ubigeo: string; codigoEstablecimiento: string; deEstaSede: boolean }[];
+    partidas: { direccion: string; ubigeo: string; codigoEstablecimiento: string; deEstaSede: boolean; veces?: number }[];
 }
 
 export type TipoGuiaRemision = 'REMITENTE' | 'TRANSPORTISTA';

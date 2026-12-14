@@ -14,7 +14,7 @@ describe('Peso y bultos de la guía desde los bienes (GONBAQUI 16-11)', () => {
             { cantidad: 2, unidadMedida: 'TNE' },
         ];
         expect(pesoSugeridoKg(lineas)).toBe(2006);
-        expect(bultosSugeridos(lineas)).toBe(8);
+        expect(bultosSugeridos(lineas)).toBe(1);
     });
 
     it('expresa el peso en toneladas si la guía va en TNE', () => {

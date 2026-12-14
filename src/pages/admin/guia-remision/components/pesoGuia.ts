@@ -2,7 +2,7 @@
  * Peso bruto y bultos que se sugieren a partir de los bienes de la guía.
  * Igual que `peso-desde-items.ts` del backend: las líneas en una unidad de peso
  * suman su cantidad en kg; las demás, el peso del producto por la cantidad.
- * Una línea en peso es un bulto (el cilindro, el saco); en unidades, cada unidad.
+ * Bultos: 1 por defecto (GONBAQUI 17-11: va en un paquete, a veces en dos).
  */
 const KG_POR_UNIDAD: Record<string, number> = { KGM: 1, TNE: 1000, GRM: 0.001, LBR: 0.45359237 };
 
@@ -23,13 +23,7 @@ export function pesoSugeridoKg(lineas: Linea[]): number {
 }
 
 export function bultosSugeridos(lineas: Linea[]): number {
-    let bultos = 0;
-    for (const l of lineas) {
-        const cantidad = Number(l.cantidad) || 0;
-        if (cantidad <= 0) continue;
-        bultos += esUnidadDePeso(l.unidadMedida) ? 1 : Math.ceil(cantidad);
-    }
-    return bultos;
+    return lineas.some((l) => Number(l.cantidad) > 0) ? 1 : 0;
 }
 
 /** El peso de la guía en su unidad (KGM o TNE). */
