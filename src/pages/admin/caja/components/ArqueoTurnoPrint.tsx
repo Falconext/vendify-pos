@@ -68,6 +68,21 @@ export interface DetalleTurno {
         fecha: string;
     }[];
     /**
+     * Boletas/facturas del turno que salieron de una nota ya cobrada. La plata
+     * entró con la nota, así que se listan aparte y no suman a los ingresos
+     * (antes salían en `documentos` y el papel contaba la venta dos veces).
+     * Opcional: los servidores anteriores no lo mandan.
+     */
+    formalesDeNotasCobradas?: {
+        id: number;
+        documento: string;
+        tipoDoc: string;
+        cliente: string;
+        total: number;
+        fecha: string;
+        nota?: string | null;
+    }[];
+    /**
      * Plata que entró al cajón sin ser venta (ingresos de caja y
      * transferencias recibidas de otra sede). Siempre efectivo. Opcional:
      * los servidores anteriores al 21-10 no lo mandan.
@@ -125,6 +140,7 @@ export const ArqueoTurnoPrint = React.forwardRef<HTMLDivElement, { detalle: Deta
         const totalDocumentos = documentos.reduce((s, d) => s + Number(d.total || 0), 0);
         const totalEgresos = egresos.reduce((s, e) => s + Number(e.monto || 0), 0);
         const ingresos = detalle.ingresos ?? [];
+        const deNotasCobradas = detalle.formalesDeNotasCobradas ?? [];
         const totalIngresosCaja = ingresos.reduce((s, e) => s + Number(e.monto || 0), 0);
 
         // ── Lo que el SISTEMA registró, agrupado como lo pide el contador ────
@@ -332,6 +348,41 @@ export const ArqueoTurnoPrint = React.forwardRef<HTMLDivElement, { detalle: Deta
                             </tfoot>
                         )}
                     </table>
+
+                    {deNotasCobradas.length > 0 && (
+                        <>
+                            <h2 className="mb-1 font-extrabold uppercase">
+                                Comprobantes de notas ya cobradas ({deNotasCobradas.length})
+                            </h2>
+                            <p className="mb-1 text-gray-600">
+                                Se emitieron en el turno, pero la plata entró con la nota: no suman a los ingresos.
+                            </p>
+                            <table className="mb-4 w-full border-collapse">
+                                <thead>
+                                    <tr className="border-y border-black text-left">
+                                        <th className="py-1">Hora</th>
+                                        <th className="py-1">Documento</th>
+                                        <th className="py-1">Tipo</th>
+                                        <th className="py-1">Cliente</th>
+                                        <th className="py-1">De la nota</th>
+                                        <th className="py-1 text-right">Importe</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {deNotasCobradas.map((d) => (
+                                        <tr key={d.id} className="border-b border-gray-200 text-gray-600">
+                                            <td className="py-1">{moment(d.fecha).format('HH:mm')}</td>
+                                            <td className="py-1 font-semibold">{d.documento}</td>
+                                            <td className="py-1">{TIPO_DOC_LABEL[d.tipoDoc] ?? d.tipoDoc}</td>
+                                            <td className="py-1">{d.cliente}</td>
+                                            <td className="py-1">{d.nota || '—'}</td>
+                                            <td className="py-1 text-right">{fmt(d.total)}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </>
+                    )}
 
                     {ingresos.length > 0 && (
                         <>

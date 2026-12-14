@@ -119,4 +119,19 @@ describe('Arqueo del turno', () => {
         pintar(d);
         expect(valorDe('Saldo que debe haber en efectivo')).toBe('S/ 50.20');
     });
+
+    it('la boleta de una nota ya cobrada se lista aparte y no suma a los ingresos', () => {
+        // NV cobrada en el turno (93) que luego se pasó a boleta: la plata
+        // entró una vez. Antes la boleta venía en `documentos` y sumaba 93 más.
+        const d = detalle({
+            formalesDeNotasCobradas: [
+                { id: 3, documento: 'B001-3', tipoDoc: '03', cliente: 'VARIOS', total: 93, fecha: '2026-10-13T16:00:00Z', nota: 'NV01-00000007' },
+            ],
+        });
+        const txt = pintar(d);
+        expect(valorDe('Saldo que debe haber en efectivo')).toBe('S/ 50.20');
+        expect(txt).toContain('Comprobantes de notas ya cobradas (1)');
+        expect(txt).toContain('NV01-00000007');
+        expect(txt).toContain('Comprobantes del turno (2)');
+    });
 });
