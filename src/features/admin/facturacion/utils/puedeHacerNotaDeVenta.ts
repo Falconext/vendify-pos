@@ -71,3 +71,22 @@ export const puedeEditarInformal = (
   if (soloEmiteNotasDePedido(usuario)) return String(item.tipoDoc) === 'NP';
   return true;
 };
+
+/**
+ * El POS del asesor de "Solo notas de pedido" siempre trabaja en nota de pedido.
+ * Devuelve el comprobante al que hay que volver, o null si ya está bien.
+ *
+ * Se fuerza aparte del valor inicial porque ese se calcula una sola vez: si la
+ * sesión terminaba de cargar después, o el POS heredaba el tipo de la última
+ * venta, el asesor veía "NOTA DE VENTA" (el servidor igual se la rechazaba,
+ * pero recién al emitir). La cotización es otra pantalla y no se toca.
+ */
+export function comprobanteForzadoDelAsesor(
+  usuario: QuienConvierte | null | undefined,
+  esCotizacion: boolean,
+  tipoDocActual: unknown,
+): { comprobante: 'NOTA DE PEDIDO'; tipoDoc: 'NP' } | null {
+  if (esCotizacion || !soloEmiteNotasDePedido(usuario)) return null;
+  if (String(tipoDocActual ?? '').toUpperCase() === 'NP') return null;
+  return { comprobante: 'NOTA DE PEDIDO', tipoDoc: 'NP' };
+}

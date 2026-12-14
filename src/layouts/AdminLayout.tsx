@@ -13,6 +13,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { accordionReveal, fadeIn, fadeUp, interactiveHover, navItemReveal, navStagger, pageTransition, scaleIn, slideRight } from '@/lib/motion/presets'
 import { useReducedMotionPreference } from '@/lib/motion/reducedMotion'
 import { MODULE_META, LEGACY_MODULE_ROUTES, subItemsDelModulo } from '@/layouts/sidebar/sidebarMeta'
+import { rutaDeAterrizaje, rutaDeEntradaDelModulo } from '@/layouts/sidebar/rutaDeEntrada'
 import AvisoCouriers from '@/components/AvisoCouriers'
 
 const isDesktopBuild = String(import.meta.env.VITE_VENDIFY_DESKTOP || '').toLowerCase() === 'true'
@@ -147,7 +148,7 @@ export default function AdminLayout() {
   useEffect(() => {
     if (!auth || soloFotos) return
     if (location.pathname === '/administrador' && !hasPermission(auth, 'dashboard')) {
-      const path = getRedirectPath(auth, location.pathname)
+      const path = rutaDeAterrizaje(auth, getRedirectPath(auth, location.pathname))
       if (path && path !== location.pathname) {
         navigate(path, { replace: true })
       }
@@ -542,7 +543,8 @@ export default function AdminLayout() {
                   if (!matchesNavQuery(label)) return null;
                   const icon = toOutlineIcon(meta?.iconOverride?.(auth) ?? modulo.icono ?? 'solar:circle-linear');
                   const ruta = modulo.ruta ?? LEGACY_MODULE_ROUTES[modulo.codigo];
-                  const navRoute = meta?.navRoute?.(auth) ?? ruta ?? '#';
+                  // Si al usuario le quitaron la pantalla por defecto del módulo, entra por la primera que sí tiene.
+                  const navRoute = rutaDeEntradaDelModulo(auth, modulo);
                   const pathPrefix = meta?.pathPrefix?.(auth) ?? ruta ?? '___';
                   const isOpen = openModuleCode === modulo.codigo;
                   const isModuleActive = location.pathname === '/administrador' && modulo.codigo === 'dashboard'

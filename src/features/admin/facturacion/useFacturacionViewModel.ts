@@ -59,6 +59,7 @@ async function generarGuiaShalomSiCorresponde(comprobanteId: number, transportis
     }
 }
 import { mapDetalleToInvoiceProduct } from "./utils/comprobanteProductMapper";
+import { comprobanteForzadoDelAsesor } from "./utils/puedeHacerNotaDeVenta";
 import { MENSAJE_KIT_SIN_PREVENTA, avisoPreventa, camposPreventa, libreParaVender, preventaActivaEnPOS } from "./preventa";
 import { preciosAntesDelDescuento } from '@/features/admin/facturacion/utils/descuentoRepartido';
 import { detalleAdicionalParaPayload } from "@/utils/detalleAdicional";
@@ -912,6 +913,14 @@ export const useFacturacionViewModel = () => {
             tipoDoc: newTipoDoc
         }));
     }, [isQuotationRoute, tipoEmpresa, esRUS, posComprobanteDefault]);
+
+    // "Solo notas de pedido": pase lo que pase (sesión que carga después, tipo
+    // heredado de la última venta, un enlace con otro tipo), el POS del asesor
+    // vuelve a nota de pedido.
+    useEffect(() => {
+        const forzado = comprobanteForzadoDelAsesor(auth as any, isQuotationRoute, formValues.tipoDoc);
+        if (forzado) setFormValues(prev => ({ ...prev, ...forzado }));
+    }, [soloNotasPedido, isQuotationRoute, formValues.tipoDoc]);
 
     useEffect(() => {
         if (isQuotationRoute) {

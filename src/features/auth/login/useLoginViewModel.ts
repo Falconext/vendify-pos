@@ -4,6 +4,7 @@ import { useAuthStore } from "../../../zustand/auth";
 import useAlertStore from "../../../zustand/alert";
 import { ILoginForm, initialLoginForm } from "./LoginModel";
 import { getRedirectPath } from "@/utils/permissions";
+import { rutaDeAterrizaje } from "@/layouts/sidebar/rutaDeEntrada";
 import type { IUser } from "@/interfaces/auth";
 
 export const useLoginViewModel = () => {
@@ -29,7 +30,7 @@ export const useLoginViewModel = () => {
                 if (auth.rol === "ADMIN_SISTEMA") {
                     targetPath = "/administrador/sistema/dashboard";
                 } else if (auth.rol === "ADMIN_EMPRESA" || auth.rol === "USUARIO_EMPRESA") {
-                    const computed = getRedirectPath(auth as IUser, "/administrador");
+                    const computed = rutaDeAterrizaje(auth, getRedirectPath(auth as IUser, "/administrador"));
                     targetPath = computed === "/login" ? "/administrador" : computed;
                 } else if (auth.rol === "RESELLER") {
                     targetPath = "/reseller";
