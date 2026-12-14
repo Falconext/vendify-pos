@@ -39,3 +39,11 @@ describe('datos para envío del producto', () => {
         expect(medidasEnvioParaGuardar({ pesoGramos: '250', altoCm: '' }, true)).toEqual({ pesoGramos: 250, altoCm: null });
     });
 });
+
+describe('paquetes por unidad', () => {
+    it('se carga del producto y se guarda como entero', () => {
+        expect(medidasEnvioDeProducto({ paquetesEnvio: 2 }).paquetesEnvio).toBe(2);
+        expect(medidasEnvioParaGuardar({ paquetesEnvio: '2' }).paquetesEnvio).toBe(2);
+        expect(medidasEnvioParaGuardar({ paquetesEnvio: '' }).paquetesEnvio).toBeNull();
+    });
+});

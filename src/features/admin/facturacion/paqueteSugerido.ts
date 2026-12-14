@@ -23,6 +23,8 @@ export interface PaqueteSugerido {
     shalomTamano: string | null;
     /** Id del selector de tamaños de Shalom; null si no se pudo sugerir. */
     shalomTipoProducto: number | null;
+    /** N° de paquetes; null si ningún producto dice en cuántos viaja. */
+    nroPaquetes?: number | null;
 }
 
 export interface ItemPaquete {
@@ -33,7 +35,7 @@ export interface ItemPaquete {
     kitAgregados?: { productoId: number; cantidad: number }[];
 }
 
-export type CamposPaquete = Partial<Record<'pesoKg' | 'altoCm' | 'anchoCm' | 'largoCm' | 'shalomTipoProducto', number>>;
+export type CamposPaquete = Partial<Record<'pesoKg' | 'altoCm' | 'anchoCm' | 'largoCm' | 'shalomTipoProducto' | 'nroPaquetes', number>>;
 
 const unwrap = (response: any) => response?.data?.data ?? response?.data;
 const num = (v: unknown) => (Number(v) > 0 ? Number(v) : 0);
@@ -96,6 +98,11 @@ export function camposDesdePaquete(
         campos.anchoCm = num(paquete.anchoCm);
         campos.largoCm = num(paquete.largoCm);
     }
+    // El N° de paquetes nace en 1: ese 1 cuenta como "sin escribir".
+    const paquetesLibres = num(envio?.nroPaquetes) <= 1 || num(envio?.nroPaquetes) === num(anterior.nroPaquetes);
+    if (num(paquete.nroPaquetes) > 1 && paquetesLibres && num(paquete.nroPaquetes) !== num(envio?.nroPaquetes)) {
+        campos.nroPaquetes = num(paquete.nroPaquetes);
+    }
     if (opciones.esShalom && !opciones.tamanoBloqueado && num(paquete.shalomTipoProducto) && libre('shalomTipoProducto')) {
         campos.shalomTipoProducto = num(paquete.shalomTipoProducto);
     }
@@ -104,7 +111,7 @@ export function camposDesdePaquete(
 
 const sinCeros = (n: number) => String(Math.round(n * 100) / 100);
 
-/** "2.4 kg · 30×20×15 cm" (largo × ancho × alto); '' si no se calculó nada. */
+/** "2.4 kg · 30×20×15 cm · 3 paquetes" (largo × ancho × alto); '' si no se calculó nada. */
 export function resumenPaquete(paquete: PaqueteSugerido | null | undefined): string {
     if (!paquete) return '';
     const partes: string[] = [];
@@ -112,6 +119,7 @@ export function resumenPaquete(paquete: PaqueteSugerido | null | undefined): str
     if (num(paquete.largoCm) && num(paquete.anchoCm) && num(paquete.altoCm)) {
         partes.push(`${sinCeros(num(paquete.largoCm))}×${sinCeros(num(paquete.anchoCm))}×${sinCeros(num(paquete.altoCm))} cm`);
     }
+    if (num(paquete.nroPaquetes) > 1) partes.push(`${num(paquete.nroPaquetes)} paquetes`);
     return partes.join(' · ');
 }
 
@@ -126,6 +134,9 @@ export function avisoSinDatos(paquete: PaqueteSugerido | null | undefined): stri
 /**
  * Pide el paquete calculado y llena los campos vacíos del envío.
  *
+ * - `memoria`: con el envío guardado fuera del modal (POS), lo que el cálculo
+ *   puso se recuerda ahí; al reabrir con otro carrito se recalcula en vez de
+ *   quedar el valor viejo.
  * - `origen`: el carrito del POS (`items`) o una venta guardada (`comprobanteId`).
  * - `listo`: false mientras el envío guardado todavía se está cargando, para
  *   no llenar algo que la carga va a traer.
@@ -140,10 +151,13 @@ export function usePaqueteSugerido(params: {
     esShalom: boolean;
     tamanoBloqueado?: boolean;
     aplicar: (campos: CamposPaquete) => void;
+    /** Dónde recordar lo que puso el cálculo si el envío sobrevive al modal (POS). */
+    memoria?: { current: CamposPaquete };
 }): PaqueteSugerido | null {
-    const { activo, listo = true, items, comprobanteId, envio, esShalom, tamanoBloqueado, aplicar } = params;
+    const { activo, listo = true, items, comprobanteId, envio, esShalom, tamanoBloqueado, aplicar, memoria } = params;
     const [paquete, setPaquete] = useState<PaqueteSugerido | null>(null);
-    const puestos = useRef<CamposPaquete>({});
+    const propios = useRef<CamposPaquete>({});
+    const puestos = memoria ?? propios;
     const clave = comprobanteId ? `c:${comprobanteId}` : `i:${JSON.stringify(items || [])}`;
 
     useEffect(() => {

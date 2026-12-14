@@ -469,6 +469,12 @@ export const ProductBasicForm: React.FC<{ vm: ViewProps }> = ({ vm }) => {
                     <InputPro autocomplete="off" type="number" step="0.01" value={(formValues as any)?.anchoCm ?? ''} name="anchoCm" onChange={handleChange} isLabel label="Ancho (cm)" placeholder="0" />
                     <InputPro autocomplete="off" type="number" step="0.01" value={(formValues as any)?.largoCm ?? ''} name="largoCm" onChange={handleChange} isLabel label="Largo (cm)" placeholder="0" />
                 </div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3">
+                    <InputPro autocomplete="off" type="number" step="1" min="1" value={(formValues as any)?.paquetesEnvio ?? ''} name="paquetesEnvio" onChange={handleChange} isLabel label="Paquetes por unidad" placeholder="1" />
+                    <p className="col-span-1 md:col-span-3 self-end text-xs text-gray-500 dark:text-gray-400 pb-2">
+                        Si una unidad viaja en varios bultos (ej. 2), pon cuántos. Vacío = va en la misma caja que el resto del pedido.
+                    </p>
+                </div>
             </div>
         </div>
     );

@@ -104,6 +104,8 @@ export type IProduct = {
   altoCm?: number | string | null
   anchoCm?: number | string | null
   largoCm?: number | string | null
+  // Paquetes en que viaja una unidad; vacío = va en la caja común.
+  paquetesEnvio?: number | string | null
   unidadCompra?: string
   unidadVenta?: string
   factorConversion?: number
@@ -186,6 +188,8 @@ export type IFormProduct = {
   altoCm?: number | string | null
   anchoCm?: number | string | null
   largoCm?: number | string | null
+  // Paquetes en que viaja una unidad; vacío = va en la caja común.
+  paquetesEnvio?: number | string | null
   unidadCompra?: string
   unidadVenta?: string
   factorConversion?: number

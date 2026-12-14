@@ -152,6 +152,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
         envio: envioData,
         esShalom,
         aplicar: campos => setEnvioData((prev: any) => ({ ...prev, ...campos })),
+        memoria: vm.paquetePuestoRef,
     });
     const esPropio = envioData.transportista === 'PROPIOS';
     const esOtraAgencia = envioData.transportista === OTRA_AGENCIA;
@@ -647,7 +648,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                         </Field>
                         <Field label="N° Paquetes" required error={errors.nroPaquetes}>
                             <input type="number" min={1} value={envioData.nroPaquetes}
-                                onChange={e => set('nroPaquetes', Number(e.target.value))} className={inputClass('nroPaquetes')} />
+                                onChange={e => set('nroPaquetes', e.target.value === '' ? '' : Number(e.target.value))} className={inputClass('nroPaquetes')} />
                         </Field>
                         <Field label="Turno" required error={errors.turnoEnvio}>
                             <Select

@@ -1145,7 +1145,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                         </Field>
                         <Field label="N° Paquetes">
                             <input type="number" min={1} value={envioData.nroPaquetes}
-                                onChange={e => set('nroPaquetes', Number(e.target.value))} className={inp} />
+                                onChange={e => set('nroPaquetes', e.target.value === '' ? '' : Number(e.target.value))} className={inp} />
                         </Field>
                         <Field label="Turno">
                             <Select

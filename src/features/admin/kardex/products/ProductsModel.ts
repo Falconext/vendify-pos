@@ -105,6 +105,7 @@ export const initialProductForm: IFormProduct = {
     altoCm: "",
     anchoCm: "",
     largoCm: "",
+    paquetesEnvio: "",
     unidadCompra: "",
     unidadVenta: "",
     factorConversion: 1,

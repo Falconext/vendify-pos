@@ -58,6 +58,21 @@ function Harness({ envio = {} }: { envio?: Record<string, any> }) {
     return <EnvioModal vm={vm} onClose={() => {}} />;
 }
 
+// El envío vive en la venta y sobrevive al modal: se abre, se cierra, cambia el
+// carrito y se vuelve a abrir (QA 30-11, casaca + poleras en demo.ropa).
+const memoria = { current: {} };
+function VentaConModal({ abierto }: { abierto: boolean }) {
+    const [envioData, setEnvioData] = useState<any>({ ...inicial });
+    ultimo = envioData;
+    const vm = {
+        envioData, setEnvioData, setEnvioActivo: jest.fn(), esInformal: true, formValues: { medioPago: 'Efectivo' }, totalCredito: 0,
+        selectedClient: { nombre: 'ROSA QA', telefono: '957039998' },
+        productsInvoice: [{ productoId: 7, cantidad: abierto ? 2 : 1, descripcion: 'CASACA' }],
+        paquetePuestoRef: memoria,
+    };
+    return abierto ? <EnvioModal vm={vm} onClose={() => {}} /> : null;
+}
+
 describe('Coordinación de Envío (POS) · paquete calculado', () => {
     beforeEach(() => { post.mockReset(); auth = { rol: 'ADMIN_EMPRESA', empresa: { envioPesoMedidas: true } }; });
 
@@ -132,5 +147,38 @@ describe('Coordinación de Envío (POS) · sin "Peso y medidas en los envíos"',
             expect(screen.getByText(etiqueta)).toBeInTheDocument();
         }
         await waitFor(() => expect(post).toHaveBeenCalledWith('/envio-despacho/paquete-sugerido', expect.anything()));
+    });
+});
+
+describe('Coordinación de Envío (POS) · reabrir con otro carrito', () => {
+    it('al reabrir con otro carrito recalcula el peso y el N° de paquetes que puso el cálculo', async () => {
+        auth = { rol: 'ADMIN_EMPRESA', empresa: { envioPesoMedidas: true } };
+        post.mockReset();
+        post.mockResolvedValueOnce({ data: { code: 1, data: { ...paquete, pesoKg: 0.8, nroPaquetes: 3 } } });
+        const { rerender } = render(<VentaConModal abierto />);
+        await waitFor(() => expect(ultimo.nroPaquetes).toBe(3));
+        expect(ultimo.pesoKg).toBe(0.8);
+
+        // Se cierra el modal, cambia el carrito y se vuelve a abrir.
+        rerender(<VentaConModal abierto={false} />);
+        post.mockResolvedValueOnce({ data: { code: 1, data: { ...paquete, pesoKg: 1.6, nroPaquetes: 5 } } });
+        rerender(<VentaConModal abierto />);
+        await waitFor(() => expect(ultimo.nroPaquetes).toBe(5));
+        expect(ultimo.pesoKg).toBe(1.6);
+    });
+});
+
+describe('Coordinación de Envío (POS) · N° Paquetes a mano', () => {
+    it('al borrarlo queda vacío (no "0") y lo escrito no sale como "01"', async () => {
+        auth = { rol: 'ADMIN_EMPRESA', empresa: { envioPesoMedidas: false } };
+        post.mockReset();
+        const { container } = render(<Harness />);
+        const input = container.querySelector('input[type=number][min="1"]') as HTMLInputElement;
+        fireEvent.change(input, { target: { value: '' } });
+        expect(input.value).toBe('');
+        expect(ultimo.nroPaquetes).toBe('');
+        fireEvent.change(input, { target: { value: '3' } });
+        expect(input.value).toBe('3');
+        expect(ultimo.nroPaquetes).toBe(3);
     });
 });

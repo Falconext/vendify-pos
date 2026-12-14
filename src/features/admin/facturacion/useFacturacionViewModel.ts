@@ -1,6 +1,7 @@
 import { lineasDelCarrito, type NotaEnEdicion } from './utils/notaEnEdicion';
 import { cambiaElCliente, resumenCotizacionEnEdicion, type CotizacionEnEdicion } from './utils/cotizacionEnEdicion';
 import { ChangeEvent, useEffect, useState, useMemo, useRef } from "react";
+import type { CamposPaquete } from "./paqueteSugerido";
 import { etiquetaMedio, MEDIOS_PAGO_EXTRA, medioExtra, METODOS_BASE } from '@/utils/mediosPago';
 import { armarPagoEdicion, calcularCobro, pagoPrevioDeNota, type PagoPrevio } from './utils/cobroEdicion';
 import { envioAlCambiarCliente, envioParaSiguienteVenta, envioTieneDestino, envioVacio } from './envioDeVenta';
@@ -622,6 +623,10 @@ export const useFacturacionViewModel = () => {
     // Coordinación de envío nacional
     const [envioActivo, setEnvioActivo] = useState(false);
     const [envioData, setEnvioData] = useState(() => envioVacio(auth?.nombre ?? ''));
+    // Lo que el paquete calculado puso en el envío (peso, medidas, N° de
+    // paquetes). Vive aquí y no en el modal: si se cierra y cambia el carrito,
+    // al reabrirlo esos valores se recalculan en vez de quedar los viejos.
+    const paquetePuestoRef = useRef<CamposPaquete>({});
     // Cliente al que corresponden los datos del envío cargados.
     const clienteDelEnvioRef = useRef<any>(null);
     const [correlative, setCorrelative] = useState<string>("");
@@ -3818,6 +3823,7 @@ export const useFacturacionViewModel = () => {
         // Envío nacional
         envioActivo, setEnvioActivo,
         envioData, setEnvioData,
+        paquetePuestoRef,
         // Descuento % y condición de pago para informales
         descuentoPctNV, setDescuentoPctNV,
         descuentoSolesNV, setDescuentoSolesNV,

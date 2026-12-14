@@ -40,6 +40,30 @@ describe('camposDesdePaquete', () => {
     });
 });
 
+describe('camposDesdePaquete: N° de paquetes', () => {
+    const conBultos = { ...paquete, nroPaquetes: 3 };
+
+    it('reemplaza el 1 por defecto con lo calculado', () => {
+        expect(camposDesdePaquete({ nroPaquetes: 1 }, conBultos, {}, { esShalom: false }).nroPaquetes).toBe(3);
+    });
+
+    it('no pisa un número mayor a 1 que escribió el usuario', () => {
+        expect(camposDesdePaquete({ nroPaquetes: 5 }, conBultos, {}, { esShalom: false }).nroPaquetes).toBeUndefined();
+    });
+
+    it('si cambió el carrito, actualiza el número que puso el propio cálculo', () => {
+        expect(camposDesdePaquete({ nroPaquetes: 3 }, { ...paquete, nroPaquetes: 4 }, { nroPaquetes: 3 }, { esShalom: false }).nroPaquetes).toBe(4);
+    });
+
+    it('sin productos con paquetes propios no toca el número', () => {
+        expect(camposDesdePaquete({ nroPaquetes: 1 }, paquete, {}, { esShalom: false }).nroPaquetes).toBeUndefined();
+    });
+
+    it('el resumen dice cuántos paquetes', () => {
+        expect(resumenPaquete(conBultos)).toBe('2.4 kg · 30×20×15 cm · 3 paquetes');
+    });
+});
+
 describe('textos del paquete', () => {
     it('resume peso y medidas', () => {
         expect(resumenPaquete(paquete)).toBe('2.4 kg · 30×20×15 cm');

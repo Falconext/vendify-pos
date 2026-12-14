@@ -1,9 +1,11 @@
 /**
  * Datos para envío del producto (PUNTO FERRETERO 28-11): peso en gramos y
  * alto, ancho y largo en cm. Con ellos el paquete se arma solo al coordinar el
- * envío por Shalom, sin que el asesor los escriba.
+ * envío por Shalom, sin que el asesor los escriba. `paquetesEnvio`: en cuántos
+ * paquetes viaja una unidad (vacío = va en la caja común); arma solo el N° de
+ * paquetes del envío.
  */
-export const CAMPOS_ENVIO = ['pesoGramos', 'altoCm', 'anchoCm', 'largoCm'] as const;
+export const CAMPOS_ENVIO = ['pesoGramos', 'altoCm', 'anchoCm', 'largoCm', 'paquetesEnvio'] as const;
 export type CampoEnvio = (typeof CAMPOS_ENVIO)[number];
 
 /**
@@ -39,7 +41,7 @@ export function medidasEnvioParaGuardar(form: any, activo = true): Partial<Recor
     for (const campo of CAMPOS_ENVIO) {
         const v = form?.[campo];
         if (v === undefined) continue;
-        const n = Number(v);
+        const n = campo === 'paquetesEnvio' ? Math.round(Number(v)) : Number(v);
         medidas[campo] = v !== null && v !== '' && Number.isFinite(n) && n > 0 ? n : null;
     }
     return medidas;
