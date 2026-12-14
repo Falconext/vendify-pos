@@ -21,6 +21,7 @@ import { GuiaCourierEstado, type GuiaPendienteInfo } from '@/components/GuiaCour
 import { esCaidaCourier } from '@/utils/rastreoPublico';
 import { guardarGreConGuia, leerGreConGuia } from '@/services/guiaDespacho.service';
 import { useAuthStore } from '@/zustand/auth';
+import OtraAgenciaCard, { OTRA_AGENCIA } from '@/features/admin/facturacion/components/OtraAgenciaCard';
 import { hasPermission, type IUserPermissions } from '@/utils/permissions';
 
 export const COURIERS = [
@@ -29,6 +30,8 @@ export const COURIERS = [
     { value: 'OLVA', label: 'Olva Courier' },
     { value: 'URBANO', label: 'Urbano Express' },
     { value: 'CRUZ_SUR', label: 'Cruz del Sur' },
+    // Cavassa, Emtrafesa… (OtraAgenciaCard): el nombre se escribe en el envío.
+    { value: OTRA_AGENCIA, label: 'Otra agencia' },
     { value: 'PROPIOS', label: 'Reparto propio' },
     { value: 'OTRO', label: 'Otro' },
 ];
@@ -99,6 +102,7 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
         observaciones: '',
         tipoEnvio: 'DOMICILIO',
         agenciaDestino: '',
+        agenciaTransporte: '',
         celularDest: '',
         nroPaquetes: 1,
         turnoEnvio: '',
@@ -157,6 +161,7 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
     // Agencia Shalom de origen solo para esta guía: en ruta dejan el paquete en
     // la agencia que tengan cerca. Vacía = la del perfil.
     const [origenGuia, setOrigenGuia] = useState<{ id: string; nombre: string } | null>(null);
+    const esOtraAgencia = envioData.transportista === OTRA_AGENCIA;
     const [pidiendoDatos, setPidiendoDatos] = useState(false);
 
     // Lo que llene el cliente llega al despacho guardado, no a este
@@ -216,6 +221,7 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                         observaciones: payload.observaciones || (notasIncluidas?.ids.length ? `Un solo paquete: ${notasIncluidas.documentos.join(', ')}` : ''),
                         tipoEnvio: payload.tipoEnvio || 'DOMICILIO',
                         agenciaDestino: payload.agenciaDestino || '',
+                        agenciaTransporte: payload.agenciaTransporte || '',
                         celularDest: payload.celularDest || '',
                         nroPaquetes: payload.nroPaquetes || 1,
                         turnoEnvio: payload.turnoEnvio || '',
@@ -384,6 +390,10 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
     const esPropio = envioData.transportista === 'PROPIOS';
 
     const handleConfirmar = async () => {
+        if (esOtraAgencia && !String(envioData.agenciaTransporte ?? '').trim()) {
+            alert('Escribe la agencia de transporte (Cavassa Cargo, Emtrafesa…).', 'warning');
+            return;
+        }
         setSaving(true);
         try {
             const opcional = (v: any) => (v === '' || v === null ? undefined : v);
@@ -462,6 +472,8 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                         {COURIERS.map(c => (
                             <button key={c.value} type="button" onClick={() => {
                                 set('transportista', c.value);
+                                // Otra agencia es para provincia: por defecto el cliente recoge en la agencia.
+                                if (c.value === OTRA_AGENCIA && envioData.tipoEnvio !== 'AGENCIA') set('tipoEnvio', 'AGENCIA');
                                 // El motorizado entrega en la puerta: reparto propio = a domicilio salvo que el usuario cambie.
                                 if (c.value === 'PROPIOS' && envioData.tipoEnvio !== 'DOMICILIO') set('tipoEnvio', 'DOMICILIO');
                                 // Tipo de venta por defecto: si la venta tiene saldo, el motorizado cobra; si ya está pagada, solo entrega.
@@ -788,6 +800,16 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                             </div>
                         )}
                     </div>
+                    )}
+
+                    {esOtraAgencia && (
+                        <OtraAgenciaCard
+                            agenciaTransporte={envioData.agenciaTransporte ?? ''}
+                            claveEnvio={envioData.claveEnvio ?? ''}
+                            onChange={(campo, valor) => set(campo, valor)}
+                            inputClass={inp}
+                            Field={Field}
+                        />
                     )}
 
                     {/* SECCIÓN REPARTO PROPIO — lo que pide el motorizado / courier de última milla */}

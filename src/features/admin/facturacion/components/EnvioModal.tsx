@@ -13,6 +13,7 @@ import { OlvaAgenciaSelect } from "@/components/OlvaAgenciaSelect";
 import { ShalomProductoSelect } from "@/components/ShalomProductoSelect";
 import { EstablecimientoCombobox } from "@/components/EstablecimientoCombobox";
 import { useExtentionsStore } from "@/zustand/extentions";
+import OtraAgenciaCard, { OTRA_AGENCIA } from "./OtraAgenciaCard";
 import { TIPOS_VENTA_REPARTO, FORMAS_PAGO_COBRO, cobraEnDestinoReparto, esNombreGenericoCliente, filtrarDistritos } from "@/pages/admin/despacho/repartoPropio";
 import { aplicacionEfectiva, avisoDeAplicacion, etiquetaDelMonto, opcionesDeAplicacion } from '../aplicacionMontoEnvio';
 
@@ -22,6 +23,8 @@ export const COURIERS = [
     { value: 'OLVA', label: 'Olva Courier' },
     { value: 'URBANO', label: 'Urbano Express' },
     { value: 'CRUZ_SUR', label: 'Cruz del Sur' },
+    // Cavassa, Emtrafesa… (OtraAgenciaCard): el nombre se escribe en el envío.
+    { value: OTRA_AGENCIA, label: 'Otra agencia' },
     { value: 'PROPIOS', label: 'Reparto propio' },
     { value: 'OTRO', label: 'Otro' },
 ];
@@ -42,7 +45,7 @@ const invalidInp = "border-red-400 dark:border-red-500 focus:border-red-500 focu
 type EnvioValidationErrors = Partial<Record<
     'transportista' | 'establecimiento' | 'agenciaDestino' |
     'tipoEnvio' | 'celularDest' | 'nroPaquetes' | 'turnoEnvio' | 'fechaEstimada' |
-    'repartidor' | 'empaquetador' | 'montoCOD',
+    'repartidor' | 'empaquetador' | 'montoCOD' | 'agenciaTransporte',
     string
 >>;
 
@@ -128,6 +131,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
     const esShalom = SHALOM_COURIERS.has(envioData.transportista);
     const esOlva = envioData.transportista === OLVA_COURIER;
     const esPropio = envioData.transportista === 'PROPIOS';
+    const esOtraAgencia = envioData.transportista === OTRA_AGENCIA;
 
     // Reparto propio / motorizado: distrito con buscador de ubigeos y cobro en destino.
     const { ubigeos, getUbigeos } = useExtentionsStore();
@@ -146,6 +150,8 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
     const clienteGenerico = esNombreGenericoCliente(nombreCliente);
     const elegirCourier = (value: string) => {
         set('transportista', value);
+        // Otra agencia es para provincia: por defecto el cliente recoge en la agencia.
+        if (value === OTRA_AGENCIA && !envioData.tipoEnvio) set('tipoEnvio', 'AGENCIA');
         if (value !== 'PROPIOS') return;
         // El motorizado entrega en la puerta: reparto propio = a domicilio salvo que el usuario cambie.
         if (envioData.tipoEnvio !== 'DOMICILIO') set('tipoEnvio', 'DOMICILIO');
@@ -183,6 +189,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
         if (!text(envioData.empaquetador)) next.empaquetador = 'Indica quién prepara el pedido.';
 
         if (esPropio && !text(envioData.repartidor)) next.repartidor = 'Selecciona o ingresa un repartidor.';
+        if (esOtraAgencia && !text(envioData.agenciaTransporte)) next.agenciaTransporte = 'Escribe la agencia: Cavassa Cargo, Emtrafesa…';
         if (envioData.transportista === 'SHALOM_COD' && Number(envioData.montoCOD) <= 0)
             next.montoCOD = 'Ingresa el monto a cobrar en destino (COD).';
 
@@ -366,6 +373,17 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                 {errors.fechaEstimada ? <p className="text-[11px] font-semibold text-red-500 -mt-1">{errors.fechaEstimada}</p> : null}
                             </div>
                         </div>
+                    )}
+
+                    {esOtraAgencia && (
+                        <OtraAgenciaCard
+                            agenciaTransporte={envioData.agenciaTransporte ?? ''}
+                            claveEnvio={envioData.claveEnvio ?? ''}
+                            onChange={(campo, valor) => set(campo, valor)}
+                            error={errors.agenciaTransporte}
+                            inputClass={inputClass('agenciaTransporte')}
+                            Field={Field}
+                        />
                     )}
 
                     {/* SECCIÓN REPARTO PROPIO — lo que pide el motorizado / courier de última milla */}

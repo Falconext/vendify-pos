@@ -74,6 +74,8 @@ import { esCorreccionCuotas, esMontoGlobalNC, esMontoSueltoND, motivoPorId } fro
 import { afectacionPorDefecto, afectacionConCandado } from '@/utils/afectacionIgv';
 type EnvioDespachoFormData = {
     transportista?: string;
+    /** OTRA_AGENCIA: Cavassa Cargo, Emtrafesa… */
+    agenciaTransporte?: string;
     tipoEnvio?: string;
     agenciaDestino?: string;
     celularDest?: string;
@@ -203,6 +205,7 @@ const buildEnvioDespachoPayload = (data: EnvioDespachoFormData) => {
     return {
         estado: 'PREPARANDO',
         transportista: cleanText(data.transportista),
+        ...(cleanText(data.transportista) === 'OTRA_AGENCIA' ? { agenciaTransporte: cleanText(data.agenciaTransporte) } : {}),
         tipoEnvio,
         agenciaDestino: destino,
         direccionDestino: tipoEnvio === 'DOMICILIO' ? destino : undefined,

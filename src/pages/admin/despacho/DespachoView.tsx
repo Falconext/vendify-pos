@@ -116,6 +116,7 @@ const COURIER_LABEL: Record<string, string> = {
     OLVA: 'Olva Courier',
     URBANO: 'Urbano Express',
     CRUZ_SUR: 'Cruz del Sur',
+    OTRA_AGENCIA: 'Otra agencia',
     PROPIOS: 'Reparto propio',
     RECOJO_TIENDA: 'Recojo tienda',
     SIN_AGENCIA: 'Sin agencia',

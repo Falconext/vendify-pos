@@ -9,6 +9,7 @@ export const COURIER_LABEL: Record<string, string> = {
     SHALOM_PRO: 'Shalom PRO',
     SHALOM_COD: 'Shalom COD',
     OLVA: 'Olva Courier',
+    OTRA_AGENCIA: 'Otra agencia',
     PROPIOS: 'Reparto propio',
 };
 

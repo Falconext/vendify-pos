@@ -12,7 +12,7 @@ import { medioConOperacion } from '@/utils/asesorComercial';
 
 const COURIER_LABELS: Record<string, string> = {
     SHALOM_PRO: 'Shalom PRO', SHALOM_COD: 'Shalom COD', OLVA: 'Olva',
-    URBANO: 'Urbano', CRUZ_SUR: 'Cruz del Sur', PROPIOS: 'Propio', OTRO: 'Otro',
+    URBANO: 'Urbano', CRUZ_SUR: 'Cruz del Sur', PROPIOS: 'Propio', OTRA_AGENCIA: 'Otra agencia', OTRO: 'Otro',
 };
 
 function EnvioTrigger({ vm }: { vm: any }) {
