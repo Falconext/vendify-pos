@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@iconify/react';
 import moment from 'moment';
@@ -59,6 +59,8 @@ export default function ModalCorregirMedioPago({ comprobanteId, onClose, onCorre
     const [guardando, setGuardando] = useState(false);
     const [numero, setNumero] = useState('');
     const [bloqueo, setBloqueo] = useState<string | null>(null);
+    // Nota ya convertida: el método queda fijo, la cuenta y el N° de operación no.
+    const [convertidaA, setConvertidaA] = useState<string | null>(null);
     const [pagos, setPagos] = useState<PagoCorregible[]>([]);
     const [lineas, setLineas] = useState<Record<number, Linea>>({});
     const [confirmaCaja, setConfirmaCaja] = useState(false);
@@ -75,6 +77,7 @@ export default function ModalCorregirMedioPago({ comprobanteId, onClose, onCorre
                 const d = res?.data ?? {};
                 setNumero(d.numero || '');
                 setBloqueo(d.motivoBloqueo || null);
+                setConvertidaA(d.convertidaA || null);
                 setPagos(d.pagos || []);
                 setLineas(Object.fromEntries((d.pagos || []).map((p: PagoCorregible) => [p.id, lineaDe(p)])));
             }
@@ -167,11 +170,17 @@ export default function ModalCorregirMedioPago({ comprobanteId, onClose, onCorre
                         <p data-testid="corregir-bloqueo" className="rounded-2xl border border-amber-200 bg-amber-50 dark:border-amber-800/60 dark:bg-amber-950/30 p-3 text-sm font-semibold text-amber-800 dark:text-amber-200">
                             {bloqueo}
                         </p>
-                    ) : pagos.map((p) => {
+                    ) : pagos.map((p, i) => {
                         const l = lineas[p.id];
                         if (!l) return null;
                         return (
-                            <div key={p.id} data-testid="corregir-pago" className="rounded-2xl border border-slate-200 dark:border-slate-700 p-3">
+                            <Fragment key={p.id}>
+                            {convertidaA && i === 0 && (
+                                <p data-testid="corregir-convertida" className="rounded-2xl border border-sky-200 bg-sky-50 dark:border-sky-800/60 dark:bg-sky-950/30 p-3 text-xs font-semibold text-sky-800 dark:text-sky-200">
+                                    Esta nota ya se convirtió a {convertidaA}. El método sale en ese comprobante y no cambia; sí puedes corregir la cuenta y el N° de operación.
+                                </p>
+                            )}
+                            <div data-testid="corregir-pago" className="rounded-2xl border border-slate-200 dark:border-slate-700 p-3">
                                 <div className="flex items-baseline justify-between gap-3">
                                     <span className="text-[11px] text-slate-500 dark:text-slate-400">{moment(p.fecha).format('DD/MM/YYYY HH:mm')}</span>
                                     <span className="text-base font-black tabular-nums text-slate-900 dark:text-white">S/ {Number(p.monto).toFixed(2)}</span>
@@ -179,6 +188,7 @@ export default function ModalCorregirMedioPago({ comprobanteId, onClose, onCorre
                                 <div className="mt-2 grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Método de pago">
                                     {[...METODOS, ...(METODOS.includes(p.medioPago) ? [] : [p.medioPago])].map((m) => {
                                         const activo = l.medioPago === m;
+                                        const fijo = !!convertidaA && !activo;
                                         return (
                                             <button
                                                 key={m}
@@ -187,7 +197,8 @@ export default function ModalCorregirMedioPago({ comprobanteId, onClose, onCorre
                                                 aria-checked={activo}
                                                 data-metodo={m}
                                                 onClick={() => elegirMetodo(p, m)}
-                                                className={`flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold transition ${activo
+                                                disabled={fijo}
+                                                className={`flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[10px] font-bold transition disabled:opacity-35 disabled:cursor-not-allowed ${activo
                                                     ? 'border-violet-500 bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-200'
                                                     : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'}`}
                                             >
@@ -223,6 +234,7 @@ export default function ModalCorregirMedioPago({ comprobanteId, onClose, onCorre
                                     </label>
                                 )}
                             </div>
+                            </Fragment>
                         );
                     })}
 

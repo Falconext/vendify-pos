@@ -69,6 +69,21 @@ describe('ModalCorregirMedioPago', () => {
         expect(guardar().disabled).toBe(true);
     });
 
+    it('nota convertida: el método queda fijo y se corrige la cuenta', async () => {
+        cargar({ convertidaA: 'F0A1-00000017', pagos: [pago({ medioPago: 'TRANSFERENCIA', cuentaBancariaId: 1, referencia: '0470182' })] });
+        (patch as jest.Mock).mockResolvedValue({ success: true, data: { nota: {} } });
+        render(<ModalCorregirMedioPago comprobanteId={9} onClose={jest.fn()} />);
+        expect((await screen.findByTestId('corregir-convertida')).textContent).toContain('F0A1-00000017');
+        expect((document.querySelector('[data-metodo=YAPE]') as HTMLButtonElement).disabled).toBe(true);
+        expect((document.querySelector('[data-metodo=TRANSFERENCIA]') as HTMLButtonElement).disabled).toBe(false);
+        fireEvent.change(screen.getByRole('combobox'), { target: { value: '7' } });
+        fireEvent.click(guardar());
+        await waitFor(() => expect(patch).toHaveBeenCalledWith('comprobante/9/medio-pago', {
+            lineas: [{ pagoId: 5, medioPago: 'TRANSFERENCIA', cuentaBancariaId: 7, referencia: '0470182' }],
+            confirmarCajaCerrada: false,
+        }));
+    });
+
     it('muestra por qué no se puede corregir', async () => {
         cargar({ motivoBloqueo: 'Esta nota ya se convirtió a B001-00000001.', pagos: [pago()] });
         render(<ModalCorregirMedioPago comprobanteId={9} onClose={jest.fn()} />);

@@ -8,6 +8,8 @@ export interface MetodoPagoItem {
     cuenta?: string | null;
     observacion?: string | null;
     documento: string;
+    /** Boleta o factura en que se convirtió la nota del cobro ("01 F0A1-00000017"). */
+    convertidoEn?: string | null;
     comprobanteId: number;
     cliente: string;
     clienteDoc?: string | null;

@@ -109,7 +109,7 @@ export function MetodosPagoReportPDF({
                         {metodo.items.slice(0, 40).map((item, idx) => (
                             <View key={item.id} style={[styles.row, idx % 2 ? styles.alt : {}]}>
                                 <Text style={[styles.cell, styles.date]}>{formatDate(item.fecha)}</Text>
-                                <Text style={[styles.cell, styles.doc]}>{item.documento}</Text>
+                                <Text style={[styles.cell, styles.doc]}>{item.convertidoEn ? `${item.documento} → ${item.convertidoEn}` : item.documento}</Text>
                                 <Text style={[styles.cell, styles.client]}>{item.cliente}</Text>
                                 <Text style={[styles.cell, styles.ref]}>{item.referencia || '-'}</Text>
                                 <Text style={[styles.cell, styles.account]}>{item.cuenta || '-'}</Text>

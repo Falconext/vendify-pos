@@ -89,7 +89,12 @@ function MetodoRow({ metodo, maxTotal, expanded, onToggle }: {
                             {metodo.items.map((item) => (
                                 <tr key={item.id} className="border-t border-gray-50 dark:border-slate-800 hover:bg-gray-50/50 dark:hover:bg-slate-800/30">
                                     <td className="px-5 py-3 text-gray-600 dark:text-gray-400">{formatDate(item.fecha)}</td>
-                                    <td className="px-4 py-3 font-semibold text-gray-800 dark:text-gray-200">{item.documento}</td>
+                                    <td className="px-4 py-3 font-semibold text-gray-800 dark:text-gray-200">
+                                        {item.documento}
+                                        {item.convertidoEn && (
+                                            <span className="block text-[11px] font-medium text-gray-400">→ {item.convertidoEn}</span>
+                                        )}
+                                    </td>
                                     <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{item.cliente}</td>
                                     <td className="px-4 py-3 text-gray-500">{item.referencia || '-'}</td>
                                     <td className="px-4 py-3 text-gray-500">{item.cuenta || '-'}</td>
