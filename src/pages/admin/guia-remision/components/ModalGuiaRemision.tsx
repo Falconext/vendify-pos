@@ -21,6 +21,7 @@ import { useProductsStore } from "@/zustand/products";
 import useAlertStore from "@/zustand/alert";
 import ComprobanteSearchModal from "./ComprobanteSearchModal";
 import { faltaDatoDelConductor, limpiarLicencia } from "./datosConductor";
+import { faltantesGuiaSunat } from "./reglasSunatGuia";
 
 const MODO_TRANSPORTE_OPTIONS = [
     { id: "01", value: "TRANSPORTE PÚBLICO" },
@@ -428,12 +429,14 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
         setFormValues(prev => ({ ...prev, [name]: val }));
     };
 
-    const handleBuscarDocumento = (tipo: 'destinatario' | 'transportista' | 'greTRemitente') => {
+    const handleBuscarDocumento = (tipo: 'destinatario' | 'transportista' | 'greTRemitente' | 'comprador') => {
         const doc = tipo === 'destinatario'
             ? formValues.destinatarioNumDoc
             : tipo === 'transportista'
                 ? formValues.transportistaRuc
-                : formValues.greTRemitenteNumDoc;
+                : tipo === 'comprador'
+                    ? formValues.compradorNumDoc
+                    : formValues.greTRemitenteNumDoc;
         const cleanDoc = String(doc || '').trim();
         if (![8, 11].includes(cleanDoc.length)) {
             useAlertStore.getState().alert('Ingresa un DNI de 8 dígitos o RUC de 11 dígitos para buscar.', 'warning');
@@ -442,7 +445,7 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
         void handleReniecLookup(cleanDoc, tipo);
     };
 
-    const handleReniecLookup = async (doc: string, tipo: 'destinatario' | 'transportista' | 'greTRemitente') => {
+    const handleReniecLookup = async (doc: string, tipo: 'destinatario' | 'transportista' | 'greTRemitente' | 'comprador') => {
         const result = await getClientFromDoc(doc);
         if (result) {
             if (tipo === 'destinatario') {
@@ -457,6 +460,12 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                 setFormValues(prev => ({
                     ...prev,
                     transportistaRazonSocial: result.nombre_completo || result.nombre_o_razon_social || ""
+                }));
+            } else if (tipo === 'comprador') {
+                setFormValues(prev => ({
+                    ...prev,
+                    compradorRazonSocial: result.nombre_completo || result.nombre_o_razon_social || "",
+                    compradorTipoDoc: doc.length === 8 ? "1" : "6"
                 }));
             } else if (tipo === 'greTRemitente') {
                 setFormValues(prev => ({
@@ -876,6 +885,20 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
             }
         }
 
+        // Todo lo que SUNAT pide según el motivo y la modalidad, en un solo
+        // aviso (misma regla que el backend: reglas-sunat-guia.ts).
+        // Las casillas que solo se ven en público / aduana no viajan si el
+        // usuario cambió de modalidad o de motivo después de marcarlas.
+        const banderas = {
+            datosTransportista: formValues.modoTransporte === '01' && !isGuiaTransportista && !!formValues.datosTransportista,
+            trasladoTotal: ['08', '09', '19'].includes(formValues.tipoTraslado) && !!formValues.trasladoTotal,
+        };
+        const faltantes = faltantesGuiaSunat({ ...formValues, ...banderas, pesoTotal: Number(formValues.pesoTotal) > 0 ? formValues.pesoTotal : 1 });
+        if (faltantes.length) {
+            useAlertStore.getState().alert(`Antes de enviar a SUNAT falta: ${faltantes.join('; ')}.`, "warning");
+            return;
+        }
+
         if (!formValues.partidaUbigeo || !formValues.partidaDireccion || !formValues.llegadaUbigeo || !formValues.llegadaDireccion) {
             useAlertStore.getState().alert("Complete los datos de partida y llegada (ubigeo y dirección)", "warning");
             return;
@@ -894,6 +917,7 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
             // Sanitize payload before sending
             const payload = {
                 ...formValues,
+                ...banderas,
                 tipoDocumento: formValues.tipoGuia === 'TRANSPORTISTA' ? '31' : '09',
                 correlativo:
                     typeof formValues.correlativo === 'object'
@@ -1141,11 +1165,12 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                             { name: 'retornoVehiculoVacio', label: 'Retorno Vehículo Vacío', checked: formValues.retornoVehiculoVacio },
                                             { name: 'transbordoProgramado', label: 'Transbordo Programado', checked: formValues.transbordoProgramado },
                                             { name: 'retornoEnvasesVacios', label: 'Retorno Envases Vacíos', checked: formValues.retornoEnvasesVacios },
-                                            { name: 'trasladoTotal', label: 'Traslado Total (DAM/DS)', checked: formValues.trasladoTotal },
+                                            ...(['08', '09', '19'].includes(formValues.tipoTraslado) ? [{ name: 'trasladoTotal', label: 'Traslado Total (DAM/DS)', checked: formValues.trasladoTotal }] : []),
                                             { name: 'vehiculoM1oL', label: 'Vehículos Categoría M1 o L', checked: formValues.vehiculoM1oL },
-                                        ] as const).map(flag => (
+                                            ...(formValues.modoTransporte === '01' && !isGuiaTransportista ? [{ name: 'datosTransportista', label: 'Datos del transportista (vehículo y conductor)', checked: formValues.datosTransportista }] : []),
+                                        ] as { name: string; label: string; checked?: boolean }[]).map(flag => (
                                             <label key={flag.name} className="flex items-center space-x-2 cursor-pointer group">
-                                                <input type="checkbox" name={flag.name} checked={flag.checked} onChange={handleChange} className="rounded border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
+                                                <input type="checkbox" name={flag.name} checked={!!flag.checked} onChange={handleChange} className="rounded border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-700" />
                                                 <span className="text-xs text-gray-700 dark:text-gray-300 group-hover:text-gray-900 dark:group-hover:text-white transition-colors">{flag.label}</span>
                                             </label>
                                         ))}
@@ -1245,6 +1270,24 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                     </div>
                                     {!isTrasladoMismaEmpresa && <p className="text-xs text-gray-400 mt-2">{destinatarioDocHint}</p>}
                                 </div>
+
+                                {formValues.tipoTraslado === '03' && (
+                                    <div className="p-4 rounded-xl border border-gray-100 dark:border-slate-800 bg-white dark:bg-[#111827]">
+                                        <h4 className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">Comprador</h4>
+                                        <p className="text-xs text-gray-400 mb-3">En una venta con entrega a terceros, el destinatario recibe y el comprador es a quien le vendiste. SUNAT pide los dos.</p>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div className="flex items-end gap-2">
+                                                <div className="flex-1">
+                                                    <InputPro autocomplete="off" label="RUC/DNI del comprador" name="compradorNumDoc" value={formValues.compradorNumDoc || ""} onChange={handleChange} isLabel placeholder="DNI o RUC" />
+                                                </div>
+                                                <Button onlyIcon outline color="primary" title="Buscar comprador" onClick={() => handleBuscarDocumento('comprador')}>
+                                                    <Icon icon="solar:magnifer-bold" className="text-base" />
+                                                </Button>
+                                            </div>
+                                            <InputPro autocomplete="off" label="Nombre / razón social del comprador" name="compradorRazonSocial" value={formValues.compradorRazonSocial || ""} onChange={handleChange} isLabel />
+                                        </div>
+                                    </div>
+                                )}
 
                                 {isGuiaTransportista && (
                                     <div className="p-4 rounded-xl border border-orange-200 dark:border-orange-800/30 bg-orange-50/40 dark:bg-orange-900/10">
@@ -1349,6 +1392,7 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                             <SelectUbigeo label="Ubigeo Partida" name="partidaUbigeo" id="partidaUbigeo" options={ubigeos} onChange={handleSelectChange} value={getUbigeoText(formValues.partidaUbigeo)} defaultValue={getUbigeoText(formValues.partidaUbigeo)} isSearch />
                                             <InputPro autocomplete="off" label="Dirección Partida" name="partidaDireccion" value={formValues.partidaDireccion} onChange={handleChange} isLabel />
                                             <InputPro autocomplete="off" label="Cód. Establecimiento" name="partidaCodigoEstablecimiento" value={formValues.partidaCodigoEstablecimiento || ""} onChange={handleChange} isLabel />
+                                            <p className="-mt-1 text-[11px] text-gray-400">0000 = domicilio fiscal. Usa otro solo si ese local está registrado como anexo de tu RUC en SUNAT.</p>
                                         </div>
                                     </div>
                                     <div className="p-4 rounded-xl border border-gray-100 dark:border-transparent bg-white dark:bg-[#111827]">
@@ -1400,7 +1444,7 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                     </div>
                                 )}
 
-                                {((formValues.modoTransporte === "02" && !formValues.vehiculoM1oL) || isGuiaTransportista) && (
+                                {((formValues.modoTransporte === "02" && !formValues.vehiculoM1oL) || (formValues.modoTransporte === "01" && formValues.datosTransportista) || isGuiaTransportista) && (
                                     <div className="p-4 rounded-xl border border-emerald-100 dark:border-emerald-800/30 bg-emerald-50/30 dark:bg-emerald-900/10">
                                         <h4 className="text-sm font-bold text-emerald-900 dark:text-emerald-400 mb-3 flex items-center gap-2">
                                             <Icon icon="solar:bus-bold-duotone" />
