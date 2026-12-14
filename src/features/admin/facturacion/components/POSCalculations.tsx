@@ -18,8 +18,8 @@ import { avisosDestinatario } from '../envioDeVenta';
 import ModalCorregirMedioPago from "@/pages/admin/facturacion/ModalCorregirMedioPago";
 import { useAuthStore } from "@/zustand/auth";
 import { ventaBloqueadaEnSede } from "@/utils/ventaEnSede";
+import { medioExtra, metodosDelPos } from "@/utils/mediosPago";
 
-const METODOS = ['Efectivo', 'Yape', 'Plin', 'Transferencia', 'Tarjeta'];
 
 const METODO_LOGOS: Record<string, string> = {
     Efectivo: '/assets/pagos/efectivo.png',
@@ -235,6 +235,8 @@ export const POSCalculations = ({ vm, printFn, handleOpenNewTab, printFormValues
     );
     const emiteSinPasoDePago = vm.isQuotationRoute || esNotaCredito;
     const { auth: authPos, sedeActiva: sedeActivaPos } = useAuthStore();
+    // Los de siempre + los que la empresa activó en Configuración (Izipay, Niubiz…).
+    const METODOS = useMemo(() => metodosDelPos((authPos as any)?.empresa), [authPos]);
     // Cotización, nota de pedido y OT no son venta: siguen. El backend lo rechaza igual.
     const noEsVenta = ['NP', 'OT'].includes(String(vm.formValues?.tipoDoc || ''));
     const sinVentaEnSede =
@@ -940,7 +942,9 @@ const simboloPreview = vm.monedaSimbolo || 'S/';
                                             : 'bg-white dark:bg-slate-800 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-slate-700 hover:bg-gray-50 dark:hover:bg-slate-700'
                                             }`}
                                     >
-                                        <img src={METODO_LOGOS[m]} alt={m} className="h-11 w-11 object-contain" />
+                                        {METODO_LOGOS[m]
+                                            ? <img src={METODO_LOGOS[m]} alt={m} className="h-11 w-11 object-contain" />
+                                            : <span className="grid h-11 w-11 place-items-center rounded-xl text-white" style={{ backgroundColor: vm.paymentMethod === m ? 'rgba(255,255,255,0.2)' : medioExtra(m)?.color }}><Icon icon={medioExtra(m)?.icono || 'solar:card-bold'} width={24} /></span>}
                                         <span>{m}</span>
                                     </button>
                                 ))}

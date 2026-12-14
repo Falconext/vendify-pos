@@ -7,6 +7,7 @@ import { useUsersStore } from '@/zustand/users';
 import { useCuentasBancariasStore } from '@/zustand/cuentasBancarias';
 import PaymentReceipt from '@/components/PaymentReceipt';
 import { AVISO_OPERACION, medioConOperacion, operacionReal, useRestriccionesAsesor } from '@/utils/asesorComercial';
+import { cuentaVinculadaA, medioExtra, mediosExtraDeEmpresa, type MedioPagoExtra } from '@/utils/mediosPago';
 
 // Mismo estilo de inputs que "Coordinar envío" (EditarDespachoModal).
 const inp = "w-full h-10 px-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-400/30 focus:border-indigo-400 transition-all placeholder:text-slate-400";
@@ -20,6 +21,9 @@ const MEDIOS_PAGO = [
     { value: 'TRANSFERENCIA', label: 'Transferencia', logo: '/assets/pagos/transferencia.png' },
     { value: 'TARJETA', label: 'Tarjeta', logo: '/assets/pagos/tarjeta.png' },
 ];
+
+// Los adicionales que la empresa activó (Izipay, Niubiz…) van con su ícono.
+const tileDeExtra = (m: MedioPagoExtra) => ({ value: m.codigo, label: m.etiqueta, logo: '', icono: m.icono, color: m.color });
 
 const DIRIGIDO_OPTIONS = [
     { value: 'ADMINISTRADOR', label: 'Administrador' },
@@ -73,7 +77,7 @@ const ModalRegistrarPago = ({ comprobante, onClose, onSuccess }: ModalRegistrarP
     // pago queda vinculado a un banco y aparece en Caja y Bancos.
     const medioUpper = medioPago.toUpperCase();
     const requiereBanco = medioUpper !== 'EFECTIVO';
-    const bancoObligatorio = ['TRANSFERENCIA', 'TARJETA', 'DEPOSITO'].includes(medioUpper);
+    const bancoObligatorio = ['TRANSFERENCIA', 'TARJETA', 'DEPOSITO'].includes(medioUpper) || !!medioExtra(medioUpper);
     const cuentasActivas = (cuentas || []).filter((c: any) => c.activo);
     const nombreCuenta = (c: any) =>
         `${c.banco}${c.alias ? ` · ${c.alias}` : ''} · ${c.numeroCuenta}`;
@@ -84,12 +88,9 @@ const ModalRegistrarPago = ({ comprobante, onClose, onSuccess }: ModalRegistrarP
     // que abonan esos medios); al volver a Efectivo, limpiar la cuenta.
     useEffect(() => {
         if (medioUpper === 'EFECTIVO') { setCuentaBancariaId(null); return; }
-        if (medioUpper === 'YAPE' || medioUpper === 'PLIN') {
-            const vinc = cuentasActivas.find(
-                (c: any) => (c.medioPagoVinculado || '').toUpperCase() === medioUpper,
-            );
-            if (vinc) setCuentaBancariaId(vinc.id);
-        }
+        // Yape, Plin, Izipay, Niubiz…: la cuenta en la que abona ese medio.
+        const vinc = cuentaVinculadaA(cuentasActivas, medioUpper);
+        if (vinc) setCuentaBancariaId(vinc.id);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [medioUpper, cuentas]);
 
@@ -330,7 +331,7 @@ const ModalRegistrarPago = ({ comprobante, onClose, onSuccess }: ModalRegistrarP
                     <div>
                         <label className={lbl}>Medio de pago</label>
                         <div className="grid grid-cols-5 gap-2">
-                            {MEDIOS_PAGO.map((m) => {
+                            {[...MEDIOS_PAGO, ...mediosExtraDeEmpresa((auth as any)?.empresa).map(tileDeExtra)].map((m: any) => {
                                 const activo = medioUpper === m.value;
                                 return (
                                     <button key={m.value} type="button" onClick={() => { setMedioPago(m.value); setError(''); }}
@@ -338,7 +339,9 @@ const ModalRegistrarPago = ({ comprobante, onClose, onSuccess }: ModalRegistrarP
                                         className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 py-3 transition-all active:scale-[0.97] ${activo
                                             ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 shadow-md shadow-indigo-500/15'
                                             : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-indigo-300'}`}>
-                                        <img src={m.logo} alt={m.label} className="w-8 h-8 object-contain" />
+                                        {m.logo
+                                            ? <img src={m.logo} alt={m.label} className="w-8 h-8 object-contain" />
+                                            : <span className="grid w-8 h-8 place-items-center rounded-lg text-white" style={{ backgroundColor: m.color }}><Icon icon={m.icono} width={18} /></span>}
                                         <span className={`text-[11px] font-bold ${activo ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-600 dark:text-slate-300'}`}>{m.label}</span>
                                     </button>
                                 );

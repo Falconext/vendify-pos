@@ -5,6 +5,8 @@ import moment from 'moment';
 import { get, patch } from '@/utils/fetch';
 import useAlertStore from '@/zustand/alert';
 import { useCuentasBancariasStore } from '@/zustand/cuentasBancarias';
+import { useAuthStore } from '@/zustand/auth';
+import { cuentaVinculadaA, etiquetaMedio, medioConCuenta, medioExtra, mediosExtraDeEmpresa } from '@/utils/mediosPago';
 
 /**
  * Corregir el método de un cobro ya registrado (pedido MEDICA DEL SUR
@@ -12,8 +14,7 @@ import { useCuentasBancariasStore } from '@/zustand/cuentasBancarias';
  * el pago sigue en el turno de caja en que entró.
  */
 
-const METODOS = ['EFECTIVO', 'YAPE', 'PLIN', 'TRANSFERENCIA', 'TARJETA'];
-const CON_CUENTA = ['YAPE', 'PLIN', 'TRANSFERENCIA'];
+const METODOS_BASE = ['EFECTIVO', 'YAPE', 'PLIN', 'TRANSFERENCIA', 'TARJETA'];
 const LOGOS: Record<string, string> = {
     EFECTIVO: '/assets/pagos/efectivo.png',
     YAPE: '/assets/pagos/yape.png',
@@ -21,7 +22,7 @@ const LOGOS: Record<string, string> = {
     TRANSFERENCIA: '/assets/pagos/transferencia.png',
     TARJETA: '/assets/pagos/tarjeta.png',
 };
-const titulo = (m: string) => m.charAt(0) + m.slice(1).toLowerCase();
+const titulo = (m: string) => etiquetaMedio(m);
 
 interface PagoCorregible {
     id: number;
@@ -82,10 +83,13 @@ export default function ModalCorregirMedioPago({ comprobanteId, onClose, onCorre
         return () => { vivo = false; };
     }, [comprobanteId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    const { auth } = useAuthStore();
+    // Los de siempre + los que la empresa activó (Izipay, Niubiz…).
+    const METODOS = [...METODOS_BASE, ...mediosExtraDeEmpresa((auth as any)?.empresa).map((m) => m.codigo)];
     const activas = cuentas.filter((c: any) => c.activo !== false);
     const cuentaPorDefecto = (metodo: string): number | null => {
-        if (!CON_CUENTA.includes(metodo)) return null;
-        const vinculada = activas.find((c: any) => String(c.medioPagoVinculado || '').toUpperCase() === metodo);
+        if (!medioConCuenta(metodo)) return null;
+        const vinculada = cuentaVinculadaA(activas, metodo);
         return vinculada?.id ?? activas[0]?.id ?? null;
     };
     const etiqueta = (c: any) => {
@@ -173,7 +177,7 @@ export default function ModalCorregirMedioPago({ comprobanteId, onClose, onCorre
                                     <span className="text-base font-black tabular-nums text-slate-900 dark:text-white">S/ {Number(p.monto).toFixed(2)}</span>
                                 </div>
                                 <div className="mt-2 grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Método de pago">
-                                    {METODOS.map((m) => {
+                                    {[...METODOS, ...(METODOS.includes(p.medioPago) ? [] : [p.medioPago])].map((m) => {
                                         const activo = l.medioPago === m;
                                         return (
                                             <button
@@ -187,13 +191,15 @@ export default function ModalCorregirMedioPago({ comprobanteId, onClose, onCorre
                                                     ? 'border-violet-500 bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-200'
                                                     : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'}`}
                                             >
-                                                <img src={LOGOS[m]} alt="" className="h-6 w-6 object-contain" />
+                                                {LOGOS[m]
+                                                    ? <img src={LOGOS[m]} alt="" className="h-6 w-6 object-contain" />
+                                                    : <span className="grid h-6 w-6 place-items-center rounded-md text-white" style={{ backgroundColor: medioExtra(m)?.color ?? '#64748b' }}><Icon icon={medioExtra(m)?.icono ?? 'solar:card-bold'} width={14} /></span>}
                                                 <span className="max-w-full truncate">{m === 'TRANSFERENCIA' ? 'Transf.' : titulo(m)}</span>
                                             </button>
                                         );
                                     })}
                                 </div>
-                                {CON_CUENTA.includes(l.medioPago) && activas.length > 0 && (
+                                {medioConCuenta(l.medioPago) && activas.length > 0 && (
                                     <label className="mt-2 block text-[11px] font-bold text-slate-500 dark:text-slate-400">
                                         Cuenta destino
                                         <select

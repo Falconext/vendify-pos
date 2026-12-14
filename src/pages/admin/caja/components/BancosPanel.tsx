@@ -3,6 +3,7 @@ import { Icon } from '@iconify/react';
 import Modal from '@/components/Modal';
 import Loading from '@/components/Loading';
 import CuentasBancariasConfig from '@/pages/admin/empresa/CuentasBancariasConfig';
+import { etiquetaMedio, mediosDeCuenta } from '@/utils/mediosPago';
 import {
     useCuentasBancariasStore,
     ICuentaSaldo,
@@ -118,9 +119,13 @@ const SaldoCard: React.FC<{ cuenta: ICuentaSaldo; onClick: () => void }> = ({ cu
                 </p>
                 <p className="text-xs text-gray-400 truncate">{cuenta.banco} · {cuenta.numeroCuenta}</p>
             </div>
-            {cuenta.medioPagoVinculado && (
-                <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-900/30 dark:text-fuchsia-300 uppercase">
-                    {cuenta.medioPagoVinculado}
+            {mediosDeCuenta(cuenta).length > 0 && (
+                <span className="flex shrink-0 flex-wrap justify-end gap-1 max-w-[55%]">
+                    {mediosDeCuenta(cuenta).map((m) => (
+                        <span key={m} className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-900/30 dark:text-fuchsia-300">
+                            {etiquetaMedio(m)}
+                        </span>
+                    ))}
                 </span>
             )}
         </div>

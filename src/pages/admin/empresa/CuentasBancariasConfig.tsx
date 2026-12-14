@@ -4,6 +4,8 @@ import { useCuentasBancariasStore, BANCOS_PERU, ICuentaBancaria, ICreateCuentaBa
 import useEmpresasStore from '@/zustand/empresas';
 import { useAuthStore } from '@/zustand/auth';
 import useAlertStore from '@/zustand/alert';
+import MediosPagoConfig from './MediosPagoConfig';
+import { etiquetaMedio, medioExtra, mediosDeCuenta, mediosExtraDeEmpresa } from '@/utils/mediosPago';
 
 // Dominios oficiales para obtener logos reales via Clearbit
 const BANCO_DOMINIOS: Record<string, string> = {
@@ -65,7 +67,7 @@ const EMPTY_FORM: ICreateCuentaBancaria = {
   moneda: 'PEN',
   alias: '',
   mostrarEnCotizacion: true,
-  medioPagoVinculado: null,
+  mediosPagoVinculados: [],
 };
 
 const hoyEnLima = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
@@ -118,6 +120,20 @@ export default function CuentasBancariasConfig() {
 
   const cuentasVisibles = mostrarInactivas ? cuentas : cuentas.filter((c) => c.activo);
 
+  // Yape y Plin siempre; los adicionales que la empresa activó; y los que la
+  // cuenta ya tenga aunque después se hayan desactivado (para poder quitarlos).
+  const empresaAuth = (useAuthStore((st) => st.auth) as any)?.empresa;
+  const mediosVinculablesDelForm = Array.from(new Set([
+    'YAPE',
+    'PLIN',
+    ...mediosExtraDeEmpresa(empresaAuth).map((m) => m.codigo),
+    ...(form.mediosPagoVinculados ?? []),
+  ]));
+  const cuentaQueTiene = (medio: string): string | null => {
+    const otra = cuentas.find((c) => c.activo && c.id !== editando?.id && mediosDeCuenta(c).includes(medio));
+    return otra ? (otra.alias || `${otra.banco} ····${String(otra.numeroCuenta).replace(/\D/g, '').slice(-4)}`) : null;
+  };
+
   const abrirNuevo = () => { setEditando(null); setForm(EMPTY_FORM); setSaldoInicial(''); setSaldoInicialFecha(hoyEnLima()); setShowForm(true); };
 
   const abrirEditar = (cuenta: ICuentaBancaria) => {
@@ -131,7 +147,7 @@ export default function CuentasBancariasConfig() {
       moneda: cuenta.moneda,
       alias: cuenta.alias ?? '',
       mostrarEnCotizacion: cuenta.mostrarEnCotizacion ?? true,
-      medioPagoVinculado: cuenta.medioPagoVinculado ?? null,
+      mediosPagoVinculados: mediosDeCuenta(cuenta),
     });
     setSaldoInicial(cuenta.saldoInicial != null ? String(Number(cuenta.saldoInicial)) : '');
     setSaldoInicialFecha(fechaSaldoParaCampo(cuenta.saldoInicialFecha) || hoyEnLima());
@@ -166,6 +182,8 @@ export default function CuentasBancariasConfig() {
 
   return (
     <div className="space-y-4">
+      <MediosPagoConfig />
+
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -246,17 +264,18 @@ export default function CuentasBancariasConfig() {
                 </p>
               </div>
 
-              {cuenta.activo && cuenta.medioPagoVinculado && (
-                <span
-                  title={`Los cobros por ${cuenta.medioPagoVinculado === 'YAPE' ? 'Yape' : 'Plin'} se abonan automáticamente en esta cuenta`}
-                  className={`flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    cuenta.medioPagoVinculado === 'YAPE'
-                      ? 'bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300'
-                      : 'bg-cyan-50 dark:bg-cyan-900/20 text-cyan-700 dark:text-cyan-300'
-                  }`}
-                >
-                  <Icon icon="solar:smartphone-bold" width={12} />
-                  {cuenta.medioPagoVinculado === 'YAPE' ? 'Yape' : 'Plin'}
+              {cuenta.activo && mediosDeCuenta(cuenta).length > 0 && (
+                <span className="flex flex-wrap justify-end gap-1" title="Los cobros con estos medios se abonan automáticamente en esta cuenta">
+                  {mediosDeCuenta(cuenta).map((m) => (
+                    <span
+                      key={m}
+                      className="flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full text-white"
+                      style={{ backgroundColor: m === 'YAPE' ? '#742284' : m === 'PLIN' ? '#00A1B7' : medioExtra(m)?.color ?? '#64748b' }}
+                    >
+                      <Icon icon={medioExtra(m)?.icono ?? 'solar:smartphone-bold'} width={12} />
+                      {etiquetaMedio(m)}
+                    </span>
+                  ))}
                 </span>
               )}
 
@@ -433,21 +452,44 @@ export default function CuentasBancariasConfig() {
 
                 <div className="col-span-2">
                   <label className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">
-                    Billetera digital vinculada
+                    Medios que abonan en esta cuenta
                   </label>
-                  <select
-                    value={form.medioPagoVinculado ?? ''}
-                    onChange={(e) => setForm((f) => ({ ...f, medioPagoVinculado: e.target.value || null }))}
-                    className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none"
-                  >
-                    <option value="">Ninguna</option>
-                    <option value="YAPE">Yape</option>
-                    <option value="PLIN">Plin</option>
-                  </select>
+                  <div className="flex flex-wrap gap-2">
+                    {mediosVinculablesDelForm.map((m) => {
+                      const marcado = (form.mediosPagoVinculados ?? []).includes(m);
+                      const enOtra = cuentaQueTiene(m);
+                      return (
+                        <label
+                          key={m}
+                          title={enOtra && !marcado ? `Ya abona en ${enOtra}` : undefined}
+                          className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                            enOtra && !marcado
+                              ? 'cursor-not-allowed border-gray-100 dark:border-slate-800 text-gray-300 dark:text-gray-600'
+                              : marcado
+                                ? 'cursor-pointer border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300'
+                                : 'cursor-pointer border-gray-200 dark:border-slate-700 text-gray-700 dark:text-gray-300 hover:border-blue-300'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            className="accent-blue-600"
+                            checked={marcado}
+                            disabled={!!enOtra && !marcado}
+                            onChange={() => setForm((f) => {
+                              const actuales = f.mediosPagoVinculados ?? [];
+                              return { ...f, mediosPagoVinculados: marcado ? actuales.filter((x) => x !== m) : [...actuales, m] };
+                            })}
+                          />
+                          {etiquetaMedio(m)}
+                          {enOtra && !marcado && <span className="text-[10px] font-normal">· en {enOtra}</span>}
+                        </label>
+                      );
+                    })}
+                  </div>
                   <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-1">
-                    Los cobros con esa billetera se consideran abonados automáticamente en esta cuenta
-                    (Yape/Plin depositan directo al banco), así que no entran al flujo de depósitos de caja.
-                    Solo una cuenta activa por billetera.
+                    Cada cobro con estos medios queda registrado en esta cuenta, así sabes a qué banco entró
+                    cada sol (por ejemplo: Yape, Niubiz POS y Mercado Pago al BCP). No entran al flujo de depósitos de caja.
+                    Cada medio puede abonar en una sola cuenta.
                   </p>
                 </div>
 

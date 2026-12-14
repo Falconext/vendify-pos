@@ -37,6 +37,9 @@ export interface ICuentaBancaria {
   // 'YAPE' | 'PLIN' | null — los pagos con ese medio abonan automáticamente
   // a esta cuenta (máx. una cuenta activa por medio).
   medioPagoVinculado?: string | null;
+  // Todos los medios que abonan en esta cuenta (BCP: Yape, Niubiz POS, Mercado
+  // Pago…). Reemplaza a `medioPagoVinculado`; máx. una cuenta activa por medio.
+  mediosPagoVinculados?: string[];
   // Lo que había en la cuenta al empezar `saldoInicialFecha`.
   saldoInicial?: number | string | null;
   saldoInicialFecha?: string | null;
@@ -53,6 +56,7 @@ export interface ICreateCuentaBancaria {
   alias?: string;
   mostrarEnCotizacion?: boolean;
   medioPagoVinculado?: string | null;
+  mediosPagoVinculados?: string[];
   saldoInicial?: number | null;
   saldoInicialFecha?: string | null;
 }

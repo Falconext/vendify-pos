@@ -1,4 +1,5 @@
 import { ChangeEvent, useEffect, useState, useMemo, useRef } from "react";
+import { etiquetaMedio, MEDIOS_PAGO_EXTRA, medioExtra, METODOS_BASE } from '@/utils/mediosPago';
 import { armarPagoEdicion, calcularCobro, pagoPrevioDeNota, type PagoPrevio } from './utils/cobroEdicion';
 import { envioAlCambiarCliente, envioParaSiguienteVenta, envioTieneDestino, envioVacio } from './envioDeVenta';
 import { guardarObservacionesRecordadas, leerObservacionesRecordadas } from '@/utils/observacionesVenta';
@@ -1234,11 +1235,9 @@ export const useFacturacionViewModel = () => {
 
                 // Precargar el PAGO que tenía la nota: método (o Pago Mixto) y el monto
                 // ya pagado, para que el modal de pago aparezca con lo mismo seleccionado.
-                const METODOS_LABEL: Record<string, string> = {
-                    EFECTIVO: 'Efectivo', YAPE: 'Yape', PLIN: 'Plin',
-                    TRANSFERENCIA: 'Transferencia', TARJETA: 'Tarjeta',
-                };
-                const normMetodo = (m?: string) => METODOS_LABEL[String(m || '').toUpperCase()] || 'Efectivo';
+                // "IZIPAY LINK" → "Izipay link": el botón del POS. Desconocido = Efectivo.
+                const normMetodo = (m?: string) =>
+                    (METODOS_BASE as readonly string[]).includes(etiquetaMedio(m)) || medioExtra(m) ? etiquetaMedio(m) : 'Efectivo';
                 let pd = nvData.paymentDetails;
                 if (typeof pd === 'string') { try { pd = JSON.parse(pd); } catch { pd = null; } }
                 const pagado = Math.max(0, Number(nvData.mtoImpVenta || 0) - Number(nvData.saldo || 0));
@@ -2622,7 +2621,8 @@ export const useFacturacionViewModel = () => {
     // en este momento: en una venta a crédito, el del pago inicial (si lo hay).
     const exigeCpePorMedioPago = Boolean((auth?.empresa as any)?.posExigirCpeMedioPago);
     const esComprobanteElectronico = ['01', '03', '07', '08'].includes(String(formValues?.tipoDoc || ''));
-    const MEDIOS_BANCARIZADOS = ['YAPE', 'PLIN', 'TRANSFERENCIA', 'TARJETA'];
+    // Izipay, Niubiz, Mercado Pago y BBVA QR también pasan por el banco.
+    const MEDIOS_BANCARIZADOS = ['YAPE', 'PLIN', 'TRANSFERENCIA', 'TARJETA', ...MEDIOS_PAGO_EXTRA.map((m) => m.codigo)];
     const mediosBancarizadosDelCobro = ((): string[] => {
         if (isQuotationRoute) return [];
         const esCredito = formValues?.medioPago === 'Crédito';
@@ -2644,8 +2644,7 @@ export const useFacturacionViewModel = () => {
     // guardar se actualiza la nota Y se emite el comprobante formal desde ella.
     const editaHaciaFormal = isEditMode && editNotaVentaId != null && ['01', '03'].includes(String(formValues?.tipoDoc || ''));
     const cpeRequeridoPorMedioPago = exigeCpePorMedioPago && !esComprobanteElectronico && !isEditMode && mediosBancarizadosDelCobro.length > 0;
-    const etiquetaMedio = (m: string) => ({ YAPE: 'Yape', PLIN: 'Plin', TRANSFERENCIA: 'Transferencia', TARJETA: 'Tarjeta' } as Record<string, string>)[m] || m;
-    const cpeRequeridoMedios = mediosBancarizadosDelCobro.map(etiquetaMedio).join(' y ');
+    const cpeRequeridoMedios = mediosBancarizadosDelCobro.map((m) => etiquetaMedio(m)).join(' y ');
     const cpeRequeridoMensaje = cpeRequeridoPorMedioPago
         ? `Pago por ${cpeRequeridoMedios}: tu empresa exige emitir Boleta o Factura electrónica (no ${String(formValues?.comprobante || 'comprobante interno').toLowerCase()}). Cambia el comprobante o cobra en efectivo.`
         : '';
