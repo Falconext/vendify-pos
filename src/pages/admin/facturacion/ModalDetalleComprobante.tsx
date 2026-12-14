@@ -643,7 +643,7 @@ export default function ModalDetalleComprobante({ comprobanteId, isOpen, onClose
                                     <InfoCard icon="solar:map-point-bold-duotone" label="Dirección destino" value={envio.direccionDestino || '-'} />
                                     <InfoCard
                                         icon="solar:calendar-bold-duotone"
-                                        label="Fecha estimada"
+                                        label="Fecha de envío"
                                         value={envio.fechaEstimada ? moment(envio.fechaEstimada).format('DD/MM/YYYY') : '-'}
                                     />
                                 </div>

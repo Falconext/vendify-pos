@@ -185,7 +185,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
         if (celular.length !== 9 || !celular.startsWith('9')) next.celularDest = 'Ingresa un celular peruano válido de 9 dígitos.';
         if (!Number.isFinite(paquetes) || paquetes < 1) next.nroPaquetes = 'Debe ser 1 paquete como mínimo.';
         if (!['MANANA', 'TARDE', 'NOCHE'].includes(text(envioData.turnoEnvio))) next.turnoEnvio = 'Selecciona un turno.';
-        if (!fechaValida) next.fechaEstimada = 'Selecciona una fecha válida de despacho.';
+        if (!fechaValida) next.fechaEstimada = 'Selecciona una fecha válida de envío.';
         if (!text(envioData.empaquetador)) next.empaquetador = 'Indica quién prepara el pedido.';
 
         if (esPropio && !text(envioData.repartidor)) next.repartidor = 'Selecciona o ingresa un repartidor.';
@@ -344,7 +344,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                 {/* Fecha + monto COD */}
                                 <div className={`grid gap-3 ${envioData.transportista === 'SHALOM_COD' ? 'grid-cols-2' : 'grid-cols-1'}`}>
                                     <Calendar
-                                        text="Fecha estimada de despacho"
+                                        text="Fecha de envío"
                                         name="fechaEstimada"
                                         value={envioData.fechaEstimada ? moment(envioData.fechaEstimada).format('DD/MM/YYYY') : ''}
                                         onChange={(date) => {
@@ -592,7 +592,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                         {/* Fecha y N° Orden solo para couriers no-Shalom (para Shalom van en su propio card) */}
                         {!esShalom && (<>
                             <Calendar
-                                text="Fecha estimada"
+                                text="Fecha de envío"
                                 name="fechaEstimada"
                                 value={envioData.fechaEstimada ? moment(envioData.fechaEstimada).format('DD/MM/YYYY') : ''}
                                 onChange={(date) => {

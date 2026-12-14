@@ -709,7 +709,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                 {/* Fecha + monto COD */}
                                 <div className={`grid gap-3 ${envioData.transportista === 'SHALOM_COD' ? 'grid-cols-2' : 'grid-cols-1'}`}>
                                     <Calendar
-                                        text="Fecha estimada de despacho"
+                                        text="Fecha de envío"
                                         name="fechaEstimada"
                                         value={envioData.fechaEstimada ? moment(envioData.fechaEstimada).format('DD/MM/YYYY') : ''}
                                         onChange={(date) => {

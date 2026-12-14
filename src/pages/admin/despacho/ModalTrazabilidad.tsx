@@ -191,7 +191,7 @@ export function ModalTrazabilidad({ comprobanteId, referencia, cliente, onClose 
                                     <DataChip icon="solar:clock-circle-bold-duotone" label="Turno" value={TURNO_LABEL[despacho.turnoEnvio] ?? despacho.turnoEnvio} />
                                 )}
                                 {despacho.fechaEstimada && (
-                                    <DataChip icon="solar:calendar-bold-duotone" label="Fecha estimada" value={moment(despacho.fechaEstimada).format('DD/MM/YYYY')} />
+                                    <DataChip icon="solar:calendar-bold-duotone" label="Fecha de envío" value={moment(despacho.fechaEstimada).format('DD/MM/YYYY')} />
                                 )}
                                 {despacho.repartidor && (
                                     <DataChip icon="solar:user-bold-duotone" label="Repartidor" value={despacho.repartidor} />
