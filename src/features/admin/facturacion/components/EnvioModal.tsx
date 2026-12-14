@@ -6,6 +6,7 @@ import { Calendar } from "@/components/Date";
 import Select from "@/components/Select";
 import moment from "moment";
 import { avisosDestinatario, cobroPorDefectoReparto } from "../envioDeVenta";
+import PersonaRepartidorSelect from '@/pages/admin/despacho/PersonaRepartidorSelect';
 import { useRepartidoresStore } from "@/zustand/repartidores";
 import useAlertStore from "@/zustand/alert";
 import { ShalomAgenciaSelect } from "@/components/ShalomAgenciaSelect";
@@ -694,6 +695,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                                 const selected = repartidores.find(r => String(r.id) === e.target.value);
                                                 set('repartidorId', selected ? selected.id : null);
                                                 set('repartidor', selected?.nombre ?? '');
+                                                set('repartidorPersona', '');
                                             }}
                                             className={inputClass('repartidor')}
                                         >
@@ -709,6 +711,12 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                             onChange={e => set('repartidor', e.target.value)}
                                             placeholder="Nombre del repartidor" className={inputClass('repartidor')} />
                                     )}
+                                    <PersonaRepartidorSelect
+                                        personas={repartidores.find(r => r.id === envioData.repartidorId)?.personas}
+                                        value={envioData.repartidorPersona ?? ''}
+                                        onChange={v => set('repartidorPersona', v)}
+                                        className={`${inp} mt-2`}
+                                    />
                                 </Field>
                             )}
                             <Field label="Empaquetador" required error={errors.empaquetador}>

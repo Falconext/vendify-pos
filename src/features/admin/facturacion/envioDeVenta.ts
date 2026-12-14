@@ -22,6 +22,7 @@ export const envioVacio = (empaquetador = '') => ({
     establecimiento: '',
     repartidor: '',
     repartidorId: null as number | null,
+    repartidorPersona: '',
     empaquetador,
     observaciones: '',
     fechaEstimada: '',
@@ -71,6 +72,7 @@ export const envioParaSiguienteVenta = (actual: EnvioDeVenta): EnvioDeVenta => (
     establecimiento: actual.establecimiento,
     repartidor: actual.repartidor,
     repartidorId: actual.repartidorId,
+    repartidorPersona: actual.repartidorPersona ?? '',
 });
 
 /**

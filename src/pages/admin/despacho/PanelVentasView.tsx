@@ -1993,7 +1993,9 @@ export default function PanelVentasView() {
                                             <span>{it.nroOrden ? `Tracking Shalom #${it.nroOrden}` : 'Tracking Shalom (sin N° orden)'}</span>
                                         </button>
                                     )}
-                                    {SHALOM_COURIERS.has(it.courier) && (
+                                    {/* Rótulo para todo despacho que no va por Olva: Shalom y
+                                        también los repartidores propios (INDRIVER…, Gerni 04-12). */}
+                                    {it.comprobanteId && it.estadoDespacho && it.estadoDespacho !== 'NO_APLICA' && it.courier !== OLVA_COURIER && (
                                         <button type="button"
                                             onClick={() => { handleCloseMenu(); imprimirRotuloPropio(it); }}
                                             className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"

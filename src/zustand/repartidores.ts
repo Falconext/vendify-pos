@@ -13,6 +13,8 @@ export interface Repartidor {
   activo: boolean;
   /** Color de su etiqueta en la lista de ventas (#RRGGBB). */
   color?: string | null;
+  /** Personas que reparten bajo este nombre (INDRIVER → Pepe, Juan). */
+  personas?: string[];
   sedeId?: number | null;
   sede?: { id: number; nombre: string; codigo?: string | null; esPrincipal?: boolean } | null;
 }
@@ -24,6 +26,7 @@ export interface RepartidorFormData {
   activo?: boolean;
   /** #RRGGBB; "" lo quita (vuelve al automático). */
   color?: string;
+  personas?: string[];
 }
 
 interface RepartidoresState {

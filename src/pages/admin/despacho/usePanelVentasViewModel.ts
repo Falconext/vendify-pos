@@ -58,6 +58,7 @@ export interface VentaPanelItem {
     repartidor: string;
     /** Color de la etiqueta del repartidor (#RRGGBB), si la empresa le puso uno. */
     repartidorColor?: string | null;
+    repartidorPersona?: string | null;
     tipoEnvio: string;
     agenciaDestino: string;
     // Entrega a domicilio (ver direccionDomicilio.ts)

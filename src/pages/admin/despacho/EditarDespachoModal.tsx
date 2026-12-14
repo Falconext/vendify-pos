@@ -9,6 +9,7 @@ import { enviarEnlaceDatosCliente } from './enlaceDatosCliente';
 import useAlertStore from "@/zustand/alert";
 import { useExtentionsStore } from '@/zustand/extentions';
 import { TIPOS_VENTA_REPARTO, FORMAS_PAGO_COBRO, filtrarDistritos, cobraEnDestinoReparto } from './repartoPropio';
+import PersonaRepartidorSelect from './PersonaRepartidorSelect';
 import { useRepartidoresStore } from "@/zustand/repartidores";
 import { ShalomAgenciaSelect } from "@/components/ShalomAgenciaSelect";
 import { ShalomProductoSelect } from "@/components/ShalomProductoSelect";
@@ -126,6 +127,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
         establecimiento: '',
         repartidorId: '',
         repartidor: '',
+        repartidorPersona: '',
         empaquetador: '',
         fechaEstimada: '',
         costoEnvio: 0,
@@ -280,6 +282,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                         largoCm: payload.largoCm ?? 0,
                         repartidorId: payload.repartidorId ? String(payload.repartidorId) : '',
                         repartidor: payload.repartidor || '',
+                        repartidorPersona: payload.repartidorPersona || '',
                         empaquetador: payload.empaquetador || vendedorNombre || '',
                         fechaEstimada: payload.fechaEstimada ? moment(payload.fechaEstimada).format('YYYY-MM-DD') : '',
                         costoEnvio: payload.costoEnvio ?? adelantoComprobante ?? 0,
@@ -1174,6 +1177,8 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                                 set('repartidorId', e.target.value);
                                                 const selected = repartidores.find(r => String(r.id) === e.target.value);
                                                 set('repartidor', selected?.nombre ?? '');
+                                                // La persona es de ese repartidor: al cambiarlo se vuelve a elegir.
+                                                set('repartidorPersona', '');
                                             }}
                                             className={inp}
                                         >
@@ -1189,6 +1194,12 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                             onChange={e => set('repartidor', e.target.value)}
                                             placeholder="Nombre del repartidor" className={inp} />
                                     )}
+                                    <PersonaRepartidorSelect
+                                        personas={repartidores.find(r => String(r.id) === String(envioData.repartidorId))?.personas}
+                                        value={envioData.repartidorPersona}
+                                        onChange={v => set('repartidorPersona', v)}
+                                        className={`${inp} mt-2`}
+                                    />
                                 </Field>
                             )}
                             <Field label="Empaquetador">

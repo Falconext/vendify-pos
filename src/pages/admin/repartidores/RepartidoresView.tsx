@@ -22,7 +22,54 @@ type FiltroEstado = 'TODOS' | 'ACTIVOS' | 'INACTIVOS';
 
 const ACCENT = 'var(--accent, #7551FF)';
 
-const EMPTY_FORM: RepartidorFormData = { nombre: '', celular: '', tipo: 'EVENTUAL', activo: true, color: '' };
+const EMPTY_FORM: RepartidorFormData = { nombre: '', celular: '', tipo: 'EVENTUAL', activo: true, color: '', personas: [] };
+
+/** Lista de personas de un repartidor: escribe el nombre y Enter (o "Agregar"). */
+function PersonasRepartidor({ personas, onChange }: { personas: string[]; onChange: (p: string[]) => void }) {
+  const [nuevo, setNuevo] = useState('');
+  const agregar = () => {
+    const nombre = nuevo.replace(/\s+/g, ' ').trim();
+    if (!nombre) return;
+    if (!personas.some((p) => p.toLowerCase() === nombre.toLowerCase())) onChange([...personas, nombre]);
+    setNuevo('');
+  };
+  return (
+    <div data-testid="personas-repartidor">
+      <label htmlFor="persona-nueva" className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-gray-500">
+        Personas que reparten <span className="normal-case font-medium text-gray-400">(opcional)</span>
+      </label>
+      <div className="flex gap-2">
+        <input
+          id="persona-nueva"
+          value={nuevo}
+          onChange={(e) => setNuevo(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); agregar(); } }}
+          className={INPUT_CLASS}
+          placeholder="Ej.: Pepe"
+          maxLength={60}
+        />
+        <button type="button" onClick={agregar} disabled={!nuevo.trim()}
+          className="shrink-0 rounded-xl bg-indigo-50 px-3 text-sm font-bold text-indigo-600 hover:bg-indigo-100 disabled:opacity-50 dark:bg-indigo-900/20 dark:text-indigo-300">
+          Agregar
+        </button>
+      </div>
+      {personas.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {personas.map((p) => (
+            <span key={p} className="inline-flex items-center gap-1 rounded-full bg-gray-100 py-1 pl-2.5 pr-1 text-xs font-semibold text-gray-700 dark:bg-slate-800 dark:text-slate-200">
+              {p}
+              <button type="button" aria-label={`Quitar a ${p}`} onClick={() => onChange(personas.filter((x) => x !== p))}
+                className="rounded-full p-0.5 text-gray-400 hover:bg-gray-200 hover:text-gray-700 dark:hover:bg-slate-700">
+                <Icon icon="solar:close-circle-linear" width={14} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <p className="mt-1 text-[11px] text-gray-400">Si bajo este nombre reparten varias personas (p. ej. INDRIVER), al coordinar el envío eliges quién lo lleva.</p>
+    </div>
+  );
+}
 
 /** Colores para la etiqueta del repartidor en la lista de ventas. */
 const COLORES_REPARTIDOR = ['#7c3aed', '#2563eb', '#0891b2', '#16a34a', '#ca8a04', '#ea580c', '#dc2626', '#db2777'];
@@ -82,6 +129,12 @@ function RepartidorCard({ repartidor, stats, statsLoading, onEdit, onDelete, onT
             >
               {repartidor.nombre}
             </span>
+            {!!repartidor.personas?.length && (
+              <p className="mt-0.5 truncate text-xs text-gray-500 dark:text-slate-400" title={repartidor.personas.join(', ')}>
+                <Icon icon="solar:users-group-rounded-linear" className="mr-1 inline text-gray-400" width={12} />
+                {repartidor.personas.join(' · ')}
+              </p>
+            )}
             {repartidor.sede?.nombre && (
               <div className="flex items-center gap-1 mt-0.5">
                 <Icon icon="solar:map-point-linear" className="text-slate-400 shrink-0" width={11} />
@@ -313,7 +366,7 @@ export default function RepartidoresView() {
 
   const openEdit = (item: Repartidor) => {
     setEditing(item);
-    setForm({ nombre: item.nombre, celular: item.celular ?? '', tipo: item.tipo, activo: item.activo, color: item.color ?? '' });
+    setForm({ nombre: item.nombre, celular: item.celular ?? '', tipo: item.tipo, activo: item.activo, color: item.color ?? '', personas: item.personas ?? [] });
     setModalOpen(true);
   };
 
@@ -328,6 +381,7 @@ export default function RepartidoresView() {
         tipo: form.tipo,
         activo: form.activo,
         color: form.color ?? '',
+        personas: form.personas ?? [],
       };
       if (editing) await updateRepartidor(editing.id, payload);
       else await createRepartidor(payload);
@@ -632,6 +686,12 @@ export default function RepartidoresView() {
                   placeholder="9XXXXXXXX"
                 />
               </div>
+              {/* Personas que reparten bajo este nombre (Gerni, 04-12: INDRIVER →
+                  Pepe, Juan). Al coordinar el envío se elige quién lo lleva. */}
+              <PersonasRepartidor
+                personas={form.personas ?? []}
+                onChange={(personas) => setForm((p) => ({ ...p, personas }))}
+              />
               {/* Color de su etiqueta en la lista de ventas: quien alista ubica
                   rápido con quién va cada pedido. Sin elegir, uno automático. */}
               <div>

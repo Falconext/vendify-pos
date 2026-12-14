@@ -112,11 +112,18 @@ export function quienLlevaEnLista(item: {
     repartidorId?: number | null;
     repartidor?: string | null;
     repartidorColor?: string | null;
+    /** Quién de sus personas lo lleva (INDRIVER → Pepe, Gerni 04-12). */
+    repartidorPersona?: string | null;
     courier?: string | null;
 }): { texto: string; color: string | null } | null {
     if (item.estadoDespacho === 'NO_APLICA') return null;
     if (item.repartidorId != null && item.repartidor) {
-        return { texto: item.repartidor, color: colorDeRepartidor(item.repartidor, item.repartidorColor) };
+        // El color sigue siendo el del repartidor; la persona solo se suma al texto.
+        const persona = item.repartidorPersona?.trim();
+        return {
+            texto: persona ? `${item.repartidor} · ${persona}` : item.repartidor,
+            color: colorDeRepartidor(item.repartidor, item.repartidorColor),
+        };
     }
     const c = (item.courier ?? '').trim();
     if (c && c !== 'PROPIOS' && c !== '—') {
