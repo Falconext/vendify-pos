@@ -25,6 +25,7 @@ import { EditarDespachoModal } from "@/pages/admin/despacho/EditarDespachoModal"
 import { mensajeErrorShalom, shalomService } from "@/services/shalom.service";
 import { faltaDatoDelConductor, limpiarLicencia } from "./datosConductor";
 import { faltantesGuiaSunat } from "./reglasSunatGuia";
+import { avisoFaltantes, faltantesPaso1, faltantesPaso2, faltantesPaso3 } from "./faltantesPasoGuia";
 import { bultosSugeridos, codigoUnidad, pesoEnUnidad, pesoSugeridoKg, UNIDADES_BIEN } from "./pesoGuia";
 
 const MODO_TRANSPORTE_OPTIONS = [
@@ -1154,27 +1155,20 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
         { id: 4, label: 'Bienes' },
     ];
 
-    const canProceedStep1 = !!(formValues.serie.trim() && formValues.fechaEmision && formValues.fechaInicioTraslado && Number(formValues.pesoTotal) > 0);
-    const canProceedStep2 = !!(formValues.destinatarioNumDoc.trim() && formValues.destinatarioRazonSocial.trim());
-    const canProceedStep3 = (() => {
-        if (!formValues.partidaUbigeo || !formValues.partidaDireccion || !formValues.llegadaUbigeo || !formValues.llegadaDireccion) return false;
-        if (formValues.modoTransporte === '01' || isGuiaTransportista) {
-            if (!formValues.transportistaRuc || !formValues.transportistaRazonSocial) return false;
-        }
-        return true;
-    })();
+    // Cada paso dice qué le falta, campo por campo (faltantesPasoGuia.ts).
+    // Sin la lista de ubigeos cargada no se bloquea por el ubigeo.
+    const existeUbigeo = (codigo: string) =>
+        !ubigeos?.length || ubigeos.some((u: any) => String(u.codigo).padStart(6, '0') === codigo);
+    const faltanPaso = (paso: number): string[] =>
+        paso === 1 ? faltantesPaso1(formValues as any)
+            : paso === 2 ? faltantesPaso2(formValues as any)
+                : paso === 3 ? faltantesPaso3(formValues as any, existeUbigeo)
+                    : [];
 
     const handleNext = () => {
-        if (currentStep === 1 && !canProceedStep1) {
-            useAlertStore.getState().alert('Completa serie, fechas y peso total (mayor a 0)', 'warning');
-            return;
-        }
-        if (currentStep === 2 && !canProceedStep2) {
-            useAlertStore.getState().alert('Completa los datos del destinatario (documento y razón social)', 'warning');
-            return;
-        }
-        if (currentStep === 3 && !canProceedStep3) {
-            useAlertStore.getState().alert('Completa los datos de ruta y transporte requeridos', 'warning');
+        const faltan = faltanPaso(currentStep);
+        if (faltan.length) {
+            useAlertStore.getState().alert(avisoFaltantes(faltan), 'warning');
             return;
         }
         if (currentStep < TOTAL_STEPS) {
