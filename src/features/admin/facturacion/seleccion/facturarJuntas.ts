@@ -14,7 +14,11 @@ import { documentoCorto, resumirSeleccion, type NotaElegida } from './seleccionN
 export function motivoNoFacturar(notas: NotaElegida[], tipo: 'BOLETA' | 'FACTURA'): string | null {
     if (notas.length < 2) return 'Elige al menos 2 notas (para una sola usa su menú ⋮)';
     const r = resumirSeleccion(notas);
-    if (!r.mismoCliente) return 'Elige notas de un mismo cliente';
+    if (!r.mismoCliente) {
+        return tipo === 'BOLETA'
+            ? 'Elige notas de un mismo cliente (o usa «Emitir una boleta por cada nota»)'
+            : 'Elige notas de un mismo cliente';
+    }
     if (!r.mismaMoneda) return 'Hay notas en soles y en dólares';
     const convertida = notas.find((n) => n.convertidoA);
     if (convertida) return `${documentoCorto(convertida.documento)} ya está en ${convertida.convertidoA}`;

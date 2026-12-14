@@ -42,6 +42,8 @@ import { hasPermission } from "@/utils/permissions";
 import CasillaSeleccion from "@/components/CasillaSeleccion";
 import BarraSeleccionNotas from "@/features/admin/facturacion/seleccion/BarraSeleccionNotas";
 import ModalCobrarVarias from "@/features/admin/facturacion/seleccion/ModalCobrarVarias";
+import ModalBoletasPorNota from "@/features/admin/facturacion/seleccion/ModalBoletasPorNota";
+import { motivoNoBoletasPorNota } from "@/features/admin/facturacion/seleccion/boletasPorNota";
 import { clienteConRuc, motivoNoFacturar, notaDeVentaDataConjunta } from "@/features/admin/facturacion/seleccion/facturarJuntas";
 import ModalEstadoCuentaWhatsApp from "@/features/admin/facturacion/seleccion/ModalEstadoCuentaWhatsApp";
 import EstadoFabricacionOT from "@/features/admin/facturacion/ordenTrabajo/EstadoFabricacionOT";
@@ -242,7 +244,7 @@ const ComprobantesInformales = () => {
     };
     const notasElegidas = [...seleccionOrden.values()];
     const resumenElegidas = resumirSeleccion(notasElegidas);
-    const [modalSeleccion, setModalSeleccion] = useState<null | 'cobrar' | 'whatsapp'>(null);
+    const [modalSeleccion, setModalSeleccion] = useState<null | 'cobrar' | 'whatsapp' | 'boletas'>(null);
     const [exportandoElegidas, setExportandoElegidas] = useState<null | string>(null);
     const armarOrdenDeCompra = () => {
         navigate('/administrador/compras/ordenes', { state: { desdeVentas: [...seleccionOrden.keys()] } });
@@ -880,13 +882,19 @@ const ComprobantesInformales = () => {
                 }}
                 acciones={[
                     {
-                        key: 'boleta', grupo: 'Facturar', label: 'Emitir una boleta con estas notas', icon: 'solar:bill-list-bold-duotone',
-                        descripcion: 'Una sola boleta por todo lo de las notas',
+                        key: 'boleta', grupo: 'Facturar', label: 'Juntar en una sola boleta', icon: 'solar:bill-list-bold-duotone',
+                        descripcion: 'Notas de un mismo cliente, en una boleta',
                         deshabilitada: motivoNoFacturar(notasElegidas, 'BOLETA'),
                         onClick: () => navigate('/administrador/facturacion/nuevo', { state: { defaultType: 'BOLETA', fromNotaDeVenta: true, notaDeVentaData: notaDeVentaDataConjunta(notasElegidas) } }),
                     },
                     {
-                        key: 'factura', grupo: 'Facturar', label: 'Emitir una factura con estas notas', icon: 'solar:document-text-bold-duotone',
+                        key: 'boletas', grupo: 'Facturar', label: 'Emitir una boleta por cada nota', icon: 'solar:bill-check-bold-duotone',
+                        descripcion: 'Cada nota a nombre de su cliente, de una vez',
+                        deshabilitada: motivoNoBoletasPorNota(notasElegidas),
+                        onClick: () => setModalSeleccion('boletas'),
+                    },
+                    {
+                        key: 'factura', grupo: 'Facturar', label: 'Juntar en una sola factura', icon: 'solar:document-text-bold-duotone',
                         descripcion: clienteConRuc(notasElegidas)
                             ? 'Una sola factura por todo lo de las notas'
                             : 'Una sola factura; en el POS eliges el cliente con RUC',
@@ -935,6 +943,18 @@ const ComprobantesInformales = () => {
                     notas={notasElegidas}
                     onClose={() => setModalSeleccion(null)}
                     onCobrado={(mensaje) => {
+                        setModalSeleccion(null);
+                        setSeleccionOrden(new Map());
+                        useAlertStore.getState().alert(mensaje, 'success');
+                        recargarLista();
+                    }}
+                />
+            )}
+            {modalSeleccion === 'boletas' && (
+                <ModalBoletasPorNota
+                    notas={notasElegidas}
+                    onClose={() => setModalSeleccion(null)}
+                    onTerminado={(mensaje) => {
                         setModalSeleccion(null);
                         setSeleccionOrden(new Map());
                         useAlertStore.getState().alert(mensaje, 'success');
