@@ -152,6 +152,9 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
     // Regenerar en Olva crea otra guía real que su API no deja anular: se pregunta antes.
     const [confirmarOtraGuiaOlva, setConfirmarOtraGuiaOlva] = useState(false);
     const { alert } = useAlertStore();
+    const [confirmarOtraGuiaShalom, setConfirmarOtraGuiaShalom] = useState(false);
+    // Etapa guardada del despacho. Va aparte de `envioData`, que es lo que se envía al guardar.
+    const [estadoDespacho, setEstadoDespacho] = useState('');
     // Guía de remisión a un toque (GuiaRemisionDespacho): la casilla se recuerda
     // por empresa; `greAuto` avisa a la tarjeta que acaba de salir la guía del
     // courier con la casilla marcada.
@@ -219,6 +222,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                     proximo: payload.guiaProximoIntento ?? null,
                     error: payload.guiaUltimoError ?? null,
                 } : null);
+                setEstadoDespacho(String(payload?.estado ?? ''));
                 if (payload) {
                     setEnvioData({
                         transportista: payload.transportista || '',
@@ -314,8 +318,11 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
 
     // Genera la guía en Shalom Pro con los datos ya cargados y trae de vuelta el
     // N° de orden / clave, que es lo que el rastreo necesita después.
+    // Ya salió del negocio: regenerar la guía aquí casi siempre es un error.
+    const yaSalio = ['EN_CAMINO', 'EN_AGENCIA', 'EN_DESTINO', 'ENTREGADO'].includes(estadoDespacho);
     const handleGenerarGuia = async () => {
         if (generandoGuia) return;
+        setConfirmarOtraGuiaShalom(false);
         setGenerandoGuia(true);
         try {
             await guardarAntesDeGuia();
@@ -623,9 +630,31 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                     onReintentar={handleGenerarGuia}
                                     reintentando={generandoGuia}
                                 />
+                                {confirmarOtraGuiaShalom ? (
+                                    // Regenerar crea otra guía real y pisa el N° de orden y la clave de la
+                                    // anterior. Hierba Sana (01-12) regeneró una guía ya despachada y el
+                                    // cliente recibió los datos de la nueva, que no tenía paquete.
+                                    <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-900/60 dark:bg-amber-900/20" data-testid="shalom-confirmar-otra-guia">
+                                        <p className="text-xs font-black text-amber-900 dark:text-amber-200">¿Crear otra guía en Shalom?</p>
+                                        <p className="mt-1 text-[11px] leading-4 text-amber-800 dark:text-amber-300">
+                                            Este despacho ya tiene la guía {envioData.nroOrden}. {yaSalio
+                                                ? <b>El pedido figura como despachado: si el paquete ya salió con esa guía, no crees otra. </b>
+                                                : null}
+                                            La nueva reemplaza aquí el N° de orden, el código y la clave de retiro, y esos son los datos que recibirá tu cliente. La guía {envioData.nroOrden} seguirá registrada en Shalom.
+                                        </p>
+                                        <div className="mt-3 flex flex-wrap gap-2">
+                                            <button type="button" onClick={() => setConfirmarOtraGuiaShalom(false)} className="h-9 rounded-lg border border-amber-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-amber-50 dark:border-amber-800 dark:bg-slate-900 dark:text-slate-200">
+                                                Cancelar
+                                            </button>
+                                            <button type="button" onClick={handleGenerarGuia} className="h-9 rounded-lg bg-amber-500 px-3 text-xs font-black text-white hover:opacity-90">
+                                                Crear otra guía
+                                            </button>
+                                        </div>
+                                    </div>
+                                ) : (
                                 <button
                                     type="button"
-                                    onClick={handleGenerarGuia}
+                                    onClick={envioData.nroOrden ? () => setConfirmarOtraGuiaShalom(true) : handleGenerarGuia}
                                     disabled={generandoGuia}
                                     data-testid="generar-guia-shalom"
                                     className="w-full h-11 rounded-xl bg-red-600 text-white text-sm font-black flex items-center justify-center gap-2 hover:bg-red-700 disabled:opacity-60 transition-colors"
@@ -634,6 +663,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                     <Icon icon={generandoGuia ? 'svg-spinners:180-ring' : 'solar:document-add-bold-duotone'} className="text-base" />
                                     {envioData.nroOrden ? 'Regenerar guía en Shalom' : 'Generar guía en Shalom'}
                                 </button>
+                                )}
                                 {puedeGre && (
                                     <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300" data-testid="gre-con-guia">
                                         <input type="checkbox" checked={greConGuia} onChange={(e) => cambiarGreConGuia(e.target.checked)} className="h-3.5 w-3.5 rounded" />

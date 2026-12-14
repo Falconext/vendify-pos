@@ -59,7 +59,7 @@ export default function ShalomTrackingModal({ orderNumber, orderCode, onClose, o
                 setError('');
             } catch (err: any) {
                 if (cancelled) return;
-                setError(err?.response?.data?.message || 'No se pudo obtener el tracking. Verifica el N° de orden.');
+                setError(err?.response?.data?.message || 'Shalom no está respondiendo en este momento. Tu envío no cambió: intenta de nuevo en unos minutos.');
             }
             if (!cancelled) { setLoading(false); setRefreshing(false); }
         };
