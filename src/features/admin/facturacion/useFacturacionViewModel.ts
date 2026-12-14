@@ -63,6 +63,7 @@ import { preciosAntesDelDescuento } from '@/features/admin/facturacion/utils/des
 import { detalleAdicionalParaPayload } from "@/utils/detalleAdicional";
 import { tipoCambioService } from "@/services/tipoCambio.service";
 import { PORCENTAJE_RETENCION, aplicaRetencion, calcularRetencion } from './retencion';
+import { esOperacionDetraccion } from './detraccion';
 import { diasEmisionRetroactiva, fechaFueraDePlazo } from './fechaEmisionRetroactiva';
 import { AVISO_OPERACION, exigeNroOperacion, faltaOperacion, sinFechaRetroactiva } from '@/utils/asesorComercial';
 import { esDeOtraSede, mensajeOtraSede, normalizarSedePedido } from '@/features/admin/tienda/sedePedido';
@@ -2967,7 +2968,7 @@ export const useFacturacionViewModel = () => {
         const fechaEmisionDate = new Date(fyear, fmonth - 1, fday, new Date().getHours(), new Date().getMinutes(), new Date().getSeconds());
         const fechaEmision = formatISO(fechaEmisionDate, { representation: 'complete' });
 
-        if (selectedOperacion?.codigo === '0112') {
+        if (esOperacionDetraccion(selectedOperacion?.codigo)) {
             if (!tipoDetraccionId || !cuentaBancoNacion || !porcentajeDetraccion || !montoDetraccion) {
                 return useAlertStore.getState().alert("Para operación sujeta a detracción, DEBE configurar la detracción (Cuenta, % y Monto).", "error");
             }
@@ -3189,7 +3190,7 @@ export const useFacturacionViewModel = () => {
             cotizTipoPago: isQuotationRoute ? quotationPaymentType : undefined,
             cotizAdelanto: isQuotationRoute ? quotationAdvance : undefined,
             cotizMoneda: isQuotationRoute ? quotationCurrency : undefined,
-            ...(selectedOperacion?.codigo === '0112' && !retencionData ? {
+            ...(esOperacionDetraccion(selectedOperacion?.codigo) && !retencionData ? {
                 tipoDetraccionId: tipoDetraccionId || undefined,
                 medioPagoDetraccionId: medioPagoDetraccionId || undefined,
                 cuentaBancoNacion: cuentaBancoNacion || undefined,
@@ -3409,7 +3410,7 @@ export const useFacturacionViewModel = () => {
             total: totalAdjusted,
             clienteEsAgenteRetencion: (selectedClient as any)?.esAgenteRetencion,
             empresaEsAgenteRetencion: auth?.empresa?.esAgenteRetencion,
-            tieneDetraccion: selectOperation?.codigo === '0112',
+            tieneDetraccion: esOperacionDetraccion(selectOperation?.codigo),
         });
 
         if (!corresponde) {

@@ -6,6 +6,7 @@ import { EnvioModal } from "./EnvioModal";
 import { Calendar } from "@/components/Date";
 import moment from "moment";
 import { aplicaRetencion } from '../retencion';
+import { esOperacionDetraccion } from '../detraccion';
 import { useAuthStore } from '@/zustand/auth';
 import { medioConOperacion } from '@/utils/asesorComercial';
 
@@ -65,7 +66,7 @@ function OperacionFiscalTrigger({ vm }: { vm: any }) {
     const [open, setOpen] = useState(false);
 
     const tipoActual = vm.tiposOperacion?.find((op: any) => Number(op.id) === Number(vm.formValues?.tipoOperacionId));
-    const esDetraccion = tipoActual?.codigo === '0112';
+    const esDetraccion = esOperacionDetraccion(tipoActual?.codigo);
     const esDefault = tipoActual?.codigo === '0101' || !tipoActual;
     const tieneDetraccion = esDetraccion && vm.tipoDetraccionId;
     const tieneRetencion = !!vm.retencionData;
@@ -149,7 +150,7 @@ function OperacionFiscalTrigger({ vm }: { vm: any }) {
                                     const newId = Number(idVal);
                                     const updatedForm = { ...vm.formValues, tipoOperacionId: newId };
                                     const selectedOp = vm.tiposOperacion?.find((op: any) => Number(op.id) === newId);
-                                    if (selectedOp?.codigo !== '0112') {
+                                    if (!esOperacionDetraccion(selectedOp?.codigo)) {
                                         vm.setTipoDetraccionId(undefined);
                                         vm.setMedioPagoDetraccionId(undefined);
                                         vm.setPorcentajeDetraccion(0);

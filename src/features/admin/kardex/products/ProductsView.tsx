@@ -4,6 +4,7 @@ import { tipoCambioService } from '@/services/tipoCambio.service';
 import { BarcodeScannerInput } from '@/components/BarcodeScannerInput';
 import { Icon } from '@iconify/react';
 import Select from '@/components/Select';
+import CombosEnBusqueda from './components/CombosEnBusqueda';
 import ModalProduct from '@/pages/admin/kardex/modal-productos';
 import ModalCategories from '@/pages/admin/kardex/modal-categorias';
 import ModalStockVariantes from './components/ModalStockVariantes';
@@ -1181,6 +1182,8 @@ export default function ProductsView() {
                     </TableActionMenu>
                 </div>
             </div>
+
+            <CombosEnBusqueda busqueda={vm.searchClient || ''} sedeId={vm.effectiveSedeId} />
 
             {etiquetasIds.length > 0 && (
                 <ModalEtiquetasBarras
