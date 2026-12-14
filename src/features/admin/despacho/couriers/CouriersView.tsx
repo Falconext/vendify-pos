@@ -11,6 +11,8 @@ import { MESES_FULL, formatFecha, formatPct, formatSoles } from '@/features/admi
 import { CourierResumen, ETAPAS_COURIER, EnvioCourierItem, courierStyle, formatHoras } from './CouriersModel';
 import { useCouriersViewModel } from './useCouriersViewModel';
 import DestinosMap from './DestinosMap';
+import SinRecogerTab from './SinRecogerTab';
+import { useSinRecoger } from './useSinRecoger';
 
 function Skeleton() {
     return (
@@ -236,10 +238,11 @@ function TablaEnvios({ items, vacio, onRastrear, mostrarEstado }: { items: Envio
     );
 }
 
-type TabId = 'resumen' | 'envios';
+type TabId = 'resumen' | 'envios' | 'sin-recoger';
 const TABS: { id: TabId; label: string; icon: string; description: string }[] = [
     { id: 'resumen', label: 'Resumen', icon: 'solar:chart-square-bold-duotone', description: 'Volumen, tasa de entrega, tiempos, flete y destinos por courier' },
     { id: 'envios', label: 'Envíos', icon: 'solar:routing-2-bold-duotone', description: 'Envíos en curso con rastreo y últimos movimientos' },
+    { id: 'sin-recoger', label: 'Sin recoger', icon: 'solar:box-minimalistic-bold-duotone', description: 'Paquetes en la agencia que el cliente no recoge y cuántos días llevan ahí' },
 ];
 
 export default function CouriersView() {
@@ -256,6 +259,8 @@ export default function CouriersView() {
     const pendientes = data?.resumen.enCurso ?? 0;
     const retrasados = data?.resumen.retrasados ?? 0;
     const [destinoActivo, setDestinoActivo] = useState<string | null>(null);
+    const sinRecoger = useSinRecoger();
+    const vencidos = sinRecoger.data?.resumen.vencidos ?? 0;
 
     return (
         <div className="min-h-screen overflow-x-hidden bg-[#F8F9FB] dark:bg-[#0A0D14]">
@@ -303,12 +308,22 @@ export default function CouriersView() {
                                         {pendientes}
                                     </span>
                                 )}
+                                {tab.id === 'sin-recoger' && vencidos > 0 && (
+                                    <span title={`${vencidos} con 15 días o más en la agencia`} className={`ml-1 rounded-full px-1.5 py-0.5 text-[10px] font-black ${activeTab === 'sin-recoger' ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400'}`}>
+                                        {vencidos}
+                                    </span>
+                                )}
                             </button>
                         ))}
                     </div>
                 </div>
 
+                {activeTab === 'sin-recoger' && (
+                    <SinRecogerTab data={sinRecoger.data} cargando={sinRecoger.cargando} error={sinRecoger.error} onRecargar={sinRecoger.recargar} onDevolver={sinRecoger.devolver} />
+                )}
+
                 {/* ── Barra de período ── */}
+                {activeTab !== 'sin-recoger' && (<>
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div>
                         <p className="text-xs text-gray-400 font-medium uppercase tracking-widest mb-0.5">Período</p>
@@ -472,6 +487,7 @@ export default function CouriersView() {
                         </Card>
                     </>
                 )}
+                </>)}
             </div>
 
             {/* ── Rastreo (mismos modales que el Panel de ventas) ── */}
