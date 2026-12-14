@@ -18,6 +18,28 @@ export interface IDetalleGuiaRemision {
 export interface ISugerenciasGuia {
     transportistas: { ruc: string; razonSocial: string; mtc: string; veces: number }[];
     partidas: { direccion: string; ubigeo: string; codigoEstablecimiento: string; deEstaSede: boolean; veces?: number }[];
+    /** Usados en guías anteriores o registrados en Logística. */
+    vehiculos?: IVehiculoGuardado[];
+    conductores?: IConductorGuardado[];
+}
+
+export interface IVehiculoGuardado {
+    placa: string;
+    autorizacion: string;
+    nroAutorizacion: string;
+    entidadEmisora: string;
+    descripcion: string;
+    conductorHabitual: string;
+    veces: number;
+}
+
+export interface IConductorGuardado {
+    tipoDoc: string;
+    numDoc: string;
+    nombres: string;
+    apellidos: string;
+    licencia: string;
+    veces: number;
 }
 
 export type TipoGuiaRemision = 'REMITENTE' | 'TRANSPORTISTA';
@@ -362,9 +384,11 @@ export const useGuiaRemisionStore = create<IGuiaRemisionState>()(devtools((set, 
             return {
                 transportistas: Array.isArray(data?.transportistas) ? data.transportistas : [],
                 partidas: Array.isArray(data?.partidas) ? data.partidas : [],
+                vehiculos: Array.isArray(data?.vehiculos) ? data.vehiculos : [],
+                conductores: Array.isArray(data?.conductores) ? data.conductores : [],
             };
         } catch {
-            return { transportistas: [], partidas: [] };
+            return { transportistas: [], partidas: [], vehiculos: [], conductores: [] };
         }
     },
 

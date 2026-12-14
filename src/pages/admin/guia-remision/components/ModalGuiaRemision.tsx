@@ -13,6 +13,7 @@ import SelectUbigeo from "@/components/Select/SelectUbigeo";
 import TrasladoTypeSelect from "@/components/Select/TrasladoTypeSelect";
 import DataTable from "@/components/Datatable";
 import { useGuiaRemisionStore, IGuiaRemision, IDetalleGuiaRemision, ISugerenciasGuia } from "@/zustand/guia-remision";
+import { aplicarConductor, aplicarVehiculo, buscarTransporte } from "./transporteGuardado";
 import { useExtentionsStore } from "@/zustand/extentions";
 import { useAuthStore } from "@/zustand/auth";
 import { useSedesStore } from "@/zustand/sedes";
@@ -284,6 +285,22 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
         if (!q) return lista.slice(0, 8);
         return lista.filter(t => t.ruc.includes(q) || t.razonSocial.toUpperCase().includes(q)).slice(0, 8);
     })();
+    // Vehículos y conductores ya usados o registrados en Logística (19-11).
+    const [busquedaTransporte, setBusquedaTransporte] = useState('');
+    const [verSugTransporte, setVerSugTransporte] = useState(false);
+    const transporteFiltrado = buscarTransporte(sugerencias.vehiculos, sugerencias.conductores, busquedaTransporte);
+    const hayTransporteGuardado = (sugerencias.vehiculos?.length ?? 0) + (sugerencias.conductores?.length ?? 0) > 0;
+    const elegirVehiculo = (v: NonNullable<ISugerenciasGuia['vehiculos']>[number]) => {
+        setFormValues(prev => aplicarVehiculo(prev, v, sugerencias.conductores) as typeof prev);
+        setBusquedaTransporte('');
+        setVerSugTransporte(false);
+    };
+    const elegirConductor = (c: NonNullable<ISugerenciasGuia['conductores']>[number]) => {
+        setFormValues(prev => aplicarConductor(prev, c) as typeof prev);
+        setBusquedaTransporte('');
+        setVerSugTransporte(false);
+    };
+
     const elegirTransportista = (t: ISugerenciasGuia['transportistas'][number]) => {
         setFormValues(prev => ({
             ...prev,
@@ -1676,6 +1693,63 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                             <Icon icon="solar:bus-bold-duotone" />
                                             Vehículo y Conductor
                                         </h4>
+                                        {hayTransporteGuardado && (
+                                            <div className="relative mb-4">
+                                                <Icon icon="solar:magnifer-linear" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                                                <input
+                                                    data-testid="guia-buscar-transporte"
+                                                    autoComplete="off"
+                                                    value={busquedaTransporte}
+                                                    onChange={(e) => { setBusquedaTransporte(e.target.value); setVerSugTransporte(true); }}
+                                                    onFocus={() => setVerSugTransporte(true)}
+                                                    onBlur={() => setTimeout(() => setVerSugTransporte(false), 150)}
+                                                    placeholder="Buscar vehículo o conductor guardado: placa, nombre o DNI"
+                                                    className="h-10 w-full rounded-lg border border-emerald-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 dark:border-emerald-800/40 dark:bg-slate-800 dark:focus:ring-emerald-900/30"
+                                                />
+                                                {verSugTransporte && (transporteFiltrado.vehiculos.length > 0 || transporteFiltrado.conductores.length > 0) && (
+                                                    <ul data-testid="guia-sug-transporte" className="absolute left-0 right-0 top-full z-30 mt-1 max-h-72 overflow-auto rounded-xl border border-gray-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-[#111827]">
+                                                        {transporteFiltrado.vehiculos.length > 0 && (
+                                                            <li className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400">Vehículos</li>
+                                                        )}
+                                                        {transporteFiltrado.vehiculos.map((v) => {
+                                                            const chofer = v.conductorHabitual && sugerencias.conductores?.find(c => c.numDoc === v.conductorHabitual);
+                                                            return (
+                                                                <li key={`v-${v.placa}`}>
+                                                                    <button type="button" onMouseDown={(e) => { e.preventDefault(); elegirVehiculo(v); }}
+                                                                        className="w-full px-3 py-2 text-left hover:bg-emerald-50 dark:hover:bg-slate-800">
+                                                                        <span className="block text-xs font-semibold text-gray-800 dark:text-gray-100">
+                                                                            <Icon icon="solar:bus-linear" className="mr-1 inline text-emerald-600" />{v.placa}{v.descripcion ? ` · ${v.descripcion}` : ''}
+                                                                        </span>
+                                                                        <span className="block text-[11px] text-gray-500">
+                                                                            {v.autorizacion ? `TUC ${v.autorizacion}` : 'Sin TUC'}
+                                                                            {chofer ? ` · suele manejarlo ${chofer.nombres} ${chofer.apellidos}`.trimEnd() : ''}
+                                                                            {v.veces > 0 ? ` · ${v.veces} guía${v.veces === 1 ? '' : 's'}` : ' · de Logística'}
+                                                                        </span>
+                                                                    </button>
+                                                                </li>
+                                                            );
+                                                        })}
+                                                        {transporteFiltrado.conductores.length > 0 && (
+                                                            <li className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400">Conductores</li>
+                                                        )}
+                                                        {transporteFiltrado.conductores.map((c) => (
+                                                            <li key={`c-${c.numDoc}`}>
+                                                                <button type="button" onMouseDown={(e) => { e.preventDefault(); elegirConductor(c); }}
+                                                                    className="w-full px-3 py-2 text-left hover:bg-emerald-50 dark:hover:bg-slate-800">
+                                                                    <span className="block text-xs font-semibold text-gray-800 dark:text-gray-100">
+                                                                        <Icon icon="solar:user-id-linear" className="mr-1 inline text-emerald-600" />{`${c.nombres} ${c.apellidos}`.trim() || 'Sin nombre'}
+                                                                    </span>
+                                                                    <span className="block text-[11px] text-gray-500">
+                                                                        DNI {c.numDoc}{c.licencia ? ` · Licencia ${c.licencia}` : ' · sin licencia'}
+                                                                        {c.veces > 0 ? ` · ${c.veces} guía${c.veces === 1 ? '' : 's'}` : ' · de Logística'}
+                                                                    </span>
+                                                                </button>
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                )}
+                                            </div>
+                                        )}
                                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                             <InputPro autocomplete="off" label="Placa Vehículo" name="vehiculoPlaca" value={formValues.vehiculoPlaca || ""} onChange={handleChange} isLabel />
                                             <InputPro autocomplete="off" label="TUC / Autorización" name="vehiculoAutorizacion" value={formValues.vehiculoAutorizacion || ""} onChange={handleChange} isLabel />
