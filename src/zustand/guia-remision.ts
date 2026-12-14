@@ -11,6 +11,13 @@ export interface IDetalleGuiaRemision {
     descripcion: string;
     cantidad: number;
     unidadMedida: string;
+    /** Peso del producto; sirve para sugerir el peso bruto de la guía. */
+    pesoGramos?: number | null;
+}
+
+export interface ISugerenciasGuia {
+    transportistas: { ruc: string; razonSocial: string; mtc: string; veces: number }[];
+    partidas: { direccion: string; ubigeo: string; codigoEstablecimiento: string; deEstaSede: boolean }[];
 }
 
 export type TipoGuiaRemision = 'REMITENTE' | 'TRANSPORTISTA';
@@ -49,6 +56,8 @@ export interface IGuiaRemision {
     modoTransporte: string;
     pesoTotal: number;
     unidadPeso: string;
+    /** Bultos, cajas o sacos; se imprime en la guía. */
+    numeroBultos?: number | null;
 
     // Transportista (opcional)
     transportistaRuc?: string;
@@ -125,6 +134,7 @@ export interface IGuiaRemisionState {
     deleteGuiaRemision: (id: number) => Promise<{ success: boolean; error?: string }>;
     enviarSunat: (id: number) => Promise<{ success: boolean; error?: string }>;
     getSiguienteCorrelativo: (serie: string) => Promise<{ success: boolean; error?: string }>;
+    getSugerencias: () => Promise<ISugerenciasGuia>;
     prefillDesdeComprobante: (comprobanteId: number) => Promise<{ success: boolean; data?: any; error?: string }>;
     importarItemsExcel: (archivoBase64: string) => Promise<{ success: boolean; items?: IDetalleGuiaRemision[]; errores?: { fila: number; motivo: string }[]; error?: string }>;
     descargarPlantillaItems: () => Promise<{ success: boolean; error?: string }>;
@@ -340,6 +350,21 @@ export const useGuiaRemisionStore = create<IGuiaRemisionState>()(devtools((set, 
         } catch (error: any) {
             useAlertStore.getState().alert(error.message || 'Error al obtener el siguiente correlativo', 'error');
             return { success: false, error: error.message || 'Error al obtener el siguiente correlativo' };
+        }
+    },
+
+    // Transportistas y puntos de partida de guías anteriores. Si falla, el
+    // formulario sigue igual, sin sugerencias.
+    getSugerencias: async () => {
+        try {
+            const resp: any = await fetchGet('guia-remision/sugerencias');
+            const data = resp?.data ?? resp;
+            return {
+                transportistas: Array.isArray(data?.transportistas) ? data.transportistas : [],
+                partidas: Array.isArray(data?.partidas) ? data.partidas : [],
+            };
+        } catch {
+            return { transportistas: [], partidas: [] };
         }
     },
 

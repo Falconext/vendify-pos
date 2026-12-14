@@ -497,6 +497,19 @@ export default function CotizacionesView() {
                             </button>
                             <button
                                 type="button"
+                                data-testid="cotizacion-generar-guia"
+                                onClick={() => {
+                                    vm.handleGenerarGuia(rowData);
+                                    vm.setOpenAccionesId(null);
+                                    vm.setAnchorEl(null);
+                                }}
+                                className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:bg-sky-50 dark:hover:bg-sky-900/20 text-sky-700 dark:text-sky-400"
+                            >
+                                <Icon icon="solar:delivery-bold-duotone" width={16} height={16} />
+                                <span className="font-medium">Generar Guía de Remisión</span>
+                            </button>
+                            <button
+                                type="button"
                                 onClick={() => {
                                     vm.handleEnviarWhatsApp(rowData, 'email');
                                     vm.setOpenAccionesId(null);

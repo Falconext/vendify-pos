@@ -53,6 +53,9 @@ import TableActionMenu from '@/components/TableActionMenu';
 import { etiquetaMedioPago, lineasPagoMixto } from '@/utils/pagoMixto';
 import AutoScrollTable from '@/components/Autoscrolltable';
 import ModalConfirm from '@/components/ModalConfirm';
+import Modal from '@/components/Modal';
+import CanalVentaPicker from '@/components/CanalVentaPicker';
+import { canalVentaInfo } from '@/utils/canalesVenta';
 import { useUsersStore } from '@/zustand/users';
 import { mapDetalleToInvoiceProduct } from '@/features/admin/facturacion/utils/comprobanteProductMapper';
 
@@ -377,6 +380,7 @@ export default function PanelVentasView() {
         COLUMNAS_OPCIONALES.filter((k) => k !== 'sede' && col(k)).length;
 
     const [detalleId, setDetalleId] = useState<number | null>(null);
+    const [canalItem, setCanalItem] = useState<VentaPanelItem | null>(null);
     const [editDespachoId, setEditDespachoId] = useState<number | null>(null);
     const [confirmDespachoItem, setConfirmDespachoItem] = useState<VentaPanelItem | null>(null);
     const [trazabilidadItem, setTrazabilidadItem] = useState<VentaPanelItem | null>(null);
@@ -1640,6 +1644,17 @@ export default function PanelVentasView() {
             </div>
 
             {/* Modales */}
+            {canalItem && (
+                <Modal isOpenModal closeModal={() => setCanalItem(null)} title={`Canal de venta · ${canalItem.referencia}`} width="460px" position="center" icon="solar:map-arrow-square-bold-duotone">
+                    <div className="space-y-3 rounded-b-2xl bg-white p-5 dark:bg-[#111827]">
+                        <p className="text-xs text-gray-500 dark:text-gray-400">Marca por dónde llegó esta venta. No cambia el comprobante ni lo que ve SUNAT; sirve para ver en el Dashboard qué canal vende más.</p>
+                        <CanalVentaPicker
+                            value={canalItem.canalVenta}
+                            onChange={async (canal) => { if (await vm.cambiarCanalVenta(canalItem, canal)) setCanalItem(null); }}
+                        />
+                    </div>
+                </Modal>
+            )}
             {detalleId && (
                 <ModalDetalleComprobante
                     comprobanteId={detalleId}
@@ -1749,6 +1764,15 @@ export default function PanelVentasView() {
                                 >
                                     <Icon icon="solar:eye-bold-duotone" width={15} />
                                     <span>Ver detalle</span>
+                                </button>
+                            )}
+                            {canDetalle && (
+                                <button type="button" data-testid="panel-canal-venta"
+                                    onClick={() => { setCanalItem(it); handleCloseMenu(); }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-violet-700 dark:text-violet-300 hover:bg-violet-50 dark:hover:bg-violet-900/20"
+                                >
+                                    <Icon icon={canalVentaInfo(it.canalVenta)?.icono || 'solar:map-arrow-square-bold-duotone'} width={15} />
+                                    <span>{it.canalVenta ? `Canal: ${canalVentaInfo(it.canalVenta)?.nombre ?? it.canalVenta}` : 'Marcar canal de venta'}</span>
                                 </button>
                             )}
                             {/* Comprobante(s) de pago subido(s) en registrar cobro */}

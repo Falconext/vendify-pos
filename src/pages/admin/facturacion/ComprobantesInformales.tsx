@@ -1306,6 +1306,21 @@ const ComprobantesInformales = () => {
                                     )}
                                 </>
                             )}
+                            {/* Guía desde la nota de venta: el cliente que no quiere boleta ni
+                                factura recibe solo la guía; la nota ya descontó el stock. */}
+                            {String(item?.tipoDoc) === 'NV' && row.estadoEnvioSunat !== 'ANULADO' && (
+                                <button type="button" data-testid="nv-generar-guia"
+                                    onClick={() => {
+                                        navigate('/administrador/facturacion/guia-remision', {
+                                            state: { generarDesdeComprobante: { id: row.id, serie: item.serie, correlativo: item.correlativo } }
+                                        });
+                                        handleCloseMenu();
+                                    }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-sky-700 hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-950/30">
+                                    <Icon icon="solar:delivery-bold-duotone" width={16} height={16} />
+                                    <span>Generar Guía de Remisión</span>
+                                </button>
+                            )}
                             {canAnularOEliminar && (
                                 <>
                                     <div className="border-t border-slate-100 dark:border-slate-800 my-1" />

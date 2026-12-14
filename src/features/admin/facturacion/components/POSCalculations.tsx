@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import CanalVentaPicker from "@/components/CanalVentaPicker";
 import { createPortal } from "react-dom";
 import ModalConfirm from '@/components/ModalConfirm';
 import { Icon } from "@iconify/react";
@@ -1034,6 +1035,9 @@ const simboloPreview = vm.monedaSimbolo || 'S/';
 
                             {/* DERECHA: preview del comprobante — mismo formato que el ticket impreso */}
                             <div className="p-5 bg-gray-50 dark:bg-[#0b1030]">
+                                {vm.formValues?.comprobante !== 'COTIZACION' && (
+                                    <CanalVentaPicker value={vm.canalVenta} onChange={vm.setCanalVenta} className="mx-auto mb-4 max-w-[420px]" />
+                                )}
                                 {vm.formValues?.medioPago === 'Crédito' && (
                                     <div className="mx-auto mb-3 flex max-w-[300px] items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
                                         <Icon icon="solar:hand-money-bold-duotone" width={16} />

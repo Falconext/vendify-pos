@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/zustand/auth'
 import { useDashboardStore, type IDashboardState } from '@/zustand/dashboard'
 import { Icon } from '@iconify/react'
+import { canalVentaInfo } from '@/utils/canalesVenta'
 import moment from 'moment'
 import { MonoBarChart, MonoDonutChart, tint } from '@/components/charts/mono'
 import { get } from '@/utils/fetch'
@@ -299,6 +300,11 @@ export default function AdminIndex() {
   const chartCanales: Array<{ name: string; value: number; percentage: number }> = overviewData?.chartCanales ?? []
   const topProductos: any[] = overviewData?.topProductos ?? []
   const alertas = overviewData?.alertas ?? {}
+  // De dónde llegaron las ventas (WhatsApp, TikTok, web…). Distinto del medio de pago.
+  const chartOrigenes: any[] = (overviewData as any)?.chartOrigenes || []
+  const conCanal = chartOrigenes.filter((c: any) => c.canal !== 'SIN_CANAL')
+  const sinCanal = chartOrigenes.find((c: any) => c.canal === 'SIN_CANAL')
+  const maxOrigen = Math.max(1, ...conCanal.map((c: any) => Number(c.value) || 0))
   const canalTotal = useMemo(() => chartCanales.reduce((a, c) => a + (c.value || 0), 0), [chartCanales])
 
   // ── Tarjetas "Requiere tu atención" ──
@@ -675,6 +681,45 @@ export default function AdminIndex() {
             )}
           </div>
         </div>
+      </div>
+
+      {/* ── De dónde llegan las ventas ── */}
+      <div data-testid="dashboard-canales-venta" className="rounded-3xl bg-white dark:bg-[#111827] p-5 shadow-[0_2px_20px_rgba(15,23,42,0.05)] dark:shadow-none border border-slate-100 dark:border-slate-800 mb-4">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h3 className="text-sm font-extrabold text-slate-800 dark:text-white">¿De dónde llegan tus ventas?</h3>
+          <span className="text-xs text-slate-400 dark:text-gray-400">Según el canal marcado al vender o en el Panel de ventas</span>
+        </div>
+        {conCanal.length === 0 ? (
+          <p className="text-sm text-slate-400 dark:text-gray-400">
+            Aún no hay ventas con canal en este periodo. Al cobrar en el punto de venta elige “¿De dónde llegó la venta?” (WhatsApp, TikTok, Facebook, web…) y aquí verás cuál vende más.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {conCanal.map((c: any) => {
+              const info = canalVentaInfo(c.canal)
+              return (
+                <div key={c.canal} className="flex items-center gap-3">
+                  <div className="flex w-40 shrink-0 items-center gap-2 min-w-0">
+                    <Icon icon={info?.icono || 'solar:map-arrow-square-bold-duotone'} width={18} style={{ color: info?.color }} />
+                    <span className="truncate text-sm font-medium text-slate-700 dark:text-gray-200">{c.name}</span>
+                  </div>
+                  <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                    <div className="h-full rounded-full" style={{ width: `${(Number(c.value) / maxOrigen) * 100}%`, backgroundColor: info?.color || ACCENT }} />
+                  </div>
+                  <div className="w-44 shrink-0 text-right text-xs sm:text-sm">
+                    <span className="font-semibold text-slate-800 dark:text-gray-100">{formatMoney(c.value)}</span>
+                    <span className="ml-2 text-slate-400">{c.ventas} {c.ventas === 1 ? 'venta' : 'ventas'}</span>
+                  </div>
+                </div>
+              )
+            })}
+            {sinCanal && (
+              <p className="pt-1 text-xs text-slate-400">
+                Sin canal marcado: {formatMoney(sinCanal.value)} ({sinCanal.ventas} ventas).
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ── Resumen financiero ── */}

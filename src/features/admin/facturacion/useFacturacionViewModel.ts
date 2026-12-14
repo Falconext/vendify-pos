@@ -279,6 +279,8 @@ export const useFacturacionViewModel = () => {
     const cobranzaCampo = Boolean((auth?.empresa as any)?.cobranzaCampo);
     const { usuarios, getAllUsers } = useUsersStore();
     const [vendedorCampoId, setVendedorCampoId] = useState<number | null>(null);
+    // De dónde llegó la venta (WhatsApp, TikTok, web…). Opcional.
+    const [canalVenta, setCanalVenta] = useState<string | null>(null);
     useEffect(() => {
         if (cobranzaCampo) getAllUsers({ page: 1, limit: 100 });
     }, [cobranzaCampo]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1153,6 +1155,7 @@ export const useFacturacionViewModel = () => {
                 const nvData = state.notaDeVentaData || {};
                 const vcId = nvData.vendedorCampoId;
                 if (vcId != null) setVendedorCampoId(Number(vcId));
+                setCanalVenta(nvData.canalVenta || null);
 
                 // Restaurar la moneda con la que se emitió la nota (si fue en USD,
                 // el editor debe mostrar "$" y no volver a "S/" por defecto).
@@ -2922,6 +2925,7 @@ export const useFacturacionViewModel = () => {
                     vendedorCampoNombre: usuarios.find((u: any) => u.id === vendedorCampoId)?.nombre,
                 }
                 : {}),
+            ...(canalVenta ? { canalVenta } : {}),
             detalles: [
                 ...(productsInvoice?.map((item: any) => ({
                     productoId: Number(item?.productoId || item?.id) || null,
@@ -3329,6 +3333,7 @@ export const useFacturacionViewModel = () => {
         setPaymentDetail(pagoDetalleInicial);
         setAnticipos([]);
         setVendedorCampoId(null);
+        setCanalVenta(null);
         setQuotationDiscount(0);
         setQuotationAdvance(0);
         setQuotationPaymentType('CONTADO');
@@ -3364,6 +3369,7 @@ export const useFacturacionViewModel = () => {
         cobranzaCampo,
         vendedoresCampo: usuarios,
         vendedorCampoId, setVendedorCampoId,
+        canalVenta, setCanalVenta,
 
         // Form & Selections
         formValues, setFormValues,

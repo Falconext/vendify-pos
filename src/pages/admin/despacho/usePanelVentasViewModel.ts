@@ -62,6 +62,8 @@ export interface VentaPanelItem {
     vendedor: string;
     // Cobranza en campo: id del vendedor de campo atribuido (para preseleccionar al cobrar).
     vendedorCampoId?: number | null;
+    /** De dónde llegó la venta (WhatsApp, TikTok, web…); null = sin marcar. */
+    canalVenta?: string | null;
     // Cobros: a quién se dirigió el pago + comprobantes de pago subidos (registrar cobro).
     dirigidoA?: string;
     cobros?: { monto: number; medioPago: string; fecha: string | null; dirigidoA: string; comprobanteUrl: string | null }[];
@@ -557,7 +559,23 @@ export function usePanelVentasViewModel() {
         }
     }, [fecha, fechaFin, sedeActiva?.id, esPrincipalAdmin, sedeVista, filtroUsuarioId, canFilterByUsuario, alert]);
 
+    // Marca o corrige el canal por el que llegó la venta (dato interno, no SUNAT).
+    const cambiarCanalVenta = async (item: VentaPanelItem, canalVenta: string | null) => {
+        if (!item.comprobanteId) return false;
+        try {
+            await apiClient.patch(`/comprobante/${item.comprobanteId}/canal-venta`, { canalVenta });
+            setItems((prev) => prev.map((i) =>
+                i.comprobanteId === item.comprobanteId ? { ...i, canalVenta } : i));
+            alert(canalVenta ? 'Canal de venta guardado' : 'Canal de venta quitado', 'success');
+            return true;
+        } catch (e: any) {
+            alert(e?.response?.data?.message || 'No se pudo guardar el canal de venta', 'error');
+            return false;
+        }
+    };
+
     return {
+        cambiarCanalVenta,
         fecha, setFecha,
         fechaFin, setFechaFin,
         verTodas, truncado,

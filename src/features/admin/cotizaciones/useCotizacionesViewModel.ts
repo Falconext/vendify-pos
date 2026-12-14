@@ -267,6 +267,14 @@ export function useCotizacionesViewModel() {
         });
     };
 
+    // Guía de remisión desde la cotización: el destinatario, la llegada y los
+    // bienes salen de la cotización (GONBAQUI 16-11).
+    const handleGenerarGuia = (data: any) => {
+        navigate('/administrador/facturacion/guia-remision', {
+            state: { generarDesdeComprobante: { id: data.id, serie: data.serie, correlativo: data.correlativo } }
+        });
+    };
+
     const handleEditCotizacion = (data: any) => {
         const cotizacion = invoices.find((inv: IInvoices) => inv.id === data.id);
         if (!cotizacion) return;
@@ -550,6 +558,7 @@ export function useCotizacionesViewModel() {
         handleConvertirAFactura,
         handleConvertirABoleta,
         handleConvertirANotaVenta,
+        handleGenerarGuia,
         handleEditCotizacion,
         handleNuevaVersionCotizacion,
         handleRequestDeleteCotizacion,

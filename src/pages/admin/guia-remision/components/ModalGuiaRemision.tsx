@@ -12,7 +12,7 @@ import Button from "@/components/Button";
 import SelectUbigeo from "@/components/Select/SelectUbigeo";
 import TrasladoTypeSelect from "@/components/Select/TrasladoTypeSelect";
 import DataTable from "@/components/Datatable";
-import { useGuiaRemisionStore, IGuiaRemision, IDetalleGuiaRemision } from "@/zustand/guia-remision";
+import { useGuiaRemisionStore, IGuiaRemision, IDetalleGuiaRemision, ISugerenciasGuia } from "@/zustand/guia-remision";
 import { useExtentionsStore } from "@/zustand/extentions";
 import { useAuthStore } from "@/zustand/auth";
 import { useSedesStore } from "@/zustand/sedes";
@@ -22,6 +22,7 @@ import useAlertStore from "@/zustand/alert";
 import ComprobanteSearchModal from "./ComprobanteSearchModal";
 import { faltaDatoDelConductor, limpiarLicencia } from "./datosConductor";
 import { faltantesGuiaSunat } from "./reglasSunatGuia";
+import { bultosSugeridos, codigoUnidad, pesoEnUnidad, pesoSugeridoKg, UNIDADES_BIEN } from "./pesoGuia";
 
 const MODO_TRANSPORTE_OPTIONS = [
     { id: "01", value: "TRANSPORTE PÚBLICO" },
@@ -129,7 +130,7 @@ const TIPOS_DOC_RELACIONADO = [
 const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComprobante }: ModalGuiaRemisionProps) => {
     const { auth, sedeActiva } = useAuthStore();
     const { sedes, listarSedes } = useSedesStore();
-    const { createGuiaRemision, updateGuiaRemision, getSiguienteCorrelativo, siguienteCorrelativo, prefillDesdeComprobante, importarItemsExcel, descargarPlantillaItems } = useGuiaRemisionStore();
+    const { createGuiaRemision, updateGuiaRemision, getSiguienteCorrelativo, siguienteCorrelativo, prefillDesdeComprobante, importarItemsExcel, descargarPlantillaItems, getSugerencias } = useGuiaRemisionStore();
     const { getUbigeos, ubigeos } = useExtentionsStore();
     const { getClientFromDoc } = useClientsStore();
     const { getAllProducts, products, resetProducts } = useProductsStore();
@@ -235,6 +236,79 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
     // Referencia del comprobante importado (p.ej. "F001-00000333") para feedback visual
     const [importedRef, setImportedRef] = useState<string | null>(null);
 
+    // ── Datos de guías anteriores (GONBAQUI 16-11) ──
+    // Transportistas ya usados para elegirlos al escribir, y puntos de partida
+    // usados: el más reciente de esta sede se propone en vez del domicilio fiscal.
+    const [sugerencias, setSugerencias] = useState<ISugerenciasGuia>({ transportistas: [], partidas: [] });
+    const [verSugTransportista, setVerSugTransportista] = useState(false);
+    useEffect(() => {
+        if (!isOpen) return;
+        let vigente = true;
+        void getSugerencias().then((s) => {
+            if (!vigente) return;
+            setSugerencias(s);
+            if (guiaToEdit) return;
+            const fiscal = String(auth?.empresa?.direccion || '').trim();
+            const sede: any = sedeActiva;
+            const propuesta = s.partidas.find(x => x.deEstaSede)
+                || (sede?.direccion && sede?.ubigeo && String(sede.direccion).trim() !== fiscal
+                    ? { direccion: sede.direccion, ubigeo: String(sede.ubigeo).padStart(6, '0'), codigoEstablecimiento: /^\d{4}$/.test(String(sede.codigo || '')) ? String(sede.codigo) : '0000' }
+                    : null);
+            if (!propuesta) return;
+            // Solo si el usuario no tocó la partida y no es un traslado entre sedes.
+            setFormValues(prev => (prev.tipoTraslado === '04' || String(prev.partidaDireccion || '').trim() !== fiscal)
+                ? prev
+                : {
+                    ...prev,
+                    partidaDireccion: propuesta.direccion,
+                    partidaUbigeo: propuesta.ubigeo,
+                    partidaCodigoEstablecimiento: propuesta.codigoEstablecimiento || '0000',
+                });
+        });
+        return () => { vigente = false; };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen, guiaToEdit?.id]);
+
+    const usarPartida = (p: ISugerenciasGuia['partidas'][number]) => {
+        setFormValues(prev => ({
+            ...prev,
+            partidaDireccion: p.direccion,
+            partidaUbigeo: p.ubigeo,
+            partidaCodigoEstablecimiento: p.codigoEstablecimiento || '0000',
+        }));
+    };
+    const transportistasFiltrados = (() => {
+        const q = String(formValues.transportistaRuc || '').trim().toUpperCase();
+        const lista = sugerencias.transportistas;
+        if (!q) return lista.slice(0, 8);
+        return lista.filter(t => t.ruc.includes(q) || t.razonSocial.toUpperCase().includes(q)).slice(0, 8);
+    })();
+    const elegirTransportista = (t: ISugerenciasGuia['transportistas'][number]) => {
+        setFormValues(prev => ({
+            ...prev,
+            transportistaRuc: t.ruc,
+            transportistaRazonSocial: t.razonSocial || prev.transportistaRazonSocial,
+            transportistaMTC: t.mtc || prev.transportistaMTC,
+        }));
+        setVerSugTransportista(false);
+    };
+
+    // ── Peso bruto y bultos desde los bienes ──
+    // Se calculan solos mientras el usuario no los escriba a mano.
+    const [pesoManual, setPesoManual] = useState(false);
+    const [bultosManual, setBultosManual] = useState(false);
+    const pesoBienesKg = pesoSugeridoKg(formValues.detalles || []);
+    const bultosBienes = bultosSugeridos(formValues.detalles || []);
+    useEffect(() => {
+        setFormValues(prev => {
+            let next = prev;
+            const peso = pesoEnUnidad(pesoBienesKg, prev.unidadPeso);
+            if (!pesoManual && peso > 0 && Number(prev.pesoTotal) !== peso) next = { ...next, pesoTotal: peso };
+            if (!bultosManual && bultosBienes > 0 && Number(prev.numeroBultos) !== bultosBienes) next = { ...next, numeroBultos: bultosBienes };
+            return next;
+        });
+    }, [pesoBienesKg, bultosBienes, pesoManual, bultosManual, formValues.unidadPeso]);
+
     // Flujo "desde la factura": si el modal se abre con un comprobante origen,
     // importar sus datos automáticamente (destinatario, llegada y bienes).
     useEffect(() => {
@@ -246,6 +320,7 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
     const [isEditQtyModalOpen, setIsEditQtyModalOpen] = useState(false);
     const [editingQtyIndex, setEditingQtyIndex] = useState<number | null>(null);
     const [editingQtyValue, setEditingQtyValue] = useState<number>(1);
+    const [editingUnidad, setEditingUnidad] = useState<string>("NIU");
 
     // Cargar datos al abrir modal
     useEffect(() => {
@@ -255,6 +330,10 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
             resetProducts();
             setCurrentStep(1);
             setImportedRef(null);
+            setVerSugTransportista(false);
+            // Una guía guardada conserva su peso y bultos; una nueva los calcula.
+            setPesoManual(!!guiaToEdit?.id);
+            setBultosManual(!!guiaToEdit?.id);
 
             if (guiaToEdit?.id) {
                 // Modo Edición
@@ -554,7 +633,8 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                 productoId: prod.id,
                 codigoProducto: prod.codigo,
                 descripcion: prod.descripcion,
-                unidadMedida: prod.unidadMedida?.nombre || "NIU",
+                unidadMedida: codigoUnidad(prod.unidadMedida),
+                pesoGramos: (prod as any).pesoGramos != null ? Number((prod as any).pesoGramos) : null,
                 cantidad: 1
             });
         }
@@ -633,9 +713,13 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                     descripcion: it.descripcion,
                     cantidad: Number(it.cantidad) || 1,
                     unidadMedida: it.unidadMedida || "NIU",
+                    pesoGramos: it.pesoGramos ?? null,
                 })),
             };
         });
+        // El peso y los bultos vuelven a salir de los bienes importados.
+        setPesoManual(false);
+        setBultosManual(false);
         if (comprobante.serie && comprobante.correlativo != null) {
             setImportedRef(`${comprobante.serie}-${String(comprobante.correlativo).padStart(8, '0')}`);
             useAlertStore.getState().alert(`Datos importados de ${comprobante.serie}-${comprobante.correlativo}`, "success");
@@ -710,12 +794,25 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
         const currentQty = Number(row.cantidad) || 1;
         setEditingQtyIndex(index);
         setEditingQtyValue(currentQty);
+        setEditingUnidad(String(formValues.detalles[index]?.unidadMedida || "NIU").toUpperCase());
         setIsEditQtyModalOpen(true);
     };
 
     const handleSaveEditCantidad = () => {
         if (editingQtyIndex === null) return;
-        updateItemQuantity(editingQtyIndex, Number(editingQtyValue));
+        const cantidad = Number(editingQtyValue);
+        if (!Number.isFinite(cantidad) || cantidad <= 0) {
+            useAlertStore.getState().alert("La cantidad debe ser mayor a 0", "warning");
+            return;
+        }
+        // La unidad se puede corregir: una factura en NIU de un producto que se
+        // vende por kilo debe trasladarse en KGM (GONBAQUI 16-11).
+        setFormValues(prev => ({
+            ...prev,
+            detalles: prev.detalles.map((detalle, i) =>
+                i === editingQtyIndex ? { ...detalle, cantidad, unidadMedida: editingUnidad || "NIU" } : detalle
+            )
+        }));
         setIsEditQtyModalOpen(false);
         setEditingQtyIndex(null);
     };
@@ -746,7 +843,7 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
 
     const detallesTableActions = [
         {
-            tooltip: 'Editar cantidad',
+            tooltip: 'Editar cantidad y unidad',
             icon: <Icon icon="solar:pen-bold" className="text-blue-500" />,
             onClick: (row: any) => handleEditCantidad(row),
         },
@@ -1146,7 +1243,19 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                             withLabel
                                             error={null}
                                         />
-                                        <InputPro autocomplete="off" label="Peso Total" name="pesoTotal" type="number" value={formValues.pesoTotal} onChange={handleChange} isLabel />
+                                        <div>
+                                            <InputPro autocomplete="off" label="Peso Total" name="pesoTotal" type="number" value={formValues.pesoTotal} onChange={(e) => { setPesoManual(true); handleChange(e); }} isLabel />
+                                            {pesoBienesKg > 0 && (
+                                                pesoManual && Number(formValues.pesoTotal) !== pesoEnUnidad(pesoBienesKg, formValues.unidadPeso) ? (
+                                                    <button type="button" data-testid="guia-peso-recalcular" onClick={() => setPesoManual(false)}
+                                                        className="mt-1 text-[11px] font-medium text-blue-600 hover:underline dark:text-blue-400">
+                                                        Usar el peso de los bienes ({pesoEnUnidad(pesoBienesKg, formValues.unidadPeso)} {formValues.unidadPeso === 'TNE' ? 't' : 'kg'})
+                                                    </button>
+                                                ) : !pesoManual && (
+                                                    <p data-testid="guia-peso-auto" className="mt-1 text-[11px] text-gray-400">Calculado de los bienes.</p>
+                                                )
+                                            )}
+                                        </div>
                                         <Select
                                             label="Unidad Peso"
                                             options={UNIDAD_PESO_OPTIONS}
@@ -1158,6 +1267,17 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                             withLabel
                                             error={null}
                                         />
+                                        <div>
+                                            <InputPro autocomplete="off" label="N° de bultos (opcional)" name="numeroBultos" type="number"
+                                                value={formValues.numeroBultos ?? ""}
+                                                onChange={(e) => {
+                                                    setBultosManual(true);
+                                                    const v = e.target.value;
+                                                    setFormValues(prev => ({ ...prev, numeroBultos: v === '' ? null : Math.max(0, Math.trunc(Number(v) || 0)) }));
+                                                }}
+                                                isLabel />
+                                            <p className="mt-1 text-[11px] text-gray-400">Cajas, sacos o cilindros. Se imprime en la guía.</p>
+                                        </div>
                                     </div>
 
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
@@ -1441,6 +1561,22 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                         <div className="space-y-3">
                                             <SelectUbigeo label="Ubigeo Partida" name="partidaUbigeo" id="partidaUbigeo" options={ubigeos} onChange={handleSelectChange} value={getUbigeoText(formValues.partidaUbigeo)} defaultValue={getUbigeoText(formValues.partidaUbigeo)} isSearch />
                                             <InputPro autocomplete="off" label="Dirección Partida" name="partidaDireccion" value={formValues.partidaDireccion} onChange={handleChange} isLabel />
+                                            {!isTrasladoMismaEmpresa && sugerencias.partidas.length > 0 && (
+                                                <div data-testid="guia-partidas-usadas">
+                                                    <p className="mb-1 text-[11px] font-semibold text-gray-500 dark:text-gray-400">Direcciones usadas antes</p>
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {sugerencias.partidas.slice(0, 5).map((p) => {
+                                                            const activa = p.ubigeo === formValues.partidaUbigeo && p.direccion.trim().toUpperCase() === String(formValues.partidaDireccion || '').trim().toUpperCase();
+                                                            return (
+                                                                <button key={`${p.ubigeo}|${p.direccion}`} type="button" onClick={() => usarPartida(p)} title={`${p.direccion} · ${getUbigeoText(p.ubigeo)}`}
+                                                                    className={`max-w-full truncate rounded-full border px-2.5 py-1 text-[11px] ${activa ? 'border-blue-400 bg-blue-50 text-blue-700 dark:border-blue-500 dark:bg-blue-900/30 dark:text-blue-300' : 'border-gray-200 text-gray-600 hover:border-blue-300 hover:text-blue-700 dark:border-slate-700 dark:text-gray-300'}`}>
+                                                                    {p.direccion}
+                                                                </button>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
+                                            )}
                                             <InputPro autocomplete="off" label="Cód. Establecimiento" name="partidaCodigoEstablecimiento" value={formValues.partidaCodigoEstablecimiento || ""} onChange={handleChange} isLabel />
                                             <p className="-mt-1 text-[11px] text-gray-400">0000 = domicilio fiscal. Usa otro solo si ese local está registrado como anexo de tu RUC en SUNAT.</p>
                                         </div>
@@ -1466,8 +1602,27 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                         </h4>
                                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                             <div className="flex items-end gap-2">
-                                                <div className="flex-1">
-                                                    <InputPro autocomplete="off" label="RUC Transportista" name="transportistaRuc" value={formValues.transportistaRuc || ""} onChange={handleChange} isLabel />
+                                                <div className="relative flex-1">
+                                                    <InputPro autocomplete="off" label="RUC Transportista" name="transportistaRuc" value={formValues.transportistaRuc || ""}
+                                                        placeholder={sugerencias.transportistas.length ? "RUC o nombre de uno ya usado" : undefined}
+                                                        onChange={(e) => { handleChange(e); setVerSugTransportista(true); }}
+                                                        onClick={() => setVerSugTransportista(true)}
+                                                        handleOnBlur={() => setTimeout(() => setVerSugTransportista(false), 150)}
+                                                        isLabel />
+                                                    {verSugTransportista && transportistasFiltrados.length > 0 && (
+                                                        <ul data-testid="guia-sug-transportistas" className="absolute left-0 right-0 top-full z-30 mt-1 max-h-60 overflow-auto rounded-xl border border-gray-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-[#111827]">
+                                                            <li className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400">Usados antes</li>
+                                                            {transportistasFiltrados.map((t) => (
+                                                                <li key={t.ruc}>
+                                                                    <button type="button" onMouseDown={(e) => { e.preventDefault(); elegirTransportista(t); }}
+                                                                        className="w-full px-3 py-2 text-left hover:bg-blue-50 dark:hover:bg-slate-800">
+                                                                        <span className="block text-xs font-semibold text-gray-800 dark:text-gray-100">{t.razonSocial || 'Sin razón social'}</span>
+                                                                        <span className="block text-[11px] text-gray-500">RUC {t.ruc}{t.mtc ? ` · MTC ${t.mtc}` : ''}</span>
+                                                                    </button>
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    )}
                                                 </div>
                                                 <Button
                                                     onlyIcon
@@ -1726,17 +1881,27 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
             <Modal
                 isOpenModal={isEditQtyModalOpen}
                 closeModal={() => { setIsEditQtyModalOpen(false); setEditingQtyIndex(null); }}
-                title="Editar cantidad"
+                title="Editar cantidad y unidad"
                 width="420px"
                 position="center"
                 icon="solar:pen-2-bold"
             >
                 <div className="p-5 space-y-4 bg-white dark:bg-[#111827] rounded-b-2xl">
-                    <p className="text-sm text-gray-600 dark:text-gray-400">Ajusta la cantidad del producto seleccionado. Este cambio solo actualiza la tabla y no guarda aún la guía.</p>
-                    <InputPro autocomplete="off" label="Cantidad" name="editingQtyValue" type="number" value={editingQtyValue} onChange={(e) => setEditingQtyValue(Number(e.target.value))} isLabel />
+                    <p className="text-sm text-gray-600 dark:text-gray-400">Ajusta la cantidad y la unidad del bien. Si lo trasladas por peso, elige Kilogramo y el peso total se calcula solo. Este cambio no guarda aún la guía.</p>
+                    <div className="grid grid-cols-2 gap-3">
+                        <InputPro autocomplete="off" label="Cantidad" name="editingQtyValue" type="number" value={editingQtyValue} onChange={(e) => setEditingQtyValue(Number(e.target.value))} isLabel />
+                        <label className="block">
+                            <span className="mb-1 block text-xs font-semibold text-gray-600 dark:text-gray-300">Unidad</span>
+                            <select data-testid="guia-item-unidad" value={editingUnidad} onChange={(e) => setEditingUnidad(e.target.value)}
+                                className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-800 outline-none focus:border-blue-400 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-100">
+                                {!UNIDADES_BIEN.some(u => u.codigo === editingUnidad) && <option value={editingUnidad}>{editingUnidad}</option>}
+                                {UNIDADES_BIEN.map(u => <option key={u.codigo} value={u.codigo}>{u.nombre} ({u.codigo})</option>)}
+                            </select>
+                        </label>
+                    </div>
                     <div className="flex justify-end gap-3 pt-2">
                         <Button color="gray" onClick={() => { setIsEditQtyModalOpen(false); setEditingQtyIndex(null); }}>Cancelar</Button>
-                        <Button color="primary" onClick={handleSaveEditCantidad}>Guardar cantidad</Button>
+                        <Button color="primary" onClick={handleSaveEditCantidad}>Guardar</Button>
                     </div>
                 </div>
             </Modal>
