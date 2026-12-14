@@ -13,6 +13,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { accordionReveal, fadeIn, fadeUp, interactiveHover, navItemReveal, navStagger, pageTransition, scaleIn, slideRight } from '@/lib/motion/presets'
 import { useReducedMotionPreference } from '@/lib/motion/reducedMotion'
 import { MODULE_META, LEGACY_MODULE_ROUTES, subItemsDelModulo } from '@/layouts/sidebar/sidebarMeta'
+import AvisoCouriers from '@/components/AvisoCouriers'
 
 const isDesktopBuild = String(import.meta.env.VITE_VENDIFY_DESKTOP || '').toLowerCase() === 'true'
 
@@ -971,6 +972,7 @@ export default function AdminLayout() {
           style={{ zoom: String(ZOOM_OPTIONS[zoomLevel]?.zoom ?? 1) }}
         >
           <AvisoVencimientoPlan />
+          <AvisoCouriers />
           <Outlet />
         </div>
       </main>

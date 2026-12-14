@@ -141,7 +141,9 @@ export default function ShalomTrackingModal({ orderNumber, orderCode, onClose, o
                         </div>
                     )}
 
-                    {search && !loading && (
+                    {/* Cuando el rastreo llega por el intermediario de respaldo (Mathyu) solo
+                        vienen las etapas, sin contenido ni agencias: no se pinta un bloque vacío. */}
+                    {search && !loading && (search.contenido || search.origen || search.destino || search.destinatario) && (
                         <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-4 text-xs space-y-1.5">
                             <p className="font-bold text-slate-700 dark:text-slate-200 text-sm">{search.contenido}</p>
                             <div className="flex gap-4 text-slate-500 dark:text-slate-400">
