@@ -33,6 +33,8 @@ export default function TiendaFloatingButtons({ diseno, tienda }: TiendaFloating
   const showUbicacion = !!(diseno?.ubicacionUrl || tienda?.direccion || diseno?.ubicacionDireccion);
   const showTikTok = !!diseno?.tiktokLiveUrl;
 
+  const tieneWhatsapp = !!(tienda?.whatsappTienda ?? tienda?.diseno?.whatsappTienda ?? diseno?.whatsappTienda);
+
   const hasAnyButton = showShalom || showUbicacion || showTikTok;
   if (!hasAnyButton) return null;
 
@@ -58,7 +60,8 @@ export default function TiendaFloatingButtons({ diseno, tienda }: TiendaFloating
   };
 
   return (
-    <div className="fixed bottom-6 right-5 z-[99998] flex flex-col items-end gap-2.5">
+    // Con WhatsApp configurado sube un piso: el botón verde ocupa la esquina.
+    <div className={`fixed ${tieneWhatsapp ? 'bottom-24' : 'bottom-6'} right-5 z-[99998] flex flex-col items-end gap-2.5`}>
 
       {/* Expandable action buttons */}
       {expanded && (

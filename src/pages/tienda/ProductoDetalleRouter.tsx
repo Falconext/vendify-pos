@@ -17,6 +17,7 @@ import ApiculturaProductoDetalle from './ApiculturaProductoDetalle';
 import UrbanoProductoDetalle from './UrbanoProductoDetalle';
 import { resolveTemplateId } from '@/components/tienda/resolveTemplate';
 import CargandoTienda from '@/components/tienda/CargandoTienda';
+import StoreWhatsAppButton from '@/components/tienda/StoreWhatsAppButton';
 import { useStorePreviewNavigation } from '@/utils/useStorePreviewNavigation';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4001/api';
@@ -41,6 +42,7 @@ export default function ProductoDetalleRouter() {
   // Con la tienda ya en memoria (vino de otra página) la plantilla se sabe al instante.
   const [enCache] = useState(() => (previewPlantillaId ? null : tiendaPublicaEnCache(slug)));
   const [plantillaId, setPlantillaId] = useState<string | null>(enCache ? enCache.diseno?.plantillaId || '' : null);
+  const [tienda, setTienda] = useState<any>(enCache);
   const [loading, setLoading] = useState(!enCache);
   // Si la tienda no llega no se sabe su plantilla: reintentar, nunca caer en la ficha por defecto.
   const [errorTienda, setErrorTienda] = useState(false);
@@ -57,6 +59,7 @@ export default function ProductoDetalleRouter() {
       .then((res) => {
         const tienda = res.data.data || res.data;
         setPlantillaId(tienda?.diseno?.plantillaId || '');
+        setTienda(tienda);
       })
       .catch((e) => {
         setPlantillaId('');
@@ -74,7 +77,12 @@ export default function ProductoDetalleRouter() {
     );
   }
 
-  const DetailPage = DETAIL_PAGE_BY_TEMPLATE[resolveTemplateId(plantillaId)];
-  if (DetailPage) return <DetailPage />;
-  return <ProductoDetalle />;
+  const DetailPage = DETAIL_PAGE_BY_TEMPLATE[resolveTemplateId(plantillaId)] || ProductoDetalle;
+  // El WhatsApp va aquí y no en cada ficha: así ninguna plantilla se queda sin él (YARTEC).
+  return (
+    <>
+      <DetailPage />
+      <StoreWhatsAppButton tienda={tienda} />
+    </>
+  );
 }
