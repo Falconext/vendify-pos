@@ -97,6 +97,7 @@ export const LEGACY_SUBMODULE_ROUTES: Record<string, string> = {
   'comprobantes:lista': '/administrador/facturacion/comprobantes',
   'comprobantes:emitir': '/administrador/facturacion/nuevo',
   'comprobantes:informales': '/administrador/facturacion/comprobantes-informales',
+  'comprobantes:guias-recibidas': '/administrador/facturacion/guias-recibidas',
   'cotizaciones:lista': '/administrador/facturacion/cotizaciones',
   'cotizaciones:nueva': '/administrador/facturacion/cotizaciones/nuevo',
   'compras:gestion': '/administrador/compras',
