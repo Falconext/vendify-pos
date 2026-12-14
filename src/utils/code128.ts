@@ -33,3 +33,57 @@ export function code128B(texto: string): number[] | null {
     const codigos = [INICIO_B, ...valores, suma % 103, FIN];
     return codigos.flatMap((cod) => PATRONES[cod].split('').map(Number));
 }
+
+// ── Etiquetas de producto ───────────────────────────────────────────────────
+// El EAN-13 solo sirve para códigos de 13 dígitos con verificador. Muchos
+// negocios ya etiquetaron su mercadería con su propio código ("1124",
+// "EL0622", 14 dígitos…): Code 128 lo imprime tal cual y cualquier escáner lo
+// lee igual. Acá se usa el juego C (dos dígitos por símbolo) cuando el código
+// es solo números, que deja la etiqueta casi a la mitad de ancho.
+const INICIO_C = 105;
+const CAMBIO_A_B = 100;
+
+/** Largo máximo que entra en una etiqueta y sigue leyéndose. */
+export const MAX_LARGO_CODE128 = 24;
+
+/**
+ * `true` si el código se puede imprimir como Code 128: no vacío, hasta 24
+ * caracteres y solo letras, números y signos comunes (ASCII imprimible).
+ */
+export function esCode128Imprimible(codigo: string | null | undefined): boolean {
+    const raw = String(codigo ?? '').trim();
+    return raw.length > 0 && raw.length <= MAX_LARGO_CODE128 && /^[\x20-\x7e]+$/.test(raw);
+}
+
+/** Valores de los símbolos (inicio, datos y verificador), sin el de parada. */
+export function valoresCode128(codigo: string): number[] {
+    const raw = String(codigo ?? '').trim();
+    if (!esCode128Imprimible(raw)) {
+        throw new Error(`No se puede imprimir como Code 128: "${raw}"`);
+    }
+    const valores: number[] = [];
+    if (/^\d{2,}$/.test(raw)) {
+        // Solo números: de dos en dos; si sobra uno, el último va en el juego B.
+        valores.push(INICIO_C);
+        const pares = raw.length - (raw.length % 2);
+        for (let i = 0; i < pares; i += 2) valores.push(Number(raw.slice(i, i + 2)));
+        if (raw.length % 2) valores.push(CAMBIO_A_B, raw.charCodeAt(raw.length - 1) - 32);
+    } else {
+        valores.push(INICIO_B);
+        for (let i = 0; i < raw.length; i++) valores.push(raw.charCodeAt(i) - 32);
+    }
+    // Verificador: inicio + cada valor por su posición, módulo 103.
+    const suma = valores.reduce((s, v, i) => s + v * Math.max(i, 1), 0);
+    valores.push(suma % 103);
+    return valores;
+}
+
+/** Los módulos del código como cadena de '0' (espacio) y '1' (barra). */
+export function modulosCode128(codigo: string): string {
+    let out = '';
+    for (const valor of [...valoresCode128(codigo), FIN]) {
+        const patron = PATRONES[valor];
+        for (let i = 0; i < patron.length; i++) out += (i % 2 === 0 ? '1' : '0').repeat(Number(patron[i]));
+    }
+    return out;
+}

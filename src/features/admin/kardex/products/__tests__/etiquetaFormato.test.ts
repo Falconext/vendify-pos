@@ -103,3 +103,40 @@ describe('solo productos con stock', () => {
     expect(tieneStockParaEtiqueta({ stock: null })).toBe(true);
   });
 });
+
+describe('código propio (Code 128) dentro de la etiqueta', () => {
+  const { codigoMuyApretado, moduloImpresoMm } = jest.requireActual('../etiquetaFormato');
+
+  it('un código de 4 dígitos entra holgado hasta en la etiqueta de 30 mm', () => {
+    // inicio + 2 pares + verificador = 4 símbolos × 11 + 13 de parada
+    expect(codigoMuyApretado({ ancho: 30 }, 57)).toBe(false);
+    expect(moduloImpresoMm({ ancho: 30 }, 57)).toBeGreaterThan(0.3);
+  });
+
+  it('14 dígitos entran en 50 mm; en 30 mm avisa que quedan apretados', () => {
+    expect(codigoMuyApretado({ ancho: 50 }, 112)).toBe(false);
+    expect(codigoMuyApretado({ ancho: 40 }, 112)).toBe(false);
+    expect(codigoMuyApretado({ ancho: 30 }, 112)).toBe(true);
+  });
+
+  it('6 dígitos entran sin aviso en 30 mm', () => {
+    expect(codigoMuyApretado({ ancho: 30 }, 68)).toBe(false);
+  });
+
+  it('avisa cuando un código largo con letras no entra en una etiqueta angosta', () => {
+    // 20 caracteres con letras: 22 símbolos × 11 + 13
+    expect(codigoMuyApretado({ ancho: 30 }, 255)).toBe(true);
+    expect(codigoMuyApretado({ ancho: 100 }, 255)).toBe(false);
+  });
+
+  it('las medidas del código propio usan su ancho y zona muda de 10 módulos', () => {
+    const m = medidasCodigo({ ancho: 50, alto: 25 }, sinTextos, 112);
+    expect(m.margenModulos).toBe(10);
+    expect(((112 + 20) * m.moduloPx * 25.4) / 96).toBeLessThanOrEqual(50);
+  });
+
+  it('sin código propio, el EAN-13 mide igual que antes', () => {
+    expect(medidasCodigo({ ancho: 50, alto: 25 }, sinTextos)).toEqual(medidasCodigo({ ancho: 50, alto: 25 }, sinTextos, undefined));
+    expect(medidasCodigo({ ancho: 50, alto: 25 }, sinTextos).margenModulos).toBe(6);
+  });
+});

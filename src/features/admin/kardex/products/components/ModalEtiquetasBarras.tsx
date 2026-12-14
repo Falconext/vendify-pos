@@ -6,10 +6,12 @@ import apiClient from '@/utils/apiClient';
 import useAlertStore from '@/zustand/alert';
 import { useAuthStore } from '@/zustand/auth';
 import CodigoBarrasEAN13 from '@/components/CodigoBarrasEAN13';
-import { esEan13Valido } from '@/utils/ean13';
+import CodigoBarrasCode128 from '@/components/CodigoBarrasCode128';
+import { modulosDeCodigo, simbologiaDeCodigo } from '@/utils/codigoBarras';
 import {
   FORMATOS_PREDEFINIDOS,
   LIMITES,
+  codigoMuyApretado,
   estiloPagina,
   guardarFormato,
   guardarSoloConStock,
@@ -40,6 +42,14 @@ interface Props {
   /** Productos a etiquetar. Se piden al backend al abrir. */
   productoIds: number[];
 }
+
+/**
+ * Se imprime el código que el producto ya tiene: EAN-13 si lo es, Code 128 si
+ * es el código propio del negocio. "Sin código" queda solo para los que de
+ * verdad no tienen ninguno (se decide acá, sin depender del `valido` del backend).
+ */
+const conCodigoImprimible = (data: EtiquetaProducto[]): EtiquetaProducto[] =>
+  data.map((p) => ({ ...p, valido: simbologiaDeCodigo(p.codigoBarras) !== null }));
 
 export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: Props) {
   const auth = useAuthStore((s) => s.auth);
@@ -76,7 +86,7 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
       setCargando(true);
       try {
         const resp = await apiClient.post('/productos/codigos-barras/etiquetas', { productoIds });
-        const data: EtiquetaProducto[] = resp.data?.data ?? resp.data ?? [];
+        const data = conCodigoImprimible(resp.data?.data ?? resp.data ?? []);
         if (cancelado) return;
         setProductos(data);
         setSeleccionados(new Set(data.filter((p) => p.valido).map((p) => p.id)));
@@ -98,21 +108,31 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
     [productos, soloConStock],
   );
   const ocultosSinStock = productos.length - visibles.length;
-  const sinCodigo = useMemo(() => visibles.filter((p) => !p.valido), [visibles]);
+  // Solo los que no tienen ningún código: a esos se les puede generar uno interno.
+  const sinCodigo = useMemo(() => visibles.filter((p) => !String(p.codigoBarras ?? '').trim()), [visibles]);
 
   /** Asigna EAN-13 interno a los que aún no tienen y refresca la lista. */
   const generarFaltantes = async () => {
     if (!sinCodigo.length) return;
     setGenerando(true);
     try {
-      await apiClient.post('/productos/codigos-barras/generar', {
+      const gen = await apiClient.post('/productos/codigos-barras/generar', {
         productoIds: sinCodigo.map((p) => p.id),
       });
+      const generados: unknown[] = gen.data?.data?.generados ?? gen.data?.generados ?? [];
       const resp = await apiClient.post('/productos/codigos-barras/etiquetas', { productoIds });
-      const data: EtiquetaProducto[] = resp.data?.data ?? resp.data ?? [];
+      const data = conCodigoImprimible(resp.data?.data ?? resp.data ?? []);
       setProductos(data);
       setSeleccionados(new Set(data.filter((p) => p.valido).map((p) => p.id)));
-      useAlertStore.getState().alert(`Se generaron ${sinCodigo.length} códigos de barra`, 'success');
+      // El backend no pisa un código que el producto ya tenga: se avisa lo que de verdad se generó.
+      useAlertStore
+        .getState()
+        .alert(
+          generados.length
+            ? `Se generaron ${generados.length} códigos de barra`
+            : 'No hubo códigos por generar: esos productos ya tienen uno que no se puede imprimir',
+          generados.length ? 'success' : 'error',
+        );
     } catch (e: any) {
       useAlertStore
         .getState()
@@ -133,7 +153,8 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
     return out;
   }, [visibles, seleccionados, cantidades]);
 
-  const codigo = medidasCodigo(cfg, { nombre: mostrarNombre, variante: mostrarVariante, precio: mostrarPrecio });
+  const textosEncendidos = { nombre: mostrarNombre, variante: mostrarVariante, precio: mostrarPrecio };
+  const codigo = medidasCodigo(cfg, textosEncendidos);
   const filas = useMemo(() => {
     const out: EtiquetaProducto[][] = [];
     for (let i = 0; i < etiquetas.length; i += cfg.columnas) out.push(etiquetas.slice(i, i + cfg.columnas));
@@ -153,15 +174,30 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
       {mostrarVariante && p.variante && (
         <span className="w-full truncate text-[6pt] leading-tight">{p.variante}</span>
       )}
-      {p.codigoBarras && esEan13Valido(p.codigoBarras) && (
+      {p.codigoBarras && simbologiaDeCodigo(p.codigoBarras) === 'EAN13' && (
         <CodigoBarrasEAN13
-          codigo={p.codigoBarras}
+          codigo={p.codigoBarras.trim()}
           moduloPx={codigo.moduloPx}
           altoBarras={codigo.altoBarras}
           altoTexto={codigo.altoTexto}
           margenModulos={codigo.margenModulos}
         />
       )}
+      {p.codigoBarras &&
+        simbologiaDeCodigo(p.codigoBarras) === 'CODE128' &&
+        (() => {
+          // El código propio mide según su largo: cada etiqueta calcula su ancho de barra.
+          const m = medidasCodigo(cfg, textosEncendidos, modulosDeCodigo(p.codigoBarras));
+          return (
+            <CodigoBarrasCode128
+              codigo={p.codigoBarras}
+              moduloPx={m.moduloPx}
+              altoBarras={m.altoBarras}
+              altoTexto={m.altoTexto}
+              margenModulos={m.margenModulos}
+            />
+          );
+        })()}
       {mostrarPrecio && <span className="text-[8pt] font-black leading-tight">S/ {p.precio.toFixed(2)}</span>}
     </div>
   );
@@ -375,7 +411,26 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
                           )}
                         </td>
                         <td className="py-1.5 pr-2 font-mono text-[11px] text-gray-500">
-                          {p.valido ? p.codigoBarras : <span className="text-amber-600">sin código</span>}
+                          {p.valido ? (
+                            <>
+                              {p.codigoBarras}
+                              {simbologiaDeCodigo(p.codigoBarras) === 'CODE128' &&
+                                codigoMuyApretado(cfg, modulosDeCodigo(p.codigoBarras)) && (
+                                  <span
+                                    className="ml-1.5 font-sans font-semibold text-amber-600"
+                                    title="El código es largo para este ancho de etiqueta: las barras salen muy finas y el lector puede no leerlas. Usa una etiqueta más ancha."
+                                  >
+                                    · apretado en este tamaño
+                                  </span>
+                                )}
+                            </>
+                          ) : p.codigoBarras?.trim() ? (
+                            <span className="text-amber-600" title="Tiene más de 24 caracteres o signos que un lector no lee">
+                              {p.codigoBarras} · no se puede imprimir
+                            </span>
+                          ) : (
+                            <span className="text-amber-600">sin código</span>
+                          )}
                         </td>
                         <td className="py-1.5 pr-2">
                           <input
