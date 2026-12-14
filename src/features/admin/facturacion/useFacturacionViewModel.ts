@@ -975,7 +975,9 @@ export const useFacturacionViewModel = () => {
                 // Evita que el efecto de "reset a cliente vacío en FACTURA" (más abajo,
                 // keyed por formValues.comprobante) borre el cliente que se recién se
                 // precarga desde la guía — mismo blindaje que usa el flujo de cotización.
-                fromNVComprobanteRef.current = 'FACTURA';
+                // Con "Boletear Guía" el destino es BOLETA: si quedara 'FACTURA' el
+                // blindaje se soltaría y la boleta caería a CLIENTES VARIOS.
+                fromNVComprobanteRef.current = state?.defaultType === 'BOLETA' ? 'BOLETA' : 'FACTURA';
 
                 // 1. Cliente
                 const newClient = {
@@ -998,6 +1000,31 @@ export const useFacturacionViewModel = () => {
                     clienteNombre: `${newClient.nroDoc}-${newClient.nombre}`
                 }));
 
+                // Guía con el destinatario escrito a mano (sin clienteId): la venta salía
+                // sin cliente y el servidor la rechazaba ("clienteId es requerido"). Se
+                // busca por documento y, si no es cliente todavía, se registra.
+                const docGuia = String(guiaRemision.destinatarioNumDoc || '').trim();
+                if (!guiaRemision.clienteId && docGuia) {
+                    get(`clientes?search=${docGuia}&limit=5`)
+                        .then(async (resp: any) => {
+                            const lista = resp?.data?.clientes ?? resp?.data?.data ?? [];
+                            const existente = Array.isArray(lista) ? lista.find((c: any) => String(c.nroDoc) === docGuia) : null;
+                            if (existente) return handleClienteCreado(existente);
+                            const alta: any = await post('clientes', {
+                                nombre: guiaRemision.destinatarioRazonSocial || '',
+                                tipoDoc: docGuia.length === 11 ? 'RUC' : docGuia.length === 8 ? 'DNI' : 'OTRO',
+                                nroDoc: docGuia,
+                                direccion: guiaRemision.llegadaDireccion || '',
+                                ubigeo: guiaRemision.llegadaUbigeo || '',
+                                persona: 'CLIENTE',
+                            });
+                            const creado = alta?.code === 1 && alta?.data?.id ? alta.data : null;
+                            if (creado) handleClienteCreado({ ...newClient, ...creado });
+                            else useAlertStore.getState().alert('El destinatario de la guía no está registrado como cliente: elígelo o créalo antes de emitir.', 'warning');
+                        })
+                        .catch(() => undefined);
+                }
+
                 // 2. Observaciones (Referencia a la guía)
                 const refText = `Guía de Remisión relacionada: ${guiaRemision.serie}-${guiaRemision.correlativo}`;
                 setFormValues(prev => ({
@@ -1010,12 +1037,17 @@ export const useFacturacionViewModel = () => {
                 // cotización/nota de venta). Sin match en catálogo (ítem libre de la
                 // guía) cae a los valores genéricos de antes.
                 if (guiaRemision.detalles && Array.isArray(guiaRemision.detalles)) {
+                  // `products` es solo la página cargada del catálogo: lo que falte se pide
+                  // por id para no dejar el ítem a S/ 0.
+                  const enPagina = (id: number) => Array.isArray(products) ? products.find((p: any) => p.id === id) : undefined;
+                  const faltantes = [...new Set<number>(guiaRemision.detalles.map((d: any) => Number(d.productoId)).filter((id: number) => id && !enPagina(id)))];
+                  void Promise.all(faltantes.map((id) => get(`productos/${id}`).then((r: any) => r?.data ?? r).catch(() => null))).then((extra) => {
                     resetProductInvoice();
                     let huboSinPrecio = false;
                     guiaRemision.detalles.forEach((d: any) => {
-                        const productoEnCatalogo = products && Array.isArray(products)
-                            ? products.find((p: any) => p.id === d.productoId)
-                            : null;
+                        const productoEnCatalogo = enPagina(d.productoId) ?? extra.find((p: any) => p?.id === d.productoId) ?? null;
+                        // El carrito solo lee `cantidadInicial`: sin ella cada línea de la guía entraba con 1.
+                        const cantidad = Number(d.cantidad) || 1;
                         const precioUnitario = Number(productoEnCatalogo?.precioUnitario ?? 0);
                         if (!precioUnitario) huboSinPrecio = true;
                         const categoriaNombre = productoEnCatalogo
@@ -1040,9 +1072,10 @@ export const useFacturacionViewModel = () => {
                             estado: productoEnCatalogo?.estado || "ACTIVO",
                             codigoBarras: productoEnCatalogo?.codigoBarras || "",
                             imagenUrl: productoEnCatalogo?.imagenUrl || null,
-                            cantidadToInvoice: d.cantidad,
+                            cantidadToInvoice: cantidad,
+                            cantidadInicial: cantidad,
                             discount: 0,
-                            cantidad: d.cantidad,
+                            cantidad,
                             precioBase: precioUnitario,
                             atributosTecnicos: d.producto?.atributosTecnicos || productoEnCatalogo?.atributosTecnicos || undefined,
                         } as any);
@@ -1053,6 +1086,7 @@ export const useFacturacionViewModel = () => {
                             useAlertStore.getState().alert("Guía cargada. Algunos ítems no tienen producto en catálogo — asigna su precio manualmente.", "info");
                         }, 500);
                     }
+                  });
                 }
             }
 

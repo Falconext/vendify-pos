@@ -2063,7 +2063,7 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                         <Icon icon="solar:import-bold-duotone" /> Importar:
                                     </span>
                                     <Button type="button" size="sm" outline color="primary" onClick={() => setIsComprobanteModalOpen(true)}>
-                                        <Icon icon="solar:bill-list-bold-duotone" className="mr-1" /> Desde Factura
+                                        <Icon icon="solar:bill-list-bold-duotone" className="mr-1" /> Desde Factura / Boleta
                                     </Button>
                                     <label className="inline-flex">
                                         <input type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleExcelImport} />

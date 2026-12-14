@@ -483,15 +483,27 @@ const GuiaRemision = () => {
                 >
                     <div className="py-1">
                         {['PENDIENTE', 'ACEPTADO', 'EMITIDO', 'ENVIADO', 'FALLIDO_ENVIO'].includes(selectedEstadoSunat) ? (
-                            <button
-                                onClick={() => {
-                                    handleCloseMenu();
-                                    navigate("/administrador/facturacion/nuevo", { state: { guiaRemision: selectedRow, defaultType: 'FACTURA' } });
-                                }}
-                                className="w-full flex items-center gap-2 px-3 py-2 text-xs text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20"
-                            >
-                                <Icon icon="solar:bill-bold" width={16} height={16} /> <span>Facturar Guía</span>
-                            </button>
+                            <>
+                                <button
+                                    onClick={() => {
+                                        handleCloseMenu();
+                                        navigate("/administrador/facturacion/nuevo", { state: { guiaRemision: selectedRow, defaultType: 'FACTURA' } });
+                                    }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20"
+                                >
+                                    <Icon icon="solar:bill-bold" width={16} height={16} /> <span>Facturar Guía</span>
+                                </button>
+                                <button
+                                    data-testid="guia-boletear"
+                                    onClick={() => {
+                                        handleCloseMenu();
+                                        navigate("/administrador/facturacion/nuevo", { state: { guiaRemision: selectedRow, defaultType: 'BOLETA' } });
+                                    }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20"
+                                >
+                                    <Icon icon="solar:bill-list-bold" width={16} height={16} /> <span>Boletear Guía</span>
+                                </button>
+                            </>
                         ) : null}
 
                         <button
