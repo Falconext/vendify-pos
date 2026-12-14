@@ -1,5 +1,6 @@
 import { mapDetalleToInvoiceProduct } from '@/features/admin/facturacion/utils/comprobanteProductMapper';
 import { documentoCorto, resumirSeleccion, type NotaElegida } from './seleccionNotas';
+import { preciosAntesDelDescuento } from '@/features/admin/facturacion/utils/descuentoRepartido';
 
 /**
  * Varias notas de un cliente → una sola boleta o factura.
@@ -90,7 +91,16 @@ export const clienteConRuc = (notas: NotaElegida[]) => /^\d{11}$/.test(String(no
  * se escribe el RUC ahí.
  */
 export function notaDeVentaDataConjunta(notas: NotaElegida[], tipo: 'BOLETA' | 'FACTURA' = 'BOLETA') {
-    const ordenadas = [...notas].sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id);
+    const ordenadas = [...notas]
+        // Cada nota con su precio de lista: su descuento ya viene repartido en
+        // las líneas y el POS lo aplica otra vez (ver descuentoRepartido.ts).
+        .map((n) => {
+            const r = preciosAntesDelDescuento(n.origen?.detalles ?? [], n.origen?.mtoImpVenta, n.origen?.mtoDescuentoGlobal);
+            return r.lineas === n.origen?.detalles && r.descuento === Number(n.origen?.mtoDescuentoGlobal || 0)
+                ? n
+                : { ...n, origen: { ...n.origen, detalles: r.lineas, mtoDescuentoGlobal: r.descuento } };
+        })
+        .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id);
     const primera = ordenadas[0];
     const r = resumirSeleccion(ordenadas);
     const o = (n: NotaElegida) => n.origen ?? {};

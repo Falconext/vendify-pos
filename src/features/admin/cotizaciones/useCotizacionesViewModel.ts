@@ -226,6 +226,9 @@ export function useCotizacionesViewModel() {
                     productos: cotizacion.detalles,
                     observaciones: cotizacion.observaciones,
                     cotizMoneda: monedaDeCotizacion(cotizacion),
+                    // El descuento global va una sola vez (ver descuentoRepartido.ts).
+                    mtoDescuentoGlobal: (cotizacion as any).mtoDescuentoGlobal,
+                    mtoImpVenta: cotizacion.mtoImpVenta,
                 }
             }
         });
@@ -244,6 +247,9 @@ export function useCotizacionesViewModel() {
                     productos: cotizacion.detalles,
                     observaciones: cotizacion.observaciones,
                     cotizMoneda: monedaDeCotizacion(cotizacion),
+                    // El descuento global va una sola vez (ver descuentoRepartido.ts).
+                    mtoDescuentoGlobal: (cotizacion as any).mtoDescuentoGlobal,
+                    mtoImpVenta: cotizacion.mtoImpVenta,
                 }
             }
         });
@@ -262,6 +268,9 @@ export function useCotizacionesViewModel() {
                     productos: cotizacion.detalles,
                     observaciones: cotizacion.observaciones,
                     cotizMoneda: monedaDeCotizacion(cotizacion),
+                    // El descuento global va una sola vez (ver descuentoRepartido.ts).
+                    mtoDescuentoGlobal: (cotizacion as any).mtoDescuentoGlobal,
+                    mtoImpVenta: cotizacion.mtoImpVenta,
                 }
             }
         });
@@ -292,6 +301,8 @@ export function useCotizacionesViewModel() {
                     cotizIncluirImagenes: c.cotizIncluirImagenes,
                     cotizDescuento: c.cotizDescuento,
                     mtoDescuentoGlobal: c.mtoDescuentoGlobal,
+                    // Para saber si las líneas ya traen el descuento repartido.
+                    mtoImpVenta: c.mtoImpVenta,
                     cotizVigencia: c.cotizVigencia,
                     cotizFirmante: c.cotizFirmante,
                     cotizTerminos: c.cotizTerminos,
@@ -323,6 +334,7 @@ export function useCotizacionesViewModel() {
                     cotizIncluirImagenes: c.cotizIncluirImagenes,
                     cotizDescuento: c.cotizDescuento,
                     mtoDescuentoGlobal: c.mtoDescuentoGlobal,
+                    mtoImpVenta: c.mtoImpVenta,
                     cotizVigencia: c.cotizVigencia,
                     cotizFirmante: c.cotizFirmante,
                     cotizTerminos: c.cotizTerminos,

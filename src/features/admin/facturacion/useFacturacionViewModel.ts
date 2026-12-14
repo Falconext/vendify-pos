@@ -56,6 +56,7 @@ async function generarGuiaShalomSiCorresponde(comprobanteId: number, transportis
     }
 }
 import { mapDetalleToInvoiceProduct } from "./utils/comprobanteProductMapper";
+import { preciosAntesDelDescuento } from '@/features/admin/facturacion/utils/descuentoRepartido';
 import { detalleAdicionalParaPayload } from "@/utils/detalleAdicional";
 import { tipoCambioService } from "@/services/tipoCambio.service";
 import { PORCENTAJE_RETENCION, aplicaRetencion, calcularRetencion } from './retencion';
@@ -867,7 +868,15 @@ export const useFacturacionViewModel = () => {
     useEffect(() => {
         const state = location.state as any;
         if (state?.fromQuotation && state?.quotationData) {
-            const { cliente, productos, observaciones, ...cotizConfig } = state.quotationData;
+            const { cliente, productos: productosGuardados, observaciones, ...cotizConfig } = state.quotationData;
+            // Las líneas guardadas ya traen el descuento global repartido (ver
+            // descuentoRepartido.ts). Al editar y al convertir se vuelve al precio
+            // de lista y se pone el descuento una vez: convertir COT1-8 (S/ 95)
+            // sumaba sus líneas redondeadas y salía a boleta por S/ 94.99.
+            const repartido = Array.isArray(productosGuardados)
+                ? preciosAntesDelDescuento(productosGuardados, cotizConfig.mtoImpVenta, cotizConfig.mtoDescuentoGlobal)
+                : { lineas: productosGuardados, descuento: Number(cotizConfig.mtoDescuentoGlobal || 0) };
+            const productos = repartido.lineas;
 
             if (cliente) {
                 // Preservar el cliente de la cotización (con su RUC/DNI). Sin esto, el
@@ -921,19 +930,20 @@ export const useFacturacionViewModel = () => {
                 setFormValues(prev => ({ ...prev, observaciones }));
             }
 
+            // Descuento global persistido: cargarlo al campo (en soles) para que al
+            // re-editar/guardar no se pierda, y se muestre en "Configurar venta".
+            if (repartido.descuento > 0) {
+                setDescuentoModoNV('SOLES');
+                setDescuentoSolesNV(repartido.descuento);
+                setDescuentoPctNV(0);
+            }
+
             if (state.isEdit && state.quotationId) {
                 setIsEditMode(true);
                 setEditQuotationId(state.quotationId);
                 setHasOpenedConfigModal(true); // evita que el modal de config se abra automáticamente
                 if (cotizConfig.cotizIncluirImagenes !== undefined) setIncludeProductImages(cotizConfig.cotizIncluirImagenes);
                 if (cotizConfig.cotizDescuento !== undefined) setQuotationDiscount(cotizConfig.cotizDescuento);
-                // Descuento global persistido: cargarlo al campo (en soles) para que al
-                // re-editar/guardar no se pierda, y se muestre en "Configurar venta".
-                if (Number(cotizConfig.mtoDescuentoGlobal) > 0) {
-                    setDescuentoModoNV('SOLES');
-                    setDescuentoSolesNV(Number(cotizConfig.mtoDescuentoGlobal));
-                    setDescuentoPctNV(0);
-                }
                 if (cotizConfig.cotizVigencia !== undefined) setQuotationValidity(cotizConfig.cotizVigencia);
                 if (cotizConfig.cotizFirmante !== undefined) setQuotationSignature(cotizConfig.cotizFirmante);
                 if (cotizConfig.cotizTerminos !== undefined) setQuotationTerms(cotizConfig.cotizTerminos);
@@ -1207,7 +1217,15 @@ export const useFacturacionViewModel = () => {
 
             window.history.replaceState({}, document.title);
         } else if (state?.fromNotaDeVenta && state?.notaDeVentaData) {
-            const { cliente, clienteId, productos, observaciones, origenComprobanteId, origenComprobanteIds } = state.notaDeVentaData;
+            const { cliente, clienteId, productos: productosGuardados, observaciones, origenComprobanteId, origenComprobanteIds } = state.notaDeVentaData;
+            // La nota guarda las líneas con el descuento global ya repartido: se
+            // vuelve al precio de lista para no descontarlo dos veces. Varias notas
+            // juntas ya vienen así de facturarJuntas.
+            const esConjunta = Array.isArray(origenComprobanteIds) && origenComprobanteIds.length > 1;
+            const repartido = esConjunta || !Array.isArray(productosGuardados)
+                ? { lineas: productosGuardados, descuento: Number(state.notaDeVentaData?.mtoDescuentoGlobal || 0) }
+                : preciosAntesDelDescuento(productosGuardados, state.notaDeVentaData?.mtoImpVenta, state.notaDeVentaData?.mtoDescuentoGlobal);
+            const productos = repartido.lineas;
             if (origenComprobanteId) setOrigenComprobanteId(Number(origenComprobanteId));
             setOrigenComprobanteIds(Array.isArray(origenComprobanteIds) && origenComprobanteIds.length > 1 ? origenComprobanteIds.map(Number) : null);
 
@@ -1282,7 +1300,7 @@ export const useFacturacionViewModel = () => {
                 }
 
                 // Descuento global (S/) que tenía la nota.
-                const descNota = Number(nvData.mtoDescuentoGlobal || 0);
+                const descNota = repartido.descuento;
                 if (descNota > 0) {
                     setDescuentoModoNV('SOLES');
                     setDescuentoSolesNV(descNota);

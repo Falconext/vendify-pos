@@ -499,6 +499,9 @@ const Comprobantes = () => {
                     // Sin la moneda el POS arranca en soles y una cotización en
                     // dólares se factura con los mismos números en soles.
                     cotizMoneda: monedaDeCotizacion(cotizacion),
+                    // El descuento global va una sola vez (ver descuentoRepartido.ts).
+                    mtoDescuentoGlobal: (cotizacion as any).mtoDescuentoGlobal,
+                    mtoImpVenta: cotizacion.mtoImpVenta,
                 }
             }
         });

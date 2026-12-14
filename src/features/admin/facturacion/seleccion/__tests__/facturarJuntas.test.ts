@@ -1,5 +1,5 @@
 import { lineasDeNotas, motivoNoFacturar, notaDeVentaDataConjunta, precioExactoDeLinea } from '../facturarJuntas';
-import type { NotaElegida } from '../seleccionNotas';
+import { notaElegidaDe, type NotaElegida } from '../seleccionNotas';
 
 const det = (x: any) => ({ productoId: 8415, descripcion: 'YOGURT', cantidad: 1, mtoPrecioUnitario: 11, unidad: 'NIU', ...x });
 const nota = (id: number, x: Partial<NotaElegida> = {}, origen: any = {}): NotaElegida => ({
@@ -71,5 +71,28 @@ describe('el total de la boleta cuadra con el de la nota', () => {
     });
     it('si el precio ya cuadra, no lo toca', () => {
         expect(precioExactoDeLinea({ cantidad: 1, mtoPrecioUnitario: 8, mtoValorVenta: 6.78, igv: 1.22 })).toBeNull();
+    });
+});
+
+describe('juntar notas con descuento global repartido', () => {
+    it('cada nota vuelve a su precio de lista y el total es la suma cobrada', () => {
+        const f = 95 / 105;
+        const det = (productoId: number, cantidad: number, lista: number) => ({
+            productoId, cantidad, mtoPrecioUnitario: Math.round(lista * f * 100) / 100,
+            mtoValorVenta: Math.round((lista * cantidad * f / 1.18) * 100) / 100,
+            igv: Math.round((lista * cantidad * f - lista * cantidad * f / 1.18) * 100) / 100,
+            unidad: 'NIU', tipAfeIgv: 10, descripcion: 'X',
+        });
+        const notaCon = (id: number, total: number, desc: number, detalles: any[]) => notaElegidaDe({
+            id, serie: 'NV01', correlativo: id, tipoDoc: 'NV', clienteId: 173, cliente: { nombre: 'ANA', nroDoc: '47065478' },
+            mtoImpVenta: total, saldo: 0, mtoDescuentoGlobal: desc, fechaEmision: `2026-11-0${id}`, detalles,
+        });
+        const d = notaDeVentaDataConjunta([
+            notaCon(1, 95, 10, [det(7744, 3, 19), det(7746, 2, 24)]),
+            notaCon(2, 50, 0, [{ productoId: 7745, cantidad: 2, mtoPrecioUnitario: 25, mtoValorVenta: 42.37, igv: 7.63, unidad: 'NIU', tipAfeIgv: 10, descripcion: 'Y' }]),
+        ]);
+        const bruto = d.productos.reduce((s: number, l: any) => s + l.precioUnitario * l.cantidad, 0);
+        expect(d.mtoDescuentoGlobal).toBe(10);
+        expect(Math.round((bruto - (d.mtoDescuentoGlobal ?? 0)) * 100) / 100).toBe(145);
     });
 });
