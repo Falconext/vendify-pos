@@ -245,6 +245,15 @@ const nuevaClaveVenta = (): string =>
         ? crypto.randomUUID()
         : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 
+/** "Cupón BIENVENIDA: −S/ 10.00" para las observaciones del comprobante de un pedido. */
+const textoCuponPedido = (pedido: { cuponCodigo?: string | null; descuentoCupon?: unknown }): string => {
+    if (!pedido?.cuponCodigo) return '';
+    const descuento = Number(pedido.descuentoCupon || 0);
+    return descuento > 0
+        ? `Cupón ${pedido.cuponCodigo}: −S/ ${descuento.toFixed(2)}`
+        : `Cupón ${pedido.cuponCodigo}: envío gratis`;
+};
+
 export const useFacturacionViewModel = () => {
     const { receipt, importReference, addInformalInvoice, addProductsInvoice: addProductsInvoiceStore, updateProductInvoice: updateProductInvoiceStore, productsInvoice, getInvoiceBySerieCorrelative, resetProductInvoice, invoiceData, deleteProductInvoice, deleteProductInvoiceByIndex, addInvoice, dataReceipt, resetInvoice, getSerieAndCorrelativeByReceipt, updateQuotation, updateNotaVenta }: IInvoicesState = useInvoiceStore();
     const { zoomLevel } = useThemeStore();
@@ -1162,6 +1171,7 @@ export const useFacturacionViewModel = () => {
                         `Pedido tienda: ${pedido.codigoSeguimiento}`,
                         pedido.tipoEntrega === 'ENVIO' ? `Entrega: ${pedido.clienteDireccion || 'por coordinar'}` : 'Recojo en tienda',
                         !clienteConDni && doc ? `Cliente: ${pedido.clienteNombre} · DNI ${doc}` : '',
+                        textoCuponPedido(pedido),
                     ].filter(Boolean).join('\n'),
                 }));
 
@@ -1229,6 +1239,17 @@ export const useFacturacionViewModel = () => {
                             igvIncluido: true,
                         } as any);
                     });
+                }
+
+                // Cupón de la tienda: entra como el descuento global en soles del
+                // POS, que en boleta/factura se reparte en el valor unitario de cada
+                // línea (base e IGV rebajados) y en la nota va como descuento global.
+                // Así el comprobante cierra en el total que pagó el cliente.
+                const descuentoCupon = Number(pedido.descuentoCupon || 0);
+                if (descuentoCupon > 0) {
+                    setDescuentoModoNV('SOLES');
+                    setDescuentoSolesNV(descuentoCupon);
+                    setDescuentoPctNV(0);
                 }
             }
 

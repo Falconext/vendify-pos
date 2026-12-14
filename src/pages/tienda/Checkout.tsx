@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type ChangeEvent } from 'react';
+import { useState, useEffect, useRef, useCallback, type ChangeEvent } from 'react';
 import { useParams, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import axios from 'axios';
@@ -31,6 +31,9 @@ import { accionParaErrorDePedido } from '@/features/tiendaSede/erroresPedido';
 import { textoEnvioSinCosto } from '@/utils/envioTienda';
 import { errorCelularPeru } from '@/utils/celularPeru';
 import { formatoSoles } from '@/utils/moneda';
+import { CuponTiendaContext, CuponTiendaSeccion, LineaCuponResumen } from '@/components/tienda/CuponTienda';
+import { useCuponCheckout, type ValidarCuponFn } from '@/features/tiendaCupon/useCuponCheckout';
+import { totalesConCupon } from '@/features/tiendaCupon/cuponTienda';
 import { conVistaPrevia } from '@/components/tienda/navTienda';
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4001/api';
 
@@ -139,6 +142,26 @@ export default function Checkout() {
         setCarritoState(nuevo);
         if (nuevo.length === 0) navigate(`/tienda/${slug}`);
     }, [versionCarrito, slug, navigate]);
+    // Cupón de descuento (features/tiendaCupon): lo calcula el servidor.
+    const validarCupon = useCallback<ValidarCuponFn>(
+        async (body) => {
+            // Misma sede con la que se creará el pedido (precios y variantes de esa sede).
+            const sedePedido = sedeParaPedido(slug || '');
+            const { data } = await axios.post(`${BASE_URL}/public/store/${slug}/cupon/validar`, {
+                ...body,
+                ...(sedePedido ? { sedeId: sedePedido } : {}),
+            });
+            return data;
+        },
+        [slug],
+    );
+    const cuponCheckout = useCuponCheckout({
+        carrito: carritoState,
+        tipoEntrega: formData.tipoEntrega,
+        celular: formData.clienteTelefono,
+        validar: validarCupon,
+    });
+    const cupon = cuponCheckout.cupon;
     // Envío por agencia: se elige en el modal de confirmación (EnvioAgencia.tsx).
     const [envioAgencia, setEnvioAgencia] = useState<EnvioAgenciaValor>(ENVIO_AGENCIA_INICIAL);
     const [agenciasCache] = useState(() => new Map<CourierTienda, Promise<AgenciaTienda[]>>());
@@ -360,8 +383,18 @@ export default function Checkout() {
     };
 
     const calcularSubtotal = () => carritoState.reduce((sum: number, item: any) => sum + Number(item.precioUnitario) * item.cantidad, 0);
-    const calcularCostoEnvio = () => formData.tipoEntrega === 'ENVIO' && configEnvio ? Number(configEnvio.costoEnvio || 0) : 0;
-    const calcularTotal = () => calcularSubtotal() + calcularCostoEnvio();
+    const costoEnvioSinCupon = () => {
+        if (formData.tipoEntrega !== 'ENVIO' || !configEnvio) return 0;
+        // Envío gratis si el subtotal alcanza el umbral configurado.
+        const umbral = Number(configEnvio.envioGratisDesdeSoles || 0);
+        if (umbral > 0 && calcularSubtotal() >= umbral) return 0;
+        return Number(configEnvio.costoEnvio || 0);
+    };
+    // Con cupón: el descuento baja los productos y el de envío gratis pone el
+    // envío en 0. Las plantillas reciben estas mismas funciones, así su total
+    // ya viene con el cupón aunque no pinten la línea.
+    const calcularCostoEnvio = () => totalesConCupon(calcularSubtotal(), costoEnvioSinCupon(), cupon).costoEnvio;
+    const calcularTotal = () => totalesConCupon(calcularSubtotal(), costoEnvioSinCupon(), cupon).total;
 
     // "Recojo en tienda": la dirección de la sede (si la tiene) en vez del texto libre.
     const direccionSede = direccionDeSede(sedeRecojo);
@@ -399,6 +432,7 @@ export default function Checkout() {
                 total: totalPedido,
                 culqiToken: culqiTokenPayload?.token,
                 culqiEmail: culqiTokenPayload?.email || formData.clienteEmail,
+                ...(cupon ? { cuponCodigo: cupon.codigo } : {}),
             });
             const orderData = data.data || data;
             setPedidoCreado({ ...orderData, total: Number(orderData.total ?? totalPedido) });
@@ -423,6 +457,9 @@ export default function Checkout() {
             setCarritoState([]);
             clearTiendaCart(slug || '');
         } catch (error: any) {
+            // El cupón dejó de servir (vencido, agotado…): se quita y se avisa
+            // junto al campo; el modal sigue abierto con el total nuevo.
+            if (cuponCheckout.manejarErrorPedido(error)) return;
             const mensaje: string = error.response?.data?.message || error.message || 'Error al crear pedido';
             // Los 400 de la sede (elegir, sede no habilitada, stock en la sede)
             // abren el selector o la revisión del carrito en vez de un alert suelto.
@@ -558,6 +595,7 @@ export default function Checkout() {
     if (templateConfig?.CheckoutPage) {
         const TemplateCheckout = templateConfig.CheckoutPage;
         return (
+            <CuponTiendaContext.Provider value={cuponCheckout}>
             <EnvioAgenciaContext.Provider value={envioAgenciaCtx}>
             <TemplateCheckout
                 slug={slug || ''}
@@ -599,10 +637,12 @@ export default function Checkout() {
                 enviarPedido={enviarPedido}
             />
             </EnvioAgenciaContext.Provider>
+            </CuponTiendaContext.Provider>
         );
     }
 
     return (
+        <CuponTiendaContext.Provider value={cuponCheckout}>
         <EnvioAgenciaContext.Provider value={envioAgenciaCtx}>
         <div className="min-h-screen bg-[#F6F6F6]" style={{ fontFamily: '"Mona Sans", Inter, sans-serif' }}>
             <StoreHeader
@@ -851,6 +891,7 @@ export default function Checkout() {
                                     <span>Subtotal</span>
                                     <span className="font-bold text-[#1A1A1A]">{formatoSoles(calcularSubtotal())}</span>
                                 </div>
+                                <LineaCuponResumen />
                                 <div className="flex justify-between text-sm text-gray-500">
                                     <span>Envío</span>
                                     <span className="font-bold text-[#1A1A1A]">
@@ -872,6 +913,10 @@ export default function Checkout() {
                                         </div>
                                     </div>
                                 )}
+
+                                <div className="pt-1">
+                                    <CuponTiendaSeccion color="#FF9500" variante="resumen" />
+                                </div>
 
                                 <div className="border-t border-gray-100 pt-3">
                                     <div className="flex justify-between items-center">
@@ -904,7 +949,6 @@ export default function Checkout() {
                                 </button>
                             </div>
 
-                            {/* Mejora 6: se eliminó el campo de código de descuento (no tenía backend) */}
                         </div>
                     </div>
                 </div>
@@ -952,5 +996,6 @@ export default function Checkout() {
             />
         </div>
         </EnvioAgenciaContext.Provider>
+        </CuponTiendaContext.Provider>
     );
 }

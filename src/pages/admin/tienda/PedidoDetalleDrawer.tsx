@@ -120,8 +120,14 @@ export function PedidoDetalleDrawer({ open, pedido, onClose }: Props) {
                             <div className="rounded-xl border border-gray-100 dark:border-slate-800 p-4 space-y-2">
                                 <div className="flex justify-between text-xs text-gray-500">
                                     <span>Subtotal</span>
-                                    <span>{money(pedido.total - pedido.costoEnvio)}</span>
+                                    <span>{money(pedido.total - pedido.costoEnvio + (pedido.descuentoCupon ?? 0))}</span>
                                 </div>
+                                {pedido.cuponCodigo && (
+                                    <div className="flex justify-between text-xs text-emerald-600 dark:text-emerald-400">
+                                        <span>Cupón {pedido.cuponCodigo}</span>
+                                        <span>{(pedido.descuentoCupon ?? 0) > 0 ? `−${money(pedido.descuentoCupon ?? 0)}` : 'Envío gratis'}</span>
+                                    </div>
+                                )}
                                 {pedido.costoEnvio > 0 && (
                                     <div className="flex justify-between text-xs text-gray-500">
                                         <span>Costo envío</span>

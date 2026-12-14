@@ -52,6 +52,7 @@ import DespachoConfigPage from './pages/admin/despacho/DespachoConfigPage'
 import CouriersView from './features/admin/despacho/couriers/CouriersView'
 import RepartidoresView from './pages/admin/repartidores/RepartidoresView'
 import CombosTienda from './pages/admin/tienda/Combos'
+import CuponesTienda from './pages/admin/tienda/Cupones'
 import ModificadoresTienda from './pages/admin/tienda/Modificadores'
 import TiendaPublica from './pages/tienda/[slug]'
 import ProductoDetalle from './pages/tienda/ProductoDetalle'
@@ -250,6 +251,7 @@ function App() {
           <Route path="despacho/config" element={<DespachoConfigPage />} />
           <Route path="repartidores" element={<RepartidoresView />} />
           <Route path="tienda/combos" element={<CombosTienda />} />
+          <Route path="tienda/cupones" element={<CuponesTienda />} />
           <Route path="tienda/modificadores" element={<ModificadoresTienda />} />
           {/* Módulo Vehicular (GPS / Alarmas / Seguridad Electrónica) */}
           <Route path="vehiculos" element={<VehiculosPage />} />

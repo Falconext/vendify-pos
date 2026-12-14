@@ -66,6 +66,8 @@ interface ProductoPedido {
     descripcion?: string | null;
     imagenUrl?: string | null;
     atributosTecnicos?: Record<string, any> | null;
+    /** Afectación IGV ('10' gravado, '20' exonerado, '30' inafecto…): el POS arma las líneas con esto. */
+    tipoAfectacionIGV?: string | null;
 }
 
 export interface PedidoItemTienda {
@@ -114,6 +116,9 @@ export interface PedidoTiendaAdmin {
     /** Sede del pedido (stock por sede). `null` = aún sin sede (modo "Todas las sedes"). */
     sedeId: number | null;
     sede: { id: number; nombre: string } | null;
+    /** Cupón canjeado en la tienda: `total` ya viene con `descuentoCupon` restado. */
+    cuponCodigo?: string | null;
+    descuentoCupon?: number;
 }
 
 /** Sede activa de la empresa (de `GET /tienda/config` → `sedesTienda`). */
@@ -188,6 +193,7 @@ const normalizarItem = (raw: unknown): PedidoItemTienda => {
             descripcion: asString(producto.descripcion, 'Producto'),
             imagenUrl: asString(producto.imagenUrl, ''),
             atributosTecnicos: isRecord(producto.atributosTecnicos) ? producto.atributosTecnicos : undefined,
+            tipoAfectacionIGV: asString(producto.tipoAfectacionIGV, '') || null,
         } : null,
     };
 };
@@ -229,6 +235,8 @@ const normalizarPedido = (pedido: PedidoApi): PedidoTiendaAdmin => {
         envioAgenciaId: asString(pedido.envioAgenciaId, '') || null,
         envioAgenciaNombre: asString(pedido.envioAgenciaNombre, '') || null,
         clienteDocumento: asString(pedido.clienteDocumento, '') || null,
+        cuponCodigo: asString(pedido.cuponCodigo, '') || null,
+        descuentoCupon: toNumber(pedido.descuentoCupon),
         ...normalizarSedePedido(pedido),
     };
 };

@@ -112,6 +112,7 @@ export const LEGACY_SUBMODULE_ROUTES: Record<string, string> = {
   'tienda:reviews': '/administrador/tienda/reviews',
   'tienda:blog': '/administrador/tienda/blog',
   'tienda:modificadores': '/administrador/tienda/modificadores',
+  'tienda:cupones': '/administrador/tienda/cupones',
   'tienda:configuracion': '/administrador/tienda/configuracion',
   'tienda:template': '/administrador/tienda/template',
   'usuarios:gestion': '/administrador/usuarios',
