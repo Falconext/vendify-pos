@@ -25,9 +25,17 @@ export function medidasEnvioDeProducto(producto: any): Partial<Record<CampoEnvio
 /**
  * Del formulario al guardado: vacío o 0 → null (borra el dato), un número
  * positivo se manda, y lo que el formulario nunca cargó (undefined) no viaja.
+ *
+ * `activo` = Empresa.envioPesoMedidas. Apagado la sección no se muestra, así
+ * que ningún campo viaja (quedan `undefined` para tapar los del formulario):
+ * guardar el producto no toca lo que ya tenga.
  */
-export function medidasEnvioParaGuardar(form: any): Partial<Record<CampoEnvio, number | null>> {
-    const medidas: Partial<Record<CampoEnvio, number | null>> = {};
+export function medidasEnvioParaGuardar(form: any, activo = true): Partial<Record<CampoEnvio, number | null | undefined>> {
+    const medidas: Partial<Record<CampoEnvio, number | null | undefined>> = {};
+    if (!activo) {
+        for (const campo of CAMPOS_ENVIO) medidas[campo] = undefined;
+        return medidas;
+    }
     for (const campo of CAMPOS_ENVIO) {
         const v = form?.[campo];
         if (v === undefined) continue;

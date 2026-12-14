@@ -33,6 +33,7 @@ import { ETIQUETA_TIPO_ENVIO, TIPOS_ENVIO } from './direccionDomicilio';
 import { useDireccionDeCliente } from './useDireccionDeCliente';
 import { usePaqueteSugerido } from '@/features/admin/facturacion/paqueteSugerido';
 import { PaqueteSugeridoNota } from '@/features/admin/facturacion/components/PaqueteSugeridoNota';
+import { esEnvioPesoMedidas } from '@/utils/envioPesoMedidas';
 
 export const COURIERS = [
     { value: 'SHALOM_PRO', label: 'Shalom PRO' },
@@ -353,8 +354,10 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
     // Peso, medidas y tamaño de Shalom calculados de los productos de la venta:
     // llenan solo lo que el despacho no tiene guardado (paqueteSugerido.ts).
     // Espera a que cargue el despacho para no adelantarse a lo guardado.
+    // Solo con Perfil → "Peso y medidas en los envíos"; sin él no se pide nada.
+    const conPesoMedidas = esEnvioPesoMedidas(auth);
     const paqueteSugerido = usePaqueteSugerido({
-        activo: SHALOM_COURIERS.has(envioData.transportista) || esOlva,
+        activo: conPesoMedidas && (SHALOM_COURIERS.has(envioData.transportista) || esOlva),
         listo: !loading,
         comprobanteId,
         envio: envioData,
@@ -379,10 +382,11 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
             tipoVentaReparto: opcional(envioData.tipoVentaReparto),
             formaPagoCobro: opcional(envioData.formaPagoCobro),
             revisarProducto: !!envioData.revisarProducto,
-            // Medidas del paquete (cm): vacías no se mandan.
-            altoCm: Number(envioData.altoCm) > 0 ? Number(envioData.altoCm) : undefined,
-            anchoCm: Number(envioData.anchoCm) > 0 ? Number(envioData.anchoCm) : undefined,
-            largoCm: Number(envioData.largoCm) > 0 ? Number(envioData.largoCm) : undefined,
+            // Medidas del paquete (cm): vacías no se mandan, ni con "Peso y medidas
+            // en los envíos" apagado (los campos no se ven).
+            altoCm: conPesoMedidas && Number(envioData.altoCm) > 0 ? Number(envioData.altoCm) : undefined,
+            anchoCm: conPesoMedidas && Number(envioData.anchoCm) > 0 ? Number(envioData.anchoCm) : undefined,
+            largoCm: conPesoMedidas && Number(envioData.largoCm) > 0 ? Number(envioData.largoCm) : undefined,
             // A domicilio la dirección se escribe en `agenciaDestino`: va también en
             // su campo. En agencia, provincia y referencia no aplican.
             direccionDestino: envioData.tipoEnvio === 'DOMICILIO' ? opcional(String(envioData.agenciaDestino ?? '').trim()) : undefined,
@@ -508,10 +512,11 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                 tipoVentaReparto: opcional(envioData.tipoVentaReparto),
                 formaPagoCobro: opcional(envioData.formaPagoCobro),
                 revisarProducto: !!envioData.revisarProducto,
-                // Medidas del paquete (cm): vacías no se mandan.
-                altoCm: Number(envioData.altoCm) > 0 ? Number(envioData.altoCm) : undefined,
-                anchoCm: Number(envioData.anchoCm) > 0 ? Number(envioData.anchoCm) : undefined,
-                largoCm: Number(envioData.largoCm) > 0 ? Number(envioData.largoCm) : undefined,
+                // Medidas del paquete (cm): vacías no se mandan, ni con "Peso y medidas
+                // en los envíos" apagado (los campos no se ven).
+                altoCm: conPesoMedidas && Number(envioData.altoCm) > 0 ? Number(envioData.altoCm) : undefined,
+                anchoCm: conPesoMedidas && Number(envioData.anchoCm) > 0 ? Number(envioData.anchoCm) : undefined,
+                largoCm: conPesoMedidas && Number(envioData.largoCm) > 0 ? Number(envioData.largoCm) : undefined,
                 // A domicilio la dirección se escribe en `agenciaDestino`: va también en
                 // su campo. En agencia, provincia y referencia no aplican.
                 direccionDestino: envioData.tipoEnvio === 'DOMICILIO' ? opcional(String(envioData.agenciaDestino ?? '').trim()) : undefined,
@@ -719,7 +724,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                     />
                                 </Field>
                                 {/* Peso y medidas: salen de "Datos para envío" de los productos; se pueden cambiar. */}
-                                <div className="grid grid-cols-4 gap-3" data-testid="paquete-medidas">
+                                {conPesoMedidas && <div className="grid grid-cols-4 gap-3" data-testid="paquete-medidas">
                                     <Field label="Peso (kg)">
                                         <input type="number" min={0.1} step={0.1} value={envioData.pesoKg || ''} onChange={e => set('pesoKg', Number(e.target.value) || 0)} placeholder="0" className={inp} data-testid="paquete-peso" />
                                     </Field>
@@ -732,7 +737,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                     <Field label="Alto (cm)">
                                         <input type="number" min={0} step={0.1} value={envioData.altoCm || ''} onChange={e => set('altoCm', Number(e.target.value) || 0)} placeholder="0" className={inp} />
                                     </Field>
-                                </div>
+                                </div>}
                                 <PaqueteSugeridoNota paquete={paqueteSugerido} />
                                 <Field label="Sale de (agencia Shalom de origen)">
                                     <ShalomAgenciaSelect

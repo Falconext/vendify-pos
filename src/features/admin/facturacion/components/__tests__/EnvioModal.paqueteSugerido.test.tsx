@@ -14,8 +14,9 @@ jest.mock('@/zustand/extentions', () => ({ useExtentionsStore: () => ({ ubigeos:
     { codigo: '040103', departamento: 'Arequipa', provincia: 'Arequipa', distrito: 'Cayma' },
 ], getUbigeos }) }));
 jest.mock('@/zustand/alert', () => ({ __esModule: true, default: () => ({ alert: jest.fn() }) }));
-// En Vendify estas pantallas leen la sesión: se simula un administrador.
-jest.mock('@/zustand/auth', () => ({ useAuthStore: Object.assign((sel?: any) => { const st = { auth: { rol: 'ADMIN_EMPRESA' } }; return sel ? sel(st) : st; }, { getState: () => ({ auth: { rol: 'ADMIN_EMPRESA' } }) }) }));
+// Perfil → "Peso y medidas en los envíos": encendido salvo en el bloque de abajo.
+let auth: any = { rol: 'ADMIN_EMPRESA', empresa: { envioPesoMedidas: true } };
+jest.mock('@/zustand/auth', () => ({ useAuthStore: Object.assign((sel?: any) => { const st = { auth }; return sel ? sel(st) : st; }, { getState: () => ({ auth }) }) }));
 jest.mock('@/zustand/repartidores', () => ({ useRepartidoresStore: () => ({ repartidores: [{ id: 7, nombre: 'PEDRO MOTO', celular: '999', sede: null }], fetchRepartidores: () => Promise.resolve() }) }));
 jest.mock('@iconify/react', () => ({ Icon: () => null }));
 jest.mock('@/components/Date', () => ({ Calendar: (p: any) => <input aria-label={p.text} value={p.value} onChange={(e) => p.onChange(e.target.value)} /> }));
@@ -58,7 +59,7 @@ function Harness({ envio = {} }: { envio?: Record<string, any> }) {
 }
 
 describe('Coordinación de Envío (POS) · paquete calculado', () => {
-    beforeEach(() => { post.mockReset(); });
+    beforeEach(() => { post.mockReset(); auth = { rol: 'ADMIN_EMPRESA', empresa: { envioPesoMedidas: true } }; });
 
     it('pide el paquete del carrito y llena peso, medidas y tamaño vacíos', async () => {
         post.mockResolvedValue({ data: { code: 1, data: paquete } });
@@ -99,5 +100,37 @@ describe('Coordinación de Envío (POS) · paquete calculado', () => {
         render(<Harness envio={{ transportista: 'PROPIOS', tipoEnvio: 'DOMICILIO' }} />);
         await screen.findByText('Confirmar envío');
         expect(post).not.toHaveBeenCalled();
+    });
+});
+
+// Apagado (el valor por defecto) el modal queda como antes de "Datos para
+// envío": sin peso ni medidas en Shalom, sin nota y sin pedir el cálculo.
+describe('Coordinación de Envío (POS) · sin "Peso y medidas en los envíos"', () => {
+    beforeEach(() => { post.mockReset(); post.mockResolvedValue({ data: { code: 1, data: paquete } }); });
+
+    it.each([
+        ['apagado', { rol: 'ADMIN_EMPRESA', empresa: { envioPesoMedidas: false } }],
+        ['sin el dato en la sesión', { rol: 'ADMIN_EMPRESA', empresa: {} }],
+    ])('%s: Shalom no muestra peso ni medidas y no pide el paquete', async (_caso, sesion) => {
+        auth = sesion;
+        render(<Harness />);
+        await screen.findByText('Confirmar envío');
+        expect(screen.getByText('Tamaño del paquete (define el flete)')).toBeInTheDocument();
+        expect(screen.queryByTestId('paquete-medidas')).toBeNull();
+        expect(screen.queryByTestId('paquete-peso')).toBeNull();
+        expect(screen.queryByTestId('paquete-sugerido')).toBeNull();
+        expect(post).not.toHaveBeenCalled();
+        expect(ultimo).toMatchObject({ pesoKg: 0, shalomTipoProducto: undefined });
+        expect(ultimo.altoCm).toBeUndefined();
+    });
+
+    it('encendido: Shalom muestra los cuatro campos', async () => {
+        auth = { rol: 'ADMIN_EMPRESA', empresa: { envioPesoMedidas: true } };
+        render(<Harness />);
+        expect(await screen.findByTestId('paquete-medidas')).toBeInTheDocument();
+        for (const etiqueta of ['Peso (kg)', 'Largo (cm)', 'Ancho (cm)', 'Alto (cm)']) {
+            expect(screen.getByText(etiqueta)).toBeInTheDocument();
+        }
+        await waitFor(() => expect(post).toHaveBeenCalledWith('/envio-despacho/paquete-sugerido', expect.anything()));
     });
 });

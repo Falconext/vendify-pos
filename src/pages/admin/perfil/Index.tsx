@@ -834,6 +834,21 @@ export default function PerfilIndex() {
                                         {vm.savingControlFlag === 'preventaEnPedidos' && <p className="text-xs text-fuchsia-600 dark:text-fuchsia-400 mt-1">Guardando configuración...</p>}
                                     </div>
                                 </label>
+                                <label className="mt-3 flex items-start gap-3 p-3 rounded-lg border border-fuchsia-100 dark:border-fuchsia-900/30 bg-fuchsia-50/40 dark:bg-fuchsia-900/10 cursor-pointer hover:bg-fuchsia-50 dark:hover:bg-fuchsia-900/20 transition-colors">
+                                    <input
+                                        type="checkbox"
+                                        data-testid="flag-envio-peso-medidas"
+                                        checked={Boolean((perfil.empresa as any).envioPesoMedidas)}
+                                        disabled={vm.savingControlFlag === 'envioPesoMedidas'}
+                                        onChange={(e) => vm.handleControlFlagToggle('envioPesoMedidas', e.target.checked)}
+                                        className="mt-1 w-4 h-4 text-fuchsia-600 dark:text-fuchsia-500 rounded border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-fuchsia-500"
+                                    />
+                                    <div>
+                                        <p className="text-sm font-semibold text-gray-900 dark:text-white">Peso y medidas en los envíos</p>
+                                        <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">Los productos guardan peso y medidas, y al coordinar un envío se completan solos</p>
+                                        {vm.savingControlFlag === 'envioPesoMedidas' && <p className="text-xs text-fuchsia-600 dark:text-fuchsia-400 mt-1">Guardando configuración...</p>}
+                                    </div>
+                                </label>
 
                                 {/* Comprobante con el que arranca cada venta (Demenver: tras una boleta el POS
                                     se quedaba en boleta y salían boletas que no correspondían). Por empresa. */}

@@ -16,6 +16,8 @@ import ProductPriceListsPanel from './ProductPriceListsPanel';
 
 import { ProductVariantsManager } from './ProductVariantsManager';
 import { ProductFinancialAnalysis } from './ProductFinancialAnalysis';
+import { useAuthStore } from '@/zustand/auth';
+import { esEnvioPesoMedidas } from '@/utils/envioPesoMedidas';
 import { tipoCambioService } from '@/services/tipoCambio.service';
 import CostoReposicionProducto from './CostoReposicionProducto';
 import { ProductCategoriasExtra } from './ProductCategoriasExtra';
@@ -31,6 +33,8 @@ const afectaciones = [
 type ViewProps = ReturnType<typeof useProductModalViewModel>;
 
 export const ProductBasicForm: React.FC<{ vm: ViewProps }> = ({ vm }) => {
+    // Perfil → "Peso y medidas en los envíos": sin él la ficha no pide los datos para envío.
+    const conPesoMedidas = useAuthStore((s) => esEnvioPesoMedidas(s.auth));
     const {
         isFarmacia, esDrogueria, esFarmaceutico, isFabricacion, isRestaurante, isMobile, isEdit, features, productSections, labels,
         formValues, errors, unitOfMeasure, categories, brands, gruposModificadores, gruposSeleccionados,
@@ -443,8 +447,9 @@ export const ProductBasicForm: React.FC<{ vm: ViewProps }> = ({ vm }) => {
     ) : null;
 
     // Datos para envío (PUNTO FERRETERO 28-11): con ellos el paquete se arma
-    // solo al coordinar el envío por Shalom. Un servicio no viaja.
-    const datosEnvioFields = esServicio ? null : (
+    // solo al coordinar el envío por Shalom. Un servicio no viaja. Solo con
+    // Perfil → "Peso y medidas en los envíos" encendido.
+    const datosEnvioFields = esServicio || !conPesoMedidas ? null : (
         <div className="col-span-1 md:col-span-2" data-testid="datos-envio-producto">
             <div className="rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-slate-800/30 p-4">
                 <div className="flex items-start gap-3 mb-3">

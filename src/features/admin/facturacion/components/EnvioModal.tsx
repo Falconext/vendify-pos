@@ -20,6 +20,7 @@ import { aplicacionEfectiva, avisoDeAplicacion, etiquetaDelMonto, opcionesDeApli
 import { AVISO_DATOS_COURIER_PROTEGIDOS, useDatosCourierProtegidos } from '@/utils/datosCourierProtegidos';
 import { itemsDePaquete, usePaqueteSugerido } from '../paqueteSugerido';
 import { PaqueteSugeridoNota } from './PaqueteSugeridoNota';
+import { useEnvioPesoMedidas } from '@/utils/envioPesoMedidas';
 import { CamposDomicilio, distritoBorrado, distritoElegido } from '@/pages/admin/despacho/CamposDomicilio';
 import { ETIQUETA_TIPO_ENVIO, TIPOS_ENVIO } from '@/pages/admin/despacho/direccionDomicilio';
 import { useDireccionDeCliente } from '@/pages/admin/despacho/useDireccionDeCliente';
@@ -142,9 +143,11 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
     const esShalom = SHALOM_COURIERS.has(envioData.transportista);
     const esOlva = envioData.transportista === OLVA_COURIER;
     // Peso, medidas y tamaño de Shalom calculados de los productos del carrito:
-    // llenan solo lo que está vacío (paqueteSugerido.ts).
+    // llenan solo lo que está vacío (paqueteSugerido.ts). Solo con Perfil →
+    // "Peso y medidas en los envíos"; sin él no se pide ni se muestra nada.
+    const conPesoMedidas = useEnvioPesoMedidas();
     const paqueteSugerido = usePaqueteSugerido({
-        activo: esShalom || esOlva,
+        activo: conPesoMedidas && (esShalom || esOlva),
         items: itemsDePaquete(vm.productsInvoice),
         envio: envioData,
         esShalom,
@@ -381,7 +384,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                 </div>
 
                                 {/* Peso y medidas: salen de "Datos para envío" de los productos; se pueden cambiar. */}
-                                <div className="grid grid-cols-4 gap-3" data-testid="paquete-medidas">
+                                {conPesoMedidas && <div className="grid grid-cols-4 gap-3" data-testid="paquete-medidas">
                                     <Field label="Peso (kg)">
                                         <input type="number" min={0.1} step={0.1} value={envioData.pesoKg || ''} onChange={e => set('pesoKg', Number(e.target.value) || 0)} placeholder="0" className={inp} data-testid="paquete-peso" />
                                     </Field>
@@ -394,7 +397,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                     <Field label="Alto (cm)">
                                         <input type="number" min={0} step={0.1} value={envioData.altoCm || ''} onChange={e => set('altoCm', Number(e.target.value) || 0)} placeholder="0" className={inp} />
                                     </Field>
-                                </div>
+                                </div>}
                                 <PaqueteSugeridoNota paquete={paqueteSugerido} />
 
                                 {/* Fecha + monto COD */}

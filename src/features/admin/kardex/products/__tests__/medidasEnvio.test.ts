@@ -26,4 +26,16 @@ describe('datos para envío del producto', () => {
     it('lo que el formulario nunca cargó no viaja', () => {
         expect(medidasEnvioParaGuardar({ descripcion: 'x' })).toEqual({});
     });
+
+    // Empresa.envioPesoMedidas apagado: la sección no se ve y nada viaja, ni
+    // siquiera el '' con el que arranca el formulario (borraría el dato).
+    it('con el interruptor apagado ningún campo viaja', () => {
+        const form = { descripcion: 'x', pesoGramos: '', altoCm: 10, anchoCm: '', largoCm: '' };
+        const payload = { ...form, ...medidasEnvioParaGuardar(form, false) };
+        expect(JSON.parse(JSON.stringify(payload))).toEqual({ descripcion: 'x' });
+    });
+
+    it('con el interruptor encendido guarda igual que siempre', () => {
+        expect(medidasEnvioParaGuardar({ pesoGramos: '250', altoCm: '' }, true)).toEqual({ pesoGramos: 250, altoCm: null });
+    });
 });

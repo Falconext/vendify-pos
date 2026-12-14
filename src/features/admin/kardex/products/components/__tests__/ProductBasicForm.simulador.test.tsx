@@ -9,6 +9,8 @@ import '@testing-library/jest-dom';
 
 jest.mock('@/utils/apiClient', () => ({ __esModule: true, default: { get: jest.fn(() => Promise.resolve({ data: {} })), post: jest.fn() } }));
 jest.mock('@/zustand/alert', () => ({ __esModule: true, default: Object.assign(() => ({ alert: jest.fn() }), { getState: () => ({ alert: jest.fn() }) }) }));
+// En Vendify estas pantallas leen la sesión: se simula un administrador.
+jest.mock('@/zustand/auth', () => ({ useAuthStore: Object.assign((sel?: any) => { const st = { auth: { rol: 'ADMIN_EMPRESA' } }; return sel ? sel(st) : st; }, { getState: () => ({ auth: { rol: 'ADMIN_EMPRESA' } }) }) }));
 jest.mock('@/services/tipoCambio.service', () => ({ tipoCambioService: { obtenerHoy: jest.fn(() => Promise.resolve(null)), getHoy: jest.fn(() => Promise.resolve(null)) } }));
 jest.mock('@iconify/react', () => ({ Icon: () => null }));
 jest.mock('@/components/BarcodeScannerInput', () => ({ BarcodeScannerInput: () => null }));

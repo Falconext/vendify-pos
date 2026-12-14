@@ -20,6 +20,7 @@ import {
 } from "./ProductModalModel";
 import { payloadCategoriasExtra } from "./categoriasExtra";
 import { medidasEnvioParaGuardar } from "./medidasEnvio";
+import { esEnvioPesoMedidas } from "@/utils/envioPesoMedidas";
 
 export const useProductModalViewModel = (props: IPropsProducts) => {
   const {
@@ -1504,7 +1505,7 @@ export const useProductModalViewModel = (props: IPropsProducts) => {
         let updatedProduct = await editProduct({
           ...formValues,
           // Datos para envío: vacío borra el dato, sin tocar se queda igual.
-          ...medidasEnvioParaGuardar(formValues),
+          ...medidasEnvioParaGuardar(formValues, esEnvioPesoMedidas(auth)),
           unidadMedidaId: Number(formValues?.unidadMedidaId),
           categoriaId:
             formValues?.categoriaId === ""
@@ -1871,7 +1872,7 @@ export const useProductModalViewModel = (props: IPropsProducts) => {
         const product = await addProduct(
           {
             ...formValues,
-            ...medidasEnvioParaGuardar(formValues),
+            ...medidasEnvioParaGuardar(formValues, esEnvioPesoMedidas(auth)),
             unidadMedidaId: Number(formValues?.unidadMedidaId),
             categoriaId:
               formValues?.categoriaId === ""
