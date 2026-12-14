@@ -34,4 +34,10 @@ describe("faltantesGuiaSunat (copia del backend)", () => {
         expect(f.join()).toMatch(/tu propia empresa/);
         expect(f.join()).toMatch(/llegada de 4 dígitos/);
     });
+
+    it("GRE-T subcontratada pide la empresa que subcontrata", () => {
+        const f = faltantesGuiaSunat({ tipoGuia: "TRANSPORTISTA", transporteSubcontratado: true });
+        expect(f.join()).toMatch(/RUC de la empresa que subcontrata/);
+        expect(faltantesGuiaSunat({ tipoGuia: "TRANSPORTISTA", transporteSubcontratado: true, subcontratadorNumDoc: "20100039207", subcontratadorRazonSocial: "RANSA" })).toEqual([]);
+    });
 });

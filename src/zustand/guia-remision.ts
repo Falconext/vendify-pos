@@ -95,6 +95,10 @@ export interface IGuiaRemision {
     trasladoTotal: boolean;
     vehiculoM1oL: boolean;
     datosTransportista: boolean;
+    transporteSubcontratado?: boolean;
+    subcontratadorNumDoc?: string;
+    subcontratadorRazonSocial?: string;
+    pagadorFlete?: string;
 
     // SUNAT
     estadoSunat?: string;

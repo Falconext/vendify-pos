@@ -166,6 +166,10 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
         trasladoTotal: false,
         vehiculoM1oL: false,
         datosTransportista: false,
+        transporteSubcontratado: false,
+        subcontratadorNumDoc: "",
+        subcontratadorRazonSocial: "",
+        pagadorFlete: "REMITENTE",
         detalles: []
     });
 
@@ -343,6 +347,10 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                     trasladoTotal: false,
                     vehiculoM1oL: false,
                     datosTransportista: false,
+                    transporteSubcontratado: false,
+                    subcontratadorNumDoc: "",
+                    subcontratadorRazonSocial: "",
+                    pagadorFlete: "REMITENTE",
                     detalles: []
                 });
                 setNewItem({
@@ -423,20 +431,22 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
         })));
     }, [products]);
 
-    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         const { name, value, type } = e.target;
         const val = type === 'checkbox' ? (e.target as HTMLInputElement).checked : value;
         setFormValues(prev => ({ ...prev, [name]: val }));
     };
 
-    const handleBuscarDocumento = (tipo: 'destinatario' | 'transportista' | 'greTRemitente' | 'comprador') => {
+    const handleBuscarDocumento = (tipo: 'destinatario' | 'transportista' | 'greTRemitente' | 'comprador' | 'subcontratador') => {
         const doc = tipo === 'destinatario'
             ? formValues.destinatarioNumDoc
             : tipo === 'transportista'
                 ? formValues.transportistaRuc
                 : tipo === 'comprador'
                     ? formValues.compradorNumDoc
-                    : formValues.greTRemitenteNumDoc;
+                    : tipo === 'subcontratador'
+                        ? formValues.subcontratadorNumDoc
+                        : formValues.greTRemitenteNumDoc;
         const cleanDoc = String(doc || '').trim();
         if (![8, 11].includes(cleanDoc.length)) {
             useAlertStore.getState().alert('Ingresa un DNI de 8 dígitos o RUC de 11 dígitos para buscar.', 'warning');
@@ -445,7 +455,7 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
         void handleReniecLookup(cleanDoc, tipo);
     };
 
-    const handleReniecLookup = async (doc: string, tipo: 'destinatario' | 'transportista' | 'greTRemitente' | 'comprador') => {
+    const handleReniecLookup = async (doc: string, tipo: 'destinatario' | 'transportista' | 'greTRemitente' | 'comprador' | 'subcontratador') => {
         const result = await getClientFromDoc(doc);
         if (result) {
             if (tipo === 'destinatario') {
@@ -466,6 +476,11 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                     ...prev,
                     compradorRazonSocial: result.nombre_completo || result.nombre_o_razon_social || "",
                     compradorTipoDoc: doc.length === 8 ? "1" : "6"
+                }));
+            } else if (tipo === 'subcontratador') {
+                setFormValues(prev => ({
+                    ...prev,
+                    subcontratadorRazonSocial: result.nombre_completo || result.nombre_o_razon_social || ""
                 }));
             } else if (tipo === 'greTRemitente') {
                 setFormValues(prev => ({
@@ -891,7 +906,11 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
         // usuario cambió de modalidad o de motivo después de marcarlas.
         const banderas = {
             datosTransportista: formValues.modoTransporte === '01' && !isGuiaTransportista && !!formValues.datosTransportista,
-            trasladoTotal: ['08', '09', '19'].includes(formValues.tipoTraslado) && !!formValues.trasladoTotal,
+            trasladoTotal: (isGuiaTransportista || ['08', '09', '19'].includes(formValues.tipoTraslado)) && !!formValues.trasladoTotal,
+            vehiculoM1oL: !isGuiaTransportista && !!formValues.vehiculoM1oL,
+            // Subcontratación y flete solo existen en la GRE-T.
+            transporteSubcontratado: isGuiaTransportista && !!formValues.transporteSubcontratado,
+            pagadorFlete: isGuiaTransportista ? (formValues.pagadorFlete || 'REMITENTE') : undefined,
         };
         const faltantes = faltantesGuiaSunat({ ...formValues, ...banderas, pesoTotal: Number(formValues.pesoTotal) > 0 ? formValues.pesoTotal : 1 });
         if (faltantes.length) {
@@ -1165,8 +1184,9 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                             { name: 'retornoVehiculoVacio', label: 'Retorno Vehículo Vacío', checked: formValues.retornoVehiculoVacio },
                                             { name: 'transbordoProgramado', label: 'Transbordo Programado', checked: formValues.transbordoProgramado },
                                             { name: 'retornoEnvasesVacios', label: 'Retorno Envases Vacíos', checked: formValues.retornoEnvasesVacios },
-                                            ...(['08', '09', '19'].includes(formValues.tipoTraslado) ? [{ name: 'trasladoTotal', label: 'Traslado Total (DAM/DS)', checked: formValues.trasladoTotal }] : []),
-                                            { name: 'vehiculoM1oL', label: 'Vehículos Categoría M1 o L', checked: formValues.vehiculoM1oL },
+                                            ...(isGuiaTransportista || ['08', '09', '19'].includes(formValues.tipoTraslado) ? [{ name: 'trasladoTotal', label: 'Traslado Total (DAM/DS)', checked: formValues.trasladoTotal }] : []),
+                                            ...(!isGuiaTransportista ? [{ name: 'vehiculoM1oL', label: 'Vehículos Categoría M1 o L', checked: formValues.vehiculoM1oL }] : []),
+                                            ...(isGuiaTransportista ? [{ name: 'transporteSubcontratado', label: 'Transporte subcontratado', checked: formValues.transporteSubcontratado }] : []),
                                             ...(formValues.modoTransporte === '01' && !isGuiaTransportista ? [{ name: 'datosTransportista', label: 'Datos del transportista (vehículo y conductor)', checked: formValues.datosTransportista }] : []),
                                         ] as { name: string; label: string; checked?: boolean }[]).map(flag => (
                                             <label key={flag.name} className="flex items-center space-x-2 cursor-pointer group">
@@ -1175,6 +1195,36 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                             </label>
                                         ))}
                                     </div>
+
+                                    {isGuiaTransportista && (
+                                        <div className="mt-3 space-y-3">
+                                            {formValues.transporteSubcontratado && (
+                                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                                    <div className="flex items-end gap-2">
+                                                        <div className="flex-1">
+                                                            <InputPro autocomplete="off" label="RUC de la empresa que subcontrata" name="subcontratadorNumDoc" value={formValues.subcontratadorNumDoc || ""} onChange={handleChange} isLabel placeholder="11 dígitos" />
+                                                        </div>
+                                                        <Button onlyIcon outline color="primary" title="Buscar empresa" onClick={() => handleBuscarDocumento('subcontratador')}>
+                                                            <Icon icon="solar:magnifer-bold" className="text-base" />
+                                                        </Button>
+                                                    </div>
+                                                    <InputPro autocomplete="off" label="Razón social de la empresa que subcontrata" name="subcontratadorRazonSocial" value={formValues.subcontratadorRazonSocial || ""} onChange={handleChange} isLabel />
+                                                </div>
+                                            )}
+                                            <label className="flex items-center gap-3 text-xs text-gray-700 dark:text-gray-300">
+                                                <span className="font-semibold">Flete pagado por</span>
+                                                <select
+                                                    name="pagadorFlete"
+                                                    value={formValues.pagadorFlete || "REMITENTE"}
+                                                    onChange={handleChange}
+                                                    className="rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-1 text-xs"
+                                                >
+                                                    <option value="REMITENTE">Remitente</option>
+                                                    <option value="SUBCONTRATADOR">Empresa que subcontrata</option>
+                                                </select>
+                                            </label>
+                                        </div>
+                                    )}
                                 </div>
 
                                 {isGuiaTransportista && (
