@@ -159,7 +159,7 @@ export const MODULE_META: Record<string, ModuleMeta> = {
   },
 
   'guias-remision': {
-    // "Sin paneles de venta y despacho" (Usuarios) también quita las guías.
+    // "Sin paneles de despacho" (Usuarios) también quita las guías.
     condition: (auth) => auth?.empresa?.tipoEmpresa === 'FORMAL' && !sinPanelesDespacho(auth),
     navRoute: () => '/administrador/facturacion/guia-remision',
     pathPrefix: () => '/administrador/facturacion/guia-remision',
@@ -300,7 +300,8 @@ export const SUBMODULE_META: Record<string, SubModuleMeta> = {
   'kardex:movimientos': { end: true },
   'cotizaciones:lista': { end: true },
   'compras:gestion': { end: true },
-  'ventas:panel': { end: true, condition: (auth) => !sinPanelesDespacho(auth) },
+  // Con "Sin paneles de despacho" también: la asesora ve el panel sin logística (PanelVentasView).
+  'ventas:panel': { end: true },
   'usuarios:gestion': { end: true },
   'usuarios:usuarios': { end: true },
   'kardex:productos': {

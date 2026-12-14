@@ -32,8 +32,9 @@ export const ocultaPedidosConvertidos = (u: UsuarioAsesor): boolean => tiene(u, 
 export const exigeNroOperacion = (u: UsuarioAsesor): boolean => tiene(u, 'exigirNroOperacion');
 
 /**
- * "Sin paneles de venta y despacho": sin Panel de ventas, Couriers, guías de
- * remisión ni editar un despacho ya creado (coordinar uno nuevo sí).
+ * "Sin paneles de despacho": sin Couriers, guías de remisión ni editar un
+ * despacho ya creado (coordinar uno nuevo sí). El Panel de ventas sí lo ve,
+ * con sus ventas y sin las herramientas de logística (PUNTO FERRETERO 10-12).
  */
 export const sinPanelesDespacho = (u: UsuarioAsesor): boolean => tiene(u, 'sinPanelesDespacho');
 
@@ -99,14 +100,12 @@ export function faltaOperacion(
 export const AVISO_OPERACION = 'Escribe el N° de operación del pago (lo cruza administración con el banco).';
 
 /**
- * Pantallas que "Sin paneles de venta y despacho" quita: el Panel de ventas
- * (que es también el de despacho), Couriers y las guías de remisión.
+ * Pantallas que "Sin paneles de despacho" quita: Couriers y las guías de
+ * remisión. El Panel de ventas ya no (PUNTO FERRETERO 10-12): lo ve sin logística.
  */
 export function esRutaDePanel(ruta: string | null | undefined): boolean {
     const r = String(ruta ?? '').split(/[?#]/)[0].replace(/\/+$/, '');
-    return r === '/administrador/ventas'
-        || r === '/administrador/ventas/panel'
-        || r === '/administrador/ventas/couriers'
+    return r === '/administrador/ventas/couriers'
         || r.startsWith('/administrador/facturacion/guia-remision')
         || r.startsWith('/administrador/guia-remision');
 }

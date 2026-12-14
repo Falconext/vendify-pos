@@ -254,7 +254,7 @@ function App() {
           <Route path="tienda/libro-reclamaciones" element={<LibroReclamacionesPanel />} />
           <Route path="tienda/reviews" element={<ReviewsTienda />} />
           <Route path="tienda/blog" element={<BlogTienda />} />
-          <Route path="ventas" element={<SinPanelesRoute><PanelVentasView /></SinPanelesRoute>} />
+          <Route path="ventas" element={<PanelVentasView />} />
           {/* Preventas en notas de pedido: pendientes, listas y por producto. */}
           <Route path="ventas/preventas" element={<PreventasPage />} />
           {/* Encuestas de satisfacción: resultados por asesor (solo administración). */}

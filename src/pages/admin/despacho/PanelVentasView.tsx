@@ -53,7 +53,7 @@ import ModalRegistrarPago from '@/pages/admin/facturacion/ModalRegistrarPago';
 import ModalHistorialPagos from '@/pages/admin/facturacion/ModalHistorialPagos';
 import ClaveRetiroCelda from './ClaveRetiroCelda';
 import { esDatosCourierProtegidos } from '@/utils/datosCourierProtegidos';
-import { ocultaCodigosCourier } from '@/utils/asesorComercial';
+import { ocultaCodigosCourier, sinPanelesDespacho } from '@/utils/asesorComercial';
 import { AVISO_ESTADO_DESPACHO_BLOQUEADO, useEstadoDespachoBloqueado } from '@/utils/estadoDespachoBloqueado';
 import ModalDetalleCuenta from '@/pages/admin/facturacion/ModalDetalleCuenta';
 import TableActionMenu from '@/components/TableActionMenu';
@@ -402,10 +402,13 @@ export default function PanelVentasView() {
     // Usuarios → "Datos de Shalom protegidos": tampoco ve la clave de retiro
     // (el servidor no se la manda).
     const datosProtegidos = esDatosCourierProtegidos(authCourier);
-    const col = (key: string) => !(key === 'clave' && (sinClaveCourier || datosProtegidos)) && visibleCols[key] !== false;
+    // "Sin paneles de despacho": la asesora ve el panel con sus ventas, pero sin
+    // las herramientas de logística (rótulos, guías en lote, reparto, editar despacho).
+    const modoAsesora = sinPanelesDespacho(authCourier as any);
+    const col = (key: string) => !(key === 'clave' && (sinClaveCourier || datosProtegidos)) && !(key === 'repartidor' && modoAsesora) && visibleCols[key] !== false;
     // Reparto propio: acceso al panel del jefe si la empresa ya lo usa o el usuario es jefe.
     const authPanel = authCourier;
-    const verPanelReparto = esJefeReparto(authPanel) && (
+    const verPanelReparto = !modoAsesora && esJefeReparto(authPanel) && (
         !!(authPanel as any)?.jefeReparto
         || Number(vm.repartoResumen?.totales?.pedidos ?? 0) > 0
         || (vm.repartoResumen?.otrasFechas?.length ?? 0) > 0
@@ -1019,6 +1022,8 @@ export default function PanelVentasView() {
                             Reparto propio
                         </button>
                     )}
+                    {/* Asesora con "Sin paneles de despacho": sin rótulos ni guías en lote. */}
+                    {!modoAsesora && (<>
                     {/* Formato del rótulo: ticket 80 mm o etiqueta adhesiva 80×50
                         (impresora etiquetera). Es de la caja, no de la empresa. */}
                     <select
@@ -1155,6 +1160,7 @@ export default function PanelVentasView() {
                             </>
                         )}
                     </div>
+                    </>)}
                 </div>
             </div>
 
@@ -1163,6 +1169,8 @@ export default function PanelVentasView() {
                 cards={kpis.map((k) => ({ label: k.label, value: k.value, detail: k.detail }))}
             />
 
+            {/* Asesora con "Sin paneles de despacho": sin operaciones logísticas. */}
+            {!modoAsesora && (<>
             {/* Operaciones logísticas: picking, packing, rótulos y plantillas de courier
                 sobre los envíos de la vista. */}
             <OperacionesLogisticasBar
@@ -1179,9 +1187,10 @@ export default function PanelVentasView() {
                 rotulosDisponibles={rotulosAImprimir(preparandoParaRotulo, seleccionRotulos).length}
                 onRotulos={() => setRotulosLote(rotulosAImprimir(preparandoParaRotulo, seleccionRotulos))}
             />
+            </>)}
 
             {/* Reparto propio / motorizado: resumen del rango (solo si hay despachos propios) */}
-            {vm.repartoResumen && (Number(vm.repartoResumen.totales?.pedidos ?? 0) > 0 || (vm.repartoResumen.otrasFechas?.length ?? 0) > 0) && (
+            {!modoAsesora && vm.repartoResumen && (Number(vm.repartoResumen.totales?.pedidos ?? 0) > 0 || (vm.repartoResumen.otrasFechas?.length ?? 0) > 0) && (
                 <div className="rounded-2xl border border-fuchsia-200 bg-fuchsia-50/60 p-4 dark:border-fuchsia-900/40 dark:bg-fuchsia-950/10" data-testid="reparto-resumen">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-[11px] font-black uppercase tracking-widest text-fuchsia-700 dark:text-fuchsia-300 flex items-center gap-1.5">
@@ -1322,7 +1331,7 @@ export default function PanelVentasView() {
                             ))}
                         </select>
                         {/* Filtro repartidor */}
-                        {vm.repartidoresOpciones.length > 0 && (
+                        {!modoAsesora && vm.repartidoresOpciones.length > 0 && (
                             <select
                                 value={vm.filtroRepartidorId === undefined ? '' : vm.filtroRepartidorId === null ? 'sin' : String(vm.filtroRepartidorId)}
                                 onChange={(e) => {
@@ -1942,8 +1951,8 @@ export default function PanelVentasView() {
                                 </button>
                             )}
 
-                            {/* — Despacho — */}
-                            {canDespacho && (
+                            {/* — Despacho — (la asesora con "Sin paneles de despacho" no edita ni rastrea) */}
+                            {canDespacho && !modoAsesora && (
                                 <>
                                     <div className="border-t border-gray-100 dark:border-slate-700 my-0.5" />
                                     <button type="button"

@@ -13,6 +13,7 @@ import {
     sinPanelesDespacho,
 } from '../asesorComercial'
 import { subItemsDelModulo } from '@/layouts/sidebar/sidebarMeta'
+import { rutaDeEntradaDelModulo } from '@/layouts/sidebar/rutaDeEntrada'
 
 const asesora = { rol: 'USUARIO_EMPRESA', ocultarCodigosCourier: true, ocultarPedidosConvertidos: true, exigirNroOperacion: true, sinPanelesDespacho: true, sinFechaRetroactiva: true }
 // Las restricciones viejas de PF, ninguna nueva.
@@ -76,17 +77,19 @@ describe('menú: Panel de ventas, Couriers y guías', () => {
     const empresa = { rubro: { nombre: 'Ferretería' }, plan: { tieneShalom: true } }
     const usuario = (extra: object) => ({ permisos: ['ventas'], empresa, ...extra }) as any
 
-    it('la asesora con la marca no los ve', () => {
+    it('la asesora con la marca ve el Panel de ventas pero no Couriers (PF 10-12)', () => {
         const u = usuario(asesora)
-        expect(subItemsDelModulo(u, VENTAS).map((i) => i.codigo)).toEqual(['ventas:pagos'])
+        expect(subItemsDelModulo(u, VENTAS).map((i) => i.codigo)).toEqual(['ventas:panel ', 'ventas:pagos'])
+        expect(rutaDeEntradaDelModulo(u, VENTAS)).toBe('/administrador/ventas')
     })
     it('sin la marca, o siendo administrador, siguen ahí', () => {
         expect(subItemsDelModulo(usuario(parcial), VENTAS).map((i) => i.codigo)).toContain('ventas:panel ')
-        expect(subItemsDelModulo(usuario({ ...asesora, rol: 'ADMIN_EMPRESA' }), VENTAS).map((i) => i.codigo)).toContain('ventas:panel ')
+        expect(rutaDeEntradaDelModulo(usuario({ ...asesora, rol: 'ADMIN_EMPRESA' }), VENTAS)).toBe('/administrador/ventas')
     })
-    it('reconoce las pantallas de panel por su ruta', () => {
-        expect(esRutaDePanel('/administrador/ventas')).toBe(true)
-        expect(esRutaDePanel('/administrador/ventas?fecha=2026-12-08')).toBe(true)
+    it('reconoce las pantallas de panel por su ruta (el Panel de ventas ya no)', () => {
+        expect(esRutaDePanel('/administrador/ventas')).toBe(false)
+        expect(esRutaDePanel('/administrador/ventas?fecha=2026-12-08')).toBe(false)
+        expect(esRutaDePanel('/administrador/ventas/couriers')).toBe(true)
         expect(esRutaDePanel('/administrador/facturacion/guia-remision')).toBe(true)
         expect(esRutaDePanel('/administrador/ventas/pagos')).toBe(false)
     })
