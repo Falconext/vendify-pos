@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router-dom';
 import { useReactToPrint } from 'react-to-print';
 import TrasladoPrintPage from './TrasladoPrintPage';
 import { AVISO_INVENTARIO_SOLO_LECTURA, useInventarioSoloLectura } from "@/utils/inventarioSoloLectura";
+import { nombreVariante, varianteComoProducto, variantesActivas } from './buscadorTraslado';
 
 const ACCENT = 'var(--accent, #7551FF)';
 
@@ -110,7 +111,12 @@ export default function TrasladoSedesView() {
                             ? payload.items
                             : [];
 
-                setSearchResults(items);
+                // Con tallas/colores se traslada la variante, nunca el modelo: el
+                // stock del modelo se recalcula desde ellas.
+                setSearchResults(items.flatMap((p: any) => {
+                    const variantes = variantesActivas(p);
+                    return variantes.length > 0 ? variantes.map((v: any) => varianteComoProducto(p, v)) : [p];
+                }));
             } catch (error) {
                 console.error("Error searching products:", error);
                 setSearchResults([]);
@@ -134,6 +140,14 @@ export default function TrasladoSedesView() {
     }, []);
 
     const addProduct = (p: any) => {
+        // El código de barras del modelo trae al modelo: con tallas/colores se
+        // traslada la variante (el stock del modelo se recalcula desde ellas).
+        const variantes = variantesActivas(p);
+        if (variantes.length > 0) {
+            const opciones = variantes.slice(0, 6).map((v: any) => nombreVariante(p.descripcion || '', v)).join(', ');
+            alert(`«${p.descripcion}» tiene tallas/colores: elige cuál trasladas (${opciones}${variantes.length > 6 ? '…' : ''}).`, 'warning');
+            return;
+        }
         if (selectedProducts.find(item => item.id === p.id)) {
             alert('El producto ya está en la lista', 'warning');
             return;
