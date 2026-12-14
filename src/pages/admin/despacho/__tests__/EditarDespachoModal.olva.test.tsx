@@ -25,6 +25,8 @@ jest.mock('@/zustand/auth', () => ({ useAuthStore: (sel?: any) => { const st = {
 jest.mock('@/zustand/repartidores', () => ({ useRepartidoresStore: () => ({ repartidores: [], fetchRepartidores: () => Promise.resolve() }) }));
 jest.mock('@/zustand/extentions', () => ({ useExtentionsStore: () => ({ ubigeos: [], getUbigeos: jest.fn() }) }));
 jest.mock('@iconify/react', () => ({ Icon: () => null }));
+// La tarjeta de la guía de remisión a un toque navega (router) y tiene sus propias pruebas.
+jest.mock('@/components/GuiaRemisionDespacho', () => ({ GuiaRemisionDespacho: () => null }));
 jest.mock('@/components/Date', () => ({ Calendar: (p: any) => <input aria-label={p.text} value={p.value} onChange={(e) => p.onChange(e.target.value)} /> }));
 jest.mock('@/components/Select', () => ({ __esModule: true, default: (p: any) => <select aria-label="turno" value={p.value} onChange={(e) => p.onChange(e.target.value)}>{(p.options || []).map((o: any) => <option key={o.id} value={o.id}>{o.value}</option>)}</select> }));
 jest.mock('@/components/ShalomAgenciaSelect', () => ({ ShalomAgenciaSelect: () => null }));
