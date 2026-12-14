@@ -209,6 +209,10 @@ export default function ConfiguracionTienda() {
                 <input type="checkbox" name="tiendaVentaSinStock" checked={formData.tiendaVentaSinStock} onChange={handleChange} className="w-4 h-4 dark:bg-slate-800 dark:border-slate-700" />
                 <label className="text-sm dark:text-gray-300">Acepto pedidos de productos agotados</label>
               </div>
+              <div className="flex items-center gap-2">
+                <input type="checkbox" id="tiendaOcultarAgotados" name="tiendaOcultarAgotados" checked={formData.tiendaOcultarAgotados} onChange={handleChange} className="w-4 h-4 dark:bg-slate-800 dark:border-slate-700" />
+                <label htmlFor="tiendaOcultarAgotados" className="text-sm dark:text-gray-300">Mostrar solo productos con stock</label>
+              </div>
             </div>
             {formData.aceptaEnvio && (
               <div className="rounded-xl border border-gray-200 p-4 dark:border-slate-700">
@@ -254,6 +258,11 @@ export default function ConfiguracionTienda() {
             {formData.aceptaEnvio && !formData.envioACoordinar && <InputPro label="Costo de envío fijo (S/)" name="costoEnvioFijo" type="number" value={formData.costoEnvioFijo} onChange={handleChange} placeholder="0.00" isLabel />}
             {formData.aceptaEnvio && !formData.envioACoordinar && <InputPro label="Envío gratis desde (S/) — 0 = nunca gratis" name="envioGratisDesdeSoles" type="number" value={formData.envioGratisDesdeSoles} onChange={handleChange} placeholder="0.00" isLabel />}
             {formData.aceptaRecojo && <InputPro label="Dirección de recojo" name="direccionRecojo" value={formData.direccionRecojo} onChange={handleChange} placeholder="Av. Principal 123, Distrito, Ciudad" isLabel />}
+            {formData.tiendaOcultarAgotados && (
+              <p className="-mt-1 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+                Los productos agotados no salen en el catálogo, la búsqueda ni los filtros. Vuelven solos cuando repones stock. Si alguien abre uno por un enlace que ya compartiste, lo ve como "Agotado".
+              </p>
+            )}
             {formData.tiendaVentaSinStock && (
               <p className="-mt-1 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
                 Tus clientes podrán pedir aunque el stock esté en cero y el inventario quedará en negativo: eso te marca lo que debes reponer. Úsalo si trabajas por encargo.

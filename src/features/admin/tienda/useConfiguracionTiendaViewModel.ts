@@ -16,7 +16,7 @@ const defaultForm = {
     colorPrimario: '#000000', colorSecundario: '#ffffff',
     yapeQrUrl: '', yapeNumero: '', plinQrUrl: '', plinNumero: '',
     aceptaEfectivo: true, costoEnvioFijo: 0, envioGratisDesdeSoles: 0, envioACoordinar: false, minimoCompra: 0,
-    aceptaRecojo: true, aceptaEnvio: true, tiendaVentaSinStock: false, direccionRecojo: '', tiempoPreparacionMin: 30,
+    aceptaRecojo: true, aceptaEnvio: true, tiendaVentaSinStock: false, tiendaOcultarAgotados: false, direccionRecojo: '', tiempoPreparacionMin: 30,
     // Agencias que ofrece el checkout (Shalom / Olva). Vacío = solo domicilio.
     couriersTienda: [] as string[],
     bancoNombre: '', numeroCuenta: '', cci: '', monedaCuenta: 'SOLES',
@@ -146,6 +146,7 @@ export const useConfiguracionTiendaViewModel = (): any => {
                 plinNumero: data.data.plinNumero || '', aceptaEfectivo: data.data.aceptaEfectivo ?? true,
                 costoEnvioFijo: Number(data.data.costoEnvioFijo || 0), aceptaRecojo: data.data.aceptaRecojo ?? true,
                 tiendaVentaSinStock: data.data.tiendaVentaSinStock ?? false,
+                tiendaOcultarAgotados: data.data.tiendaOcultarAgotados ?? false,
                 aceptaEnvio: data.data.aceptaEnvio ?? true, direccionRecojo: data.data.direccionRecojo || '',
                 couriersTienda: Array.isArray(data.data.couriersTienda) ? data.data.couriersTienda : [],
                 tiempoPreparacionMin: data.data.tiempoPreparacionMin || 30, bancoNombre: data.data.bancoNombre || '',
