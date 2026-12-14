@@ -12,6 +12,8 @@ export interface ComboItem {
     imagenUrl?: string;
     precioUnitario: number;
     stock: number;
+    /** Apunta a un producto con tallas/colores sin elegir (kit viejo). */
+    requiereVariante?: boolean;
   };
 }
 

@@ -1,10 +1,11 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useCombosStore, Combo } from '@/zustand/combos';
 import { useProductsStore } from '@/zustand/products';
 import { useThemeStore } from '@/zustand/theme';
 import { getThemeColor } from '@/utils/themeConfig';
 import apiClient from '@/utils/apiClient';
 import useAlertStore from '@/zustand/alert';
+import { opcionesDeKit, requiereVariante } from './kitOpciones';
 
 const initialForm = {
     nombre: '', descripcion: '', imagenUrl: '', precioCombo: 0,
@@ -23,6 +24,22 @@ export const useCombosViewModel = () => {
     const [uploading, setUploading] = useState(false);
     const [form, setForm] = useState(initialForm);
     const fileInputRef = useRef<HTMLInputElement>(null);
+
+    /**
+     * Lo que ofrece el selector: un producto con tallas/colores entra como cada
+     * una de sus tallas (el padre no se ofrece).
+     */
+    const opcionesProducto = useMemo(() => opcionesDeKit(products), [products]);
+
+    /**
+     * El producto de un item: la talla o el producto del catálogo y, de
+     * respaldo, lo que trae el propio kit (una talla puede no estar cargada).
+     */
+    const buscarEnCatalogo = (productoId: number): any =>
+        opcionesProducto.find((p) => Number(p.id) === Number(productoId))
+        ?? products.find((p) => Number(p.id) === Number(productoId))
+        ?? (editingCombo?.items as any[] | undefined)?.find((i) => Number(i.productoId) === Number(productoId))?.producto
+        ?? null;
 
     useEffect(() => {
         fetchCombos(true);
@@ -61,13 +78,13 @@ export const useCombosViewModel = () => {
     const eliminarItem = (index: number) => setForm(prev => ({ ...prev, items: prev.items.filter((_, i) => i !== index) }));
 
     const getProductOptionLabel = (productoId: number) => {
-        const product = products.find((p) => Number(p.id) === Number(productoId));
+        const product = buscarEnCatalogo(productoId);
         if (!product) return '';
         return `${String(product.descripcion || '').toUpperCase()} - S/ ${Number(product.precioUnitario || 0).toFixed(2)}`;
     };
 
     const calcularPrecioRegular = () => form.items.reduce((sum, item) => {
-        const producto = products.find((p) => p.id === item.productoId);
+        const producto = buscarEnCatalogo(item.productoId);
         return producto ? sum + Number(producto.precioUnitario) * item.cantidad : sum;
     }, 0);
 
@@ -80,7 +97,7 @@ export const useCombosViewModel = () => {
         let costo = 0;
         const sinCosto: string[] = [];
         for (const item of form.items) {
-            const producto = products.find((p) => p.id === item.productoId);
+            const producto = buscarEnCatalogo(item.productoId);
             if (!producto) continue;
             const unitario = Number(producto.costoUnitario ?? producto.costoPromedio ?? 0);
             if (unitario > 0) costo += unitario * item.cantidad;
@@ -98,6 +115,13 @@ export const useCombosViewModel = () => {
         if (!form.nombre.trim()) return useAlertStore.getState().alert('El nombre es requerido', 'error');
         if (form.items.length < 2) return useAlertStore.getState().alert('Un kit debe tener al menos 2 productos', 'error');
         if (form.items.some(i => i.productoId === 0)) return useAlertStore.getState().alert('Selecciona todos los productos', 'error');
+        // Solo se frena lo nuevo: el padre que el kit ya tenía se deja guardar
+        // (igual que el backend) para no bloquear un cambio de precio.
+        const yaEnElKit = new Set((editingCombo?.items ?? []).map((i) => Number(i.productoId)));
+        const sinTalla = form.items
+            .filter((i) => !yaEnElKit.has(Number(i.productoId)) && requiereVariante(buscarEnCatalogo(i.productoId)))
+            .map((i) => String(buscarEnCatalogo(i.productoId)?.descripcion || '').toUpperCase());
+        if (sinTalla.length) return useAlertStore.getState().alert(`Elige la talla o color de: ${sinTalla.join(', ')}`, 'error');
         if (form.precioCombo <= 0) return useAlertStore.getState().alert('El precio del kit debe ser mayor a 0', 'error');
         if (form.precioCombo >= calcularPrecioRegular()) return useAlertStore.getState().alert('El precio del kit debe ser menor al precio regular', 'error');
 
@@ -157,7 +181,7 @@ export const useCombosViewModel = () => {
         combos, loading, products, t,
         showModal, editingCombo, form, setForm, uploading, fileInputRef,
         abrirModal, cerrarModal, agregarProducto, actualizarItem, eliminarItem,
-        getProductOptionLabel,
+        getProductOptionLabel, buscarEnCatalogo, requiereVariante, opcionesProducto,
         calcularPrecioRegular, calcularDescuento, calcularCosto, guardarCombo, onFileSelect,
         handleEliminarCombo, toggleComboActivo, refreshCombos,
     };

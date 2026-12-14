@@ -131,6 +131,12 @@ export default function CombosAdmin() {
                     <p className="text-sm text-green-600 font-bold">S/ {(Number(combo.precioRegular) - Number(combo.precioCombo)).toFixed(2)}</p>
                   </div>
                 </div>
+                {combo.items.some((i) => i.producto?.requiereVariante) && (
+                  <button type="button" onClick={() => vm.abrirModal(combo)} data-testid="kit-elige-talla" className="mb-3 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-left text-xs text-amber-800 transition-colors hover:bg-amber-100 dark:bg-amber-900/20 dark:text-amber-300">
+                    <Icon icon="solar:danger-triangle-bold" width={16} className="mt-0.5 shrink-0" />
+                    <span>Lleva un producto con tallas o colores sin elegir. Edítalo y elige la talla para que descuente el stock correcto.</span>
+                  </button>
+                )}
                 <div className="flex gap-2">
                   <button onClick={() => vm.toggleComboActivo(combo)} className={`flex-1 py-2.5 rounded-2xl text-sm font-semibold transition-all ${combo.activo ? 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700 border border-transparent dark:border-slate-700' : 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/50 border border-green-200 dark:border-green-800/50'}`}>{combo.activo ? 'Desactivar' : 'Activar'}</button>
                   <button onClick={() => vm.abrirModal(combo)} className={`p-2.5 ${t.soft} dark:bg-indigo-900/30 dark:text-indigo-400 rounded-2xl hover:opacity-80 transition-colors border dark:border-indigo-800/50`}><Icon icon="solar:pen-bold" width={18} /></button>
@@ -251,7 +257,7 @@ export default function CombosAdmin() {
                   </div>
                   <div className="space-y-2">
                     {vm.form.items.map((item, index) => {
-                      const prod: any = item.productoId ? vm.products.find((p) => p.id === item.productoId) : null;
+                      const prod: any = item.productoId ? vm.buscarEnCatalogo(item.productoId) : null;
                       const precio = Number(prod?.precioUnitario || 0);
                       const costoUnit = Number(prod?.costoUnitario ?? prod?.costoPromedio ?? 0);
                       return (
@@ -262,7 +268,7 @@ export default function CombosAdmin() {
                                 label="Producto"
                                 name={`producto-${index}`}
                                 value={vm.getProductOptionLabel(item.productoId)}
-                                options={vm.products.map((p: any) => ({ id: String(p.id), value: `${String(p.descripcion || '').toUpperCase()} - S/ ${Number(p.precioUnitario).toFixed(2)}` }))}
+                                options={vm.opcionesProducto.map((p: any) => ({ id: String(p.id), value: `${String(p.descripcion || '').toUpperCase()} - S/ ${Number(p.precioUnitario).toFixed(2)}` }))}
                                 onChange={(id: string) => vm.actualizarItem(index, 'productoId', Number(id))}
                                 placeholder="Seleccionar producto..."
                                 error={undefined}
@@ -276,6 +282,12 @@ export default function CombosAdmin() {
                               <Icon icon="solar:trash-bin-trash-bold" width={18} />
                             </button>
                           </div>
+                          {prod && vm.requiereVariante(prod) && (
+                            <p data-testid="kit-item-elige-talla" className="mt-2 flex items-start gap-1.5 pl-1 text-xs font-medium text-amber-700 dark:text-amber-400">
+                              <Icon icon="solar:danger-triangle-bold" width={14} className="mt-0.5 shrink-0" />
+                              Tiene tallas o colores: busca y elige la talla que lleva el kit.
+                            </p>
+                          )}
                           {prod && (
                             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 pl-1 text-xs text-slate-500 dark:text-slate-400">
                               <span>Venta {soles(precio)} c/u</span>
