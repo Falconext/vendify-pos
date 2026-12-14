@@ -13,11 +13,13 @@ import { useRepartidoresStore } from "@/zustand/repartidores";
 import { ShalomAgenciaSelect } from "@/components/ShalomAgenciaSelect";
 import { ShalomProductoSelect } from "@/components/ShalomProductoSelect";
 import { OlvaAgenciaSelect } from "@/components/OlvaAgenciaSelect";
-import { shalomService, mensajeErrorShalom } from "@/services/shalom.service";
+import { shalomService, mensajeErrorShalom, type ShalomProducto } from "@/services/shalom.service";
 import { olvaService, mensajeErrorOlva } from "@/services/olva.service";
 import { EstablecimientoCombobox } from "@/components/EstablecimientoCombobox";
 import { GuiaRemisionDespacho } from '@/components/GuiaRemisionDespacho';
 import { GuiaCourierEstado, type GuiaPendienteInfo } from '@/components/GuiaCourierEstado';
+import { GuiaAsistidaShalom } from './GuiaAsistidaShalom';
+import { nombreTamanoShalom } from './datosGuiaAsistida';
 import { esCaidaCourier } from '@/utils/rastreoPublico';
 import { guardarGreConGuia, leerGreConGuia } from '@/services/guiaDespacho.service';
 import { useAuthStore } from '@/zustand/auth';
@@ -153,6 +155,11 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
     const [confirmarOtraGuiaOlva, setConfirmarOtraGuiaOlva] = useState(false);
     const { alert } = useAlertStore();
     const [confirmarOtraGuiaShalom, setConfirmarOtraGuiaShalom] = useState(false);
+    // La guía se pegó desde la tarjeta de "hacerla a mano": se mantiene visible hasta guardar.
+    const [guiaAsistidaUsada, setGuiaAsistidaUsada] = useState(false);
+    const [productosShalom, setProductosShalom] = useState<ShalomProducto[]>([]);
+    // Documento del cliente de la venta: es el de quien recibe en la guía hecha a mano.
+    const [docCliente, setDocCliente] = useState('');
     // Etapa guardada del despacho. Va aparte de `envioData`, que es lo que se envía al guardar.
     const [estadoDespacho, setEstadoDespacho] = useState('');
     // Guía de remisión a un toque (GuiaRemisionDespacho): la casilla se recuerda
@@ -206,6 +213,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                 const payload = data?.data ?? data;
                 const comprobantePayload = comprobanteResp?.data?.data ?? comprobanteResp?.data ?? null;
                 const vendedorNombre = comprobantePayload?.usuario?.nombre ?? '';
+                setDocCliente(String(payload?.dniDestinatario || comprobantePayload?.cliente?.nroDoc || ''));
                 const tipoComp = comprobantePayload?.tipoDoc ?? comprobantePayload?.tipoComprobante ?? comprobantePayload?.tipo ?? '';
                 const FORMALES = ['01', '03', '07', '08'];
                 setEsNV(!FORMALES.includes(tipoComp) || tipoComp === '');
@@ -606,6 +614,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                         value={envioData.shalomTipoProducto}
                                         onChange={(v: number | undefined) => set('shalomTipoProducto', v)}
                                         destinoId={envioData.shalomAgenciaDestinoId || null}
+                                        onProductos={setProductosShalom}
                                     />
                                 </Field>
                                 <Field label="Sale de (agencia Shalom de origen)">
@@ -663,6 +672,30 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                     <Icon icon={generandoGuia ? 'svg-spinners:180-ring' : 'solar:document-add-bold-duotone'} className="text-base" />
                                     {envioData.nroOrden ? 'Regenerar guía en Shalom' : 'Generar guía en Shalom'}
                                 </button>
+                                )}
+                                {/* Hacerla a mano en pro.shalom.pe con los datos listos: no depende de que
+                                    Shalom acepte el ingreso automático (01-12). */}
+                                {(!envioData.nroOrden || guiaAsistidaUsada) && (
+                                    <GuiaAsistidaShalom
+                                        key={guiaPend?.pendiente ? 'pendiente' : 'normal'}
+                                        destacado={Boolean(guiaPend?.pendiente)}
+                                        datos={{
+                                            origen: origenGuia?.nombre,
+                                            destino: envioData.agenciaDestino,
+                                            dni: docCliente,
+                                            nombre: envioData.nombreDestinatario,
+                                            celular: envioData.celularDest,
+                                            tamano: nombreTamanoShalom(productosShalom, envioData.shalomTipoProducto) ?? envioData.tipoMercaderia,
+                                            paquetes: envioData.nroPaquetes,
+                                            clave: envioData.claveEnvio,
+                                        }}
+                                        nroOrden={String(envioData.nroOrden ?? '')}
+                                        claveOrden={String(envioData.claveOrden ?? '')}
+                                        onOrden={({ nroOrden, claveOrden }) => {
+                                            setGuiaAsistidaUsada(true);
+                                            setEnvioData((prev: any) => ({ ...prev, nroOrden, claveOrden }));
+                                        }}
+                                    />
                                 )}
                                 {puedeGre && (
                                     <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300" data-testid="gre-con-guia">
