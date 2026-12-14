@@ -1,6 +1,6 @@
 import { Icon } from "@iconify/react";
 import { useRestriccionesAsesor } from '@/utils/asesorComercial';
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Calendar } from "@/components/Date";
 import Select from "@/components/Select";
 import moment from "moment";
@@ -92,7 +92,12 @@ export interface NotasDelEnvio {
     saldo: number;
 }
 
-export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIncluidas }: { comprobanteId: number; onClose: () => void; onSuccess: () => void; notasIncluidas?: NotasDelEnvio | null }) {
+export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, onSuccess, notasIncluidas }: { comprobanteId: number; onClose: () => void; onSuccess: () => void; notasIncluidas?: NotasDelEnvio | null }) {
+    // Se generó o regeneró una guía: al cerrar por donde sea (X, fondo, Cancelar)
+    // la lista tiene que recargarse. Antes se cerraba con la X y la tabla y el
+    // rastreo seguían con la guía vieja hasta recargar la página (Hierba Sana, 30-11).
+    const huboGuiaNueva = useRef(false);
+    const onClose = () => (huboGuiaNueva.current ? onSuccess() : cerrarSinCambios());
     // Usuarios → "Ocultar datos del courier": no ve la clave de retiro, el N° de
     // orden ni el tipo de paquete.
     const { ocultarCodigos } = useRestriccionesAsesor();
@@ -327,9 +332,11 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
             setEnvioData((prev: any) => ({
                 ...prev,
                 nroOrden: guia.nroOrden ?? prev.nroOrden,
-                claveOrden: guia.claveOrden ?? prev.claveOrden,
+                // Guía nueva, código nuevo: el de la anterior no rastrea la nueva.
+                claveOrden: guia.nroOrden ? (guia.claveOrden ?? '') : prev.claveOrden,
                 claveEnvio: guia.claveEnvio ?? prev.claveEnvio,
             }));
+            if (guia.nroOrden) huboGuiaNueva.current = true;
             setGuiaPend(null);
             alert(guia.nroOrden ? `Guía ${guia.nroOrden} generada en Shalom` : 'Envío registrado en Shalom', 'success');
             if (guia.nroOrden && puedeGre && greConGuia) setGreAuto((n) => n + 1);
@@ -374,6 +381,7 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
             }));
             const claveOlva = guia.claveEnvio ? ` · Clave de retiro: ${guia.claveEnvio}` : '';
             setGuiaPend(null);
+            if (guia.nroOrden) huboGuiaNueva.current = true;
             alert(guia.nroOrden ? `Guía ${guia.nroOrden} generada en Olva${claveOlva}` : 'Envío registrado en Olva', 'success');
             if (guia.nroOrden && puedeGre && greConGuia) setGreAuto((n) => n + 1);
         } catch (error: unknown) {

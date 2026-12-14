@@ -54,6 +54,7 @@ import TableActionMenu from '@/components/TableActionMenu';
 import { etiquetaMedioPago, lineasPagoMixto } from '@/utils/pagoMixto';
 import AutoScrollTable from '@/components/Autoscrolltable';
 import ModalConfirm from '@/components/ModalConfirm';
+import { TEXTO_CONFIRMAR_LLEGADA } from './llegadaAgencia';
 import Modal from '@/components/Modal';
 import CanalVentaPicker from '@/components/CanalVentaPicker';
 import { canalVentaInfo } from '@/utils/canalesVenta';
@@ -145,12 +146,15 @@ const ESTADOS_DESPACHO: { value: EstadoDespacho; label: string }[] = [
     { value: 'PREPARANDO', label: 'Preparando' },
     // Interno: rótulo impreso, lo están alistando. No le avisa al cliente.
     { value: 'CONFIRMADO', label: 'Confirmado' },
-    { value: 'EN_CAMINO',  label: 'En camino' },
+    // Por agencia avisa "ya salió, te avisamos al llegar"; en Lima, el repartidor.
+    { value: 'EN_CAMINO',  label: 'Despachado / en camino' },
     // Lo pone el rastreo automático (Shalom/Olva) al llegar a la agencia de
     // destino. Sin la opción, el select caía en "Preparando" y parecía que no
-    // se había actualizado.
-    { value: 'EN_AGENCIA', label: 'En agencia' },
-    { value: 'EN_DESTINO', label: 'En destino' },
+    // se había actualizado. El nombre dice "llegó": "En agencia" se leía como
+    // "lo dejé en la agencia" y al cliente le avisaba que ya podía recogerlo
+    // (Hierba Sana, 30-11).
+    { value: 'EN_AGENCIA', label: 'Llegó a agencia' },
+    { value: 'EN_DESTINO', label: 'Llegó a destino' },
     { value: 'ENTREGADO',  label: 'Entregado' },
     { value: 'DEVUELTO',   label: 'Devuelto' },
 ];
@@ -2046,6 +2050,15 @@ export default function PanelVentasView() {
                 onDone={() => setRotulosLote([])}
                 formato={rotuloFormato}
                 onImpresos={vm.preguntarRotulosImpresos}
+            />
+
+            <ModalConfirm
+                isOpenModal={!!vm.llegadaPorConfirmar}
+                setIsOpenModal={(abierto) => { if (!abierto) vm.setLlegadaPorConfirmar(null); }}
+                confirmSubmit={() => { void vm.confirmarLlegada(); }}
+                title="¿El pedido ya llegó a la agencia de destino?"
+                information={TEXTO_CONFIRMAR_LLEGADA}
+                confirmText="Sí, ya llegó"
             />
 
             {vm.mensajeEstado && (

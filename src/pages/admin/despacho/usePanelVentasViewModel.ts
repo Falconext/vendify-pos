@@ -7,13 +7,14 @@ import { useSedesStore } from '@/zustand/sedes';
 import { useAuthStore } from '@/zustand/auth';
 import type { MensajeEstadoPendiente } from './ModalMensajeEstado';
 import { FECHA_INICIO_TODO, LIMITE_TODAS, periodoGuardado, rangoDePeriodo } from './filtrosDespacho';
+import { pideConfirmarLlegada } from './llegadaAgencia';
 
 const ETIQUETA_ESTADO: Record<string, string> = {
     PREPARANDO: 'Preparando',
     CONFIRMADO: 'Confirmado',
-    EN_CAMINO: 'En camino',
-    EN_AGENCIA: 'En agencia',
-    EN_DESTINO: 'En destino',
+    EN_CAMINO: 'Despachado / en camino',
+    EN_AGENCIA: 'Llegó a agencia',
+    EN_DESTINO: 'Llegó a destino',
     ENTREGADO: 'Entregado',
     DEVUELTO: 'Devuelto',
 };
@@ -335,7 +336,15 @@ export function usePanelVentasViewModel() {
         );
     }, []);
 
-    const actualizarEstado = useCallback(async (item: VentaPanelItem, nuevoEstado: string) => {
+    // Cambio a "Llegó a agencia/destino" esperando que el operador confirme
+    // que el paquete de verdad llegó (llegadaAgencia.ts).
+    const [llegadaPorConfirmar, setLlegadaPorConfirmar] = useState<{ item: VentaPanelItem; estado: string } | null>(null);
+
+    const actualizarEstado = useCallback(async (item: VentaPanelItem, nuevoEstado: string, llegadaConfirmada = false) => {
+        if (!llegadaConfirmada && item.comprobanteId && pideConfirmarLlegada(item.estadoDespacho, nuevoEstado)) {
+            setLlegadaPorConfirmar({ item, estado: nuevoEstado });
+            return;
+        }
         if (item.comprobanteId && !ESTADOS_SIN_AVISO.has(nuevoEstado)) {
             try {
                 const r = await apiClient.get(
@@ -383,6 +392,12 @@ export function usePanelVentasViewModel() {
             alert('Error al actualizar estado', 'error');
         }
     }, [alert]);
+
+    const confirmarLlegada = useCallback(async () => {
+        const pendiente = llegadaPorConfirmar;
+        setLlegadaPorConfirmar(null);
+        if (pendiente) await actualizarEstado(pendiente.item, pendiente.estado, true);
+    }, [llegadaPorConfirmar, actualizarEstado]);
 
     /** Cierra el modal del mensaje: cambia el estado sin aviso automático y, si se pidió, manda el texto revisado. */
     const confirmarMensajeEstado = useCallback(async (enviar: boolean, telefono?: string, texto?: string) => {
@@ -575,6 +590,7 @@ export function usePanelVentasViewModel() {
     };
 
     return {
+        llegadaPorConfirmar, setLlegadaPorConfirmar, confirmarLlegada,
         cambiarCanalVenta,
         fecha, setFecha,
         fechaFin, setFechaFin,
