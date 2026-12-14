@@ -6,12 +6,19 @@ import Pagination from "@/components/Pagination";
 import { BarcodeScannerInput } from "@/components/BarcodeScannerInput";
 import apiClient from "@/utils/apiClient";
 import ModalAnticipos from "./ModalAnticipos";
+import ModalHistorialCompras from "./ModalHistorialCompras";
+import { puedeVerCostos } from "@/services/historialCompras.service";
+import { useAuthStore } from "@/zustand/auth";
 import { DETALLE_ADICIONAL_MAX } from '@/utils/detalleAdicional';
 import { avisoDeDisponibilidad, detalleEnCamino, enCaminoDe, textoDeStock } from '@/features/admin/kardex/products/stockEnCamino';
 
 export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?: 'CATALOGO' | 'CAJA' }) => {
     const compacto = layout === 'CAJA';
     const [infoProduct, setInfoProduct] = useState<any | null>(null);
+    // Historial de compras abierto desde la tarjeta (precio de compra sin ir a Inventario).
+    const [historialDe, setHistorialDe] = useState<{ id: number; nombre: string } | null>(null);
+    const verCostos = puedeVerCostos(useAuthStore((s: any) => s.auth));
+    const conHistorial = (item: any) => verCostos && item.__catalogType === 'PRODUCTO' && !esServicio(item);
     const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
     // Subir/cambiar imagen del producto directo desde la card del POS
     const [uploadingId, setUploadingId] = useState<number | null>(null);
@@ -484,8 +491,8 @@ export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?
                         const dispo = esServicio(item) ? null : avisoDeDisponibilidad(item, stockReal);
                         const avisoEnCamino = esServicio(item) ? '' : [detalleEnCamino(item), dispo?.texto].filter(Boolean).join(' — ');
                         return (
+                            <div key={`c-${item.__catalogType}-${item.id}-${itemIndex}`} className="flex items-center gap-1.5">
                             <button
-                                key={`c-${item.__catalogType}-${item.id}-${itemIndex}`}
                                 type="button"
                                 disabled={isExpired}
                                 onClick={() => { if (isExpired) return; item.__catalogType === 'COMBO' ? vm.handleComboClick(item) : vm.handleProductClick(item); }}
@@ -522,6 +529,20 @@ export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?
                                     <Icon icon="solar:add-circle-bold" className="text-lg" />
                                 </span>
                             </button>
+                            {/* Fuera del botón de la fila: tocarlo no agrega el producto. */}
+                            {conHistorial(item) && (
+                                <button
+                                    type="button"
+                                    onClick={() => setHistorialDe({ id: item.id, nombre: item.descripcion })}
+                                    title="Ver precio de compra"
+                                    aria-label="Ver precio de compra"
+                                    data-testid={`historial-compras-${item.id}`}
+                                    className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white text-gray-500 transition hover:border-violet-300 hover:text-violet-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                >
+                                    <Icon icon="solar:bill-list-linear" className="text-lg" />
+                                </button>
+                            )}
+                            </div>
                         );
                     })}
                 </div>
@@ -587,6 +608,19 @@ export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?
                                     );
                                     return null;
                                 })()}
+                                {/* Precio de compra: el clic se queda en este botón y no agrega el producto. */}
+                                {conHistorial(item) && (
+                                    <button
+                                        type="button"
+                                        onClick={(e) => { e.stopPropagation(); setHistorialDe({ id: item.id, nombre: item.descripcion }); }}
+                                        title="Ver precio de compra"
+                                        aria-label="Ver precio de compra"
+                                        data-testid={`historial-compras-${item.id}`}
+                                        className="absolute right-2 bottom-2 grid h-8 w-8 place-items-center rounded-lg bg-white/95 text-gray-600 shadow-md ring-1 ring-black/5 transition hover:bg-violet-600 hover:text-white dark:bg-slate-900/90 dark:text-slate-200"
+                                    >
+                                        <Icon icon="solar:bill-list-linear" className="text-[17px]" />
+                                    </button>
+                                )}
                             </div>
 
                             <div className="flex-1 flex flex-col justify-between px-1">
@@ -743,6 +777,13 @@ export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?
                 />
             </div>
         </div>
+        {historialDe && (
+            <ModalHistorialCompras
+                productoId={historialDe.id}
+                nombre={historialDe.nombre}
+                onClose={() => setHistorialDe(null)}
+            />
+        )}
         {infoProduct && (
             <div className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-[1px] flex items-center justify-center p-4">
                 <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#111827] border border-gray-200 dark:border-transparent shadow-2xl">
