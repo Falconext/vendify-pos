@@ -5,6 +5,7 @@ import { IFormClient } from '@/interfaces/clients';
 import { useClientsStore } from '@/zustand/clients';
 import InputPro from '@/components/InputPro';
 import SelectUbigeo from '@/components/Select/SelectUbigeo';
+import DireccionesAdicionales from '@/components/DireccionesAdicionales';
 import { useExtentionsStore } from '@/zustand/extentions';
 import Button from '@/components/Button';
 
@@ -329,6 +330,9 @@ export default function ModalClient({
                             onChange={(codigo: any, texto: string) => handleUbigeoChange(codigo, texto)}
                             label="Seleccionar ubigeo"
                         />
+
+                        {/* Otras direcciones (almacén, obra…): la fiscal es la de arriba. */}
+                        <DireccionesAdicionales clienteId={isEdit && Number(formValues?.id) > 0 ? Number(formValues?.id) : null} />
 
                         {/* Agente de Retención del IGV. Solo una empresa con RUC puede
                             ser designada por SUNAT, por eso la casilla aparece recién

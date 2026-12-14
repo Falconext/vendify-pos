@@ -18,6 +18,8 @@ export interface IDetalleGuiaRemision {
 export interface ISugerenciasGuia {
     transportistas: { ruc: string; razonSocial: string; mtc: string; veces: number }[];
     partidas: { direccion: string; ubigeo: string; codigoEstablecimiento: string; deEstaSede: boolean; veces?: number }[];
+    /** Puntos de llegada de guías anteriores, con los documentos de quienes los usaron. */
+    llegadas?: { direccion: string; ubigeo: string; codigoEstablecimiento: string; destinatarios: string[]; veces?: number }[];
     /** Usados en guías anteriores o registrados en Logística. */
     vehiculos?: IVehiculoGuardado[];
     conductores?: IConductorGuardado[];
@@ -413,11 +415,12 @@ export const useGuiaRemisionStore = create<IGuiaRemisionState>()(devtools((set, 
             return {
                 transportistas: Array.isArray(data?.transportistas) ? data.transportistas : [],
                 partidas: Array.isArray(data?.partidas) ? data.partidas : [],
+                llegadas: Array.isArray(data?.llegadas) ? data.llegadas : [],
                 vehiculos: Array.isArray(data?.vehiculos) ? data.vehiculos : [],
                 conductores: Array.isArray(data?.conductores) ? data.conductores : [],
             };
         } catch {
-            return { transportistas: [], partidas: [], vehiculos: [], conductores: [] };
+            return { transportistas: [], partidas: [], llegadas: [], vehiculos: [], conductores: [] };
         }
     },
 

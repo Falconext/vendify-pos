@@ -13,6 +13,7 @@ import SelectUbigeo from "@/components/Select/SelectUbigeo";
 import TrasladoTypeSelect from "@/components/Select/TrasladoTypeSelect";
 import DataTable from "@/components/Datatable";
 import { useGuiaRemisionStore, IGuiaRemision, IDetalleGuiaRemision, ISugerenciasGuia } from "@/zustand/guia-remision";
+import { direccionesCliente, type DireccionCliente } from '@/components/DireccionesAdicionales';
 import { aplicarConductor, aplicarVehiculo, buscarTransporte } from "./transporteGuardado";
 import { useExtentionsStore } from "@/zustand/extentions";
 import { useAuthStore } from "@/zustand/auth";
@@ -290,6 +291,39 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
             partidaCodigoEstablecimiento: p.codigoEstablecimiento || '0000',
         }));
     };
+    const usarLlegada = (l: NonNullable<ISugerenciasGuia['llegadas']>[number]) => {
+        setFormValues(prev => ({
+            ...prev,
+            llegadaDireccion: l.direccion,
+            llegadaUbigeo: l.ubigeo,
+            llegadaCodigoEstablecimiento: l.codigoEstablecimiento || prev.llegadaCodigoEstablecimiento,
+        }));
+    };
+    // Direcciones guardadas del destinatario (fiscal + otras: almacén, obra…).
+    const [dirsDestinatario, setDirsDestinatario] = useState<DireccionCliente[]>([]);
+    useEffect(() => {
+        const id = Number((formValues as any).clienteId);
+        if (!isOpen || !(id > 0)) { setDirsDestinatario([]); return; }
+        let vigente = true;
+        direccionesCliente.listar(id).then((l) => { if (vigente) setDirsDestinatario(l); }).catch(() => { if (vigente) setDirsDestinatario([]); });
+        return () => { vigente = false; };
+    }, [isOpen, (formValues as any).clienteId]);
+    const usarDireccionCliente = (d: DireccionCliente) => {
+        setFormValues(prev => ({
+            ...prev,
+            llegadaDireccion: d.direccion,
+            ...(d.ubigeo ? { llegadaUbigeo: d.ubigeo } : {}),
+        }));
+    };
+    // Llegadas usadas antes: primero las de este destinatario (pedido 22-11: el
+    // mismo destino se repite y había que escribirlo cada vez).
+    const llegadasSugeridas = (() => {
+        const doc = String(formValues.destinatarioNumDoc || '').trim();
+        const todas = sugerencias.llegadas ?? [];
+        const suyas = doc ? todas.filter((l) => l.destinatarios.includes(doc)) : [];
+        const otras = todas.filter((l) => !suyas.includes(l));
+        return [...suyas, ...otras].slice(0, 6);
+    })();
     const transportistasFiltrados = (() => {
         const q = String(formValues.transportistaRuc || '').trim().toUpperCase();
         const lista = sugerencias.transportistas;
@@ -1670,6 +1704,40 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                         <div className="space-y-3">
                                             <SelectUbigeo label="Ubigeo Llegada" name="llegadaUbigeo" id="llegadaUbigeo" options={ubigeos} onChange={handleSelectChange} value={getUbigeoText(formValues.llegadaUbigeo)} defaultValue={getUbigeoText(formValues.llegadaUbigeo)} isSearch />
                                             <InputPro autocomplete="off" label="Dirección Llegada" name="llegadaDireccion" value={formValues.llegadaDireccion} onChange={handleChange} isLabel />
+                                            {!isTrasladoMismaEmpresa && dirsDestinatario.length > 0 && (
+                                                <div data-testid="guia-direcciones-destinatario">
+                                                    <p className="mb-1 text-[11px] font-semibold text-gray-500 dark:text-gray-400">Direcciones del destinatario</p>
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {dirsDestinatario.map((d) => {
+                                                            const activa = d.direccion.trim().toUpperCase() === String(formValues.llegadaDireccion || '').trim().toUpperCase();
+                                                            return (
+                                                                <button key={`${d.id ?? 'fiscal'}`} type="button" onClick={() => usarDireccionCliente(d)} title={`${d.direccion}${d.ubigeo ? ` · ${getUbigeoText(d.ubigeo)}` : ''}`}
+                                                                    className={`max-w-full truncate rounded-full border px-2.5 py-1 text-[11px] ${activa ? 'border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-500 dark:bg-emerald-900/30 dark:text-emerald-300' : 'border-gray-200 text-gray-600 hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-700 dark:text-gray-300'}`}>
+                                                                    <b>{d.etiqueta || 'Dirección'}:</b> {d.direccion}
+                                                                </button>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
+                                            )}
+                                            {!isTrasladoMismaEmpresa && llegadasSugeridas.length > 0 && (
+                                                <div data-testid="guia-llegadas-usadas">
+                                                    <p className="mb-1 text-[11px] font-semibold text-gray-500 dark:text-gray-400">Direcciones usadas antes</p>
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {llegadasSugeridas.map((l) => {
+                                                            const activa = l.ubigeo === formValues.llegadaUbigeo && l.direccion.trim().toUpperCase() === String(formValues.llegadaDireccion || '').trim().toUpperCase();
+                                                            const deEste = l.destinatarios.includes(String(formValues.destinatarioNumDoc || '').trim());
+                                                            return (
+                                                                <button key={`${l.ubigeo}|${l.direccion}`} type="button" onClick={() => usarLlegada(l)} title={`${l.direccion} · ${getUbigeoText(l.ubigeo)}${deEste ? ' · usada con este destinatario' : ''}`}
+                                                                    className={`max-w-full truncate rounded-full border px-2.5 py-1 text-[11px] ${activa ? 'border-emerald-400 bg-emerald-50 text-emerald-700 dark:border-emerald-500 dark:bg-emerald-900/30 dark:text-emerald-300' : 'border-gray-200 text-gray-600 hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-700 dark:text-gray-300'}`}>
+                                                                    {deEste && <Icon icon="solar:user-check-bold" className="mr-1 inline text-emerald-500" />}
+                                                                    {l.direccion}
+                                                                </button>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </div>
+                                            )}
                                             <InputPro autocomplete="off" label="Cód. Establecimiento" name="llegadaCodigoEstablecimiento" value={formValues.llegadaCodigoEstablecimiento || ""} onChange={handleChange} isLabel />
                                         </div>
                                     </div>

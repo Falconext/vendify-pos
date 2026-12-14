@@ -4,6 +4,7 @@ import { IFormClient } from '@/interfaces/clients';
 import { useClientsStore } from '@/zustand/clients';
 import InputPro from '@/components/InputPro';
 import SelectUbigeo from '@/components/Select/SelectUbigeo';
+import DireccionesAdicionales from '@/components/DireccionesAdicionales';
 import { useExtentionsStore } from '@/zustand/extentions';
 import Button from '@/components/Button';
 
@@ -189,6 +190,9 @@ export default function ModalProveedor({
                                 onChange={handleChangeSelect}
                                 label="Ubicación"
                             />
+                        </div>
+                        <div className="col-start-1 col-end-3">
+                            <DireccionesAdicionales clienteId={isEdit && Number(formValues?.id) > 0 ? Number(formValues?.id) : null} />
                         </div>
                     </div>
                     <div className="flex gap-5 justify-end mt-10 mb-5 md:pr-5">
