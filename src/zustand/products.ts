@@ -432,7 +432,19 @@ export const useProductsStore = create<IProductsState>()(devtools((set, _get) =>
                     if (creados > 0) partes.push(`${creados} creado${creados !== 1 ? 's' : ''}`);
                     if (actualizados > 0) partes.push(`${actualizados} actualizado${actualizados !== 1 ? 's' : ''}`);
                     if (fallidos > 0) partes.push(`${fallidos} con error`);
-                    useAlertStore.getState().alert(`Importación completada: ${partes.join(', ')}.`, 'success');
+                    // Filas con COLOR/TALLA del mismo modelo: un producto con variantes.
+                    const modelos = Number(details.modelosConVariantes || 0);
+                    const conVariantes = modelos > 0 ? ` ${modelos} producto${modelos !== 1 ? 's' : ''} con colores/tallas.` : '';
+                    // Qué filas fallaron y por qué (un código repetido ya no pisa otro
+                    // producto: se rechaza la fila y aquí se dice cuál).
+                    const errores: string[] = (details.detalles || []).filter((d: any) => d.error).map((d: any) => d.error);
+                    const detalleErrores = errores.length
+                        ? ` ${errores.slice(0, 3).join(' ')}${errores.length > 3 ? ` (+${errores.length - 3} más)` : ''}`
+                        : '';
+                    useAlertStore.getState().alert(
+                        `Importación completada: ${partes.join(', ')}.${conVariantes}${detalleErrores}`,
+                        fallidos > 0 ? 'warning' : 'success',
+                    );
                     await _get().getAllProducts({ page: 1, limit: 50 });
                 }
             } else {
