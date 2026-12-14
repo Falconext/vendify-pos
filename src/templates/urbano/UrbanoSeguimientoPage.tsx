@@ -5,6 +5,8 @@ import UrbanoFooter from './UrbanoFooter';
 import LineaTiempoEstados from '@/components/LineaTiempoEstados';
 import type { TemplateSeguimientoPageProps } from '@/templates/shared/types';
 import { buildStorePurchaseWhatsappUrl } from '@/utils/storeWhatsapp';
+import { descuentosDelPedido, resumenEntrega, totalDelPedido } from '@/utils/seguimientoPedido';
+import { formatoSoles } from '@/utils/moneda';
 
 const IMPACT = '"Impact", "Arial Black", sans-serif';
 
@@ -47,8 +49,8 @@ export default function UrbanoSeguimientoPage({
     ? buildStorePurchaseWhatsappUrl(storeWhatsappNumber, `Hola, necesito ayuda con mi pedido ${pedido.codigoSeguimiento || ''}.`)
     : null;
   const estadoSeguimiento = pedido ? getEstadoSeguimiento(pedido) : '';
-  const tiempoBase = (pedido?.empresa as any)?.tiempoPreparacionMin ?? 20;
-  const estimada = pedido ? new Date(new Date(pedido.creadoEn).getTime() + tiempoBase * 60000) : null;
+  const entrega = pedido ? resumenEntrega(pedido, TERMINAL_STATES.includes(estadoSeguimiento)) : null;
+  const descuentos = pedido ? descuentosDelPedido(pedido) : [];
 
   return (
     <div className="min-h-screen bg-white" style={{ fontFamily: '"Inter", sans-serif' }}>
@@ -170,22 +172,28 @@ export default function UrbanoSeguimientoPage({
                   </div>
                 </div>
 
-                {estimada && !TERMINAL_STATES.includes(estadoSeguimiento) && (
-                  <div className="flex items-center gap-4 border-t-2 border-gray-100 pt-5">
-                    <div className="w-12 h-12 bg-black flex items-center justify-center flex-shrink-0">
-                      <Icon icon="solar:delivery-bold" className="text-white" width={22} />
+                {entrega && (
+                  <div className="border-t-2 border-gray-100 pt-5" data-testid="seguimiento-entrega">
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 bg-black flex items-center justify-center flex-shrink-0">
+                        <Icon icon={entrega.icono} className="text-white" width={22} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-black tracking-[0.2em] uppercase text-gray-400">Entrega</p>
+                        <p className="text-base font-black text-black">{entrega.titulo}</p>
+                        {entrega.preparacion && <p className="text-xs text-gray-500">{entrega.preparacion}</p>}
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-[10px] font-black tracking-[0.2em] uppercase text-gray-400">
-                        Entrega estimada
-                      </p>
-                      <p className="text-base font-black text-black">
-                        {estimada.toLocaleTimeString('es-PE', { hour: 'numeric', minute: '2-digit' })}
-                        <span className="text-xs font-normal text-gray-500 ml-2">
-                          ({tiempoBase}–{tiempoBase + 10} min)
-                        </span>
-                      </p>
-                    </div>
+                    {entrega.filas.length > 0 && (
+                      <dl className="mt-4 grid gap-3 text-[12px] sm:grid-cols-2">
+                        {entrega.filas.map((f) => (
+                          <div key={f.etiqueta}>
+                            <dt className="text-[10px] font-black tracking-[0.2em] uppercase text-gray-400">{f.etiqueta}</dt>
+                            <dd className="font-bold text-black break-words">{f.valor}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
                   </div>
                 )}
               </div>
@@ -242,13 +250,21 @@ export default function UrbanoSeguimientoPage({
                     <span>Subtotal</span>
                     <span>S/ {Number(pedido.subtotal).toFixed(2)}</span>
                   </div>
-                  <div className="flex justify-between text-gray-500">
-                    <span>Delivery</span>
-                    <span>{pedido.costoEnvio > 0 ? `S/ ${Number(pedido.costoEnvio).toFixed(2)}` : 'Gratis'}</span>
-                  </div>
+                  {descuentos.map((d) => (
+                    <div key={d.etiqueta} className="flex justify-between text-emerald-700">
+                      <span>{d.etiqueta}</span>
+                      <span>{d.valor}</span>
+                    </div>
+                  ))}
+                  {entrega?.costoEnvio && (
+                    <div className="flex justify-between text-gray-500">
+                      <span>Envío</span>
+                      <span>{entrega.costoEnvio}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between font-black text-black text-sm pt-2 border-t border-gray-200 mt-2">
                     <span>Total</span>
-                    <span>S/ {(Number(pedido.subtotal) + Number(pedido.costoEnvio)).toFixed(2)}</span>
+                    <span>{formatoSoles(totalDelPedido(pedido))}</span>
                   </div>
                 </div>
               </div>

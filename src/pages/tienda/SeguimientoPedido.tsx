@@ -12,7 +12,8 @@ import { useStorePreviewNavigation } from '@/utils/useStorePreviewNavigation';
 
 import CargandoTienda from '@/components/tienda/CargandoTienda';
 import { recordarVentaSinStock } from '@/templates/shared/ventaSinStock';
-import { textoEnvioSinCosto } from '@/utils/envioTienda';
+import { descuentosDelPedido, resumenEntrega, totalDelPedido } from '@/utils/seguimientoPedido';
+import { formatoSoles } from '@/utils/moneda';
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4001/api';
 const TERMINAL_STATES = ['ENTREGADO', 'ENTREGADO_COMPLETADO', 'CANCELADO', 'CANCELADO_INTERNO', 'CANCELADO_CLIENTE'];
 const POLLING_INTERVAL_MS = 30_000;
@@ -328,28 +329,35 @@ export default function SeguimientoPedido() {
 
                     {pedido && (() => {
                         const estadoSeguimiento = getEstadoSeguimiento(pedido);
-                        const tiempoBase = (pedido?.empresa as any)?.tiempoPreparacionMin ?? 20;
-                        const estimada = new Date(new Date(pedido.creadoEn).getTime() + tiempoBase * 60000);
-                        const horaEstimada = estimada.toLocaleTimeString('es-PE', { hour: 'numeric', minute: '2-digit' });
-                        const fechaEstimada = estimada.toLocaleDateString('es-PE', { year: 'numeric', month: 'long', day: 'numeric' });
+                        const entrega = resumenEntrega(pedido, TERMINAL_STATES.includes(estadoSeguimiento));
+                        const descuentos = descuentosDelPedido(pedido);
                         const whatsappUrl = buildStorePurchaseWhatsappUrl(tienda?.whatsappTienda ?? tienda?.diseno?.whatsappTienda ?? diseno?.whatsappTienda, `Hola, necesito ayuda con mi pedido ${pedido.codigoSeguimiento || ''}.`);
 
                         return (
                             <div className="space-y-5">
-                                <div className={`bg-white ${borderRadius} shadow-sm border border-gray-100 p-4 md:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4`}>
-                                    <div className="flex items-center gap-3">
-                                        <span className={`h-11 w-11 ${borderRadius} flex items-center justify-center`} style={{ backgroundColor: `${diseno.colorPrimario || '#FF9500'}1A`, color: diseno.colorPrimario || '#FF9500' }}>
-                                            <Icon icon="mdi:clock-fast" className="w-5 h-5" />
-                                        </span>
-                                        <div>
-                                            <p className="text-xs font-black uppercase tracking-wider text-gray-500">Entrega estimada</p>
-                                            <p className="text-sm font-semibold text-[#1A1A1A]">{fechaEstimada}</p>
+                                <div className={`bg-white ${borderRadius} shadow-sm border border-gray-100 p-4 md:p-5`} data-testid="seguimiento-entrega">
+                                    <div className="flex items-start justify-between gap-4">
+                                        <div className="flex items-center gap-3 min-w-0">
+                                            <span className={`h-11 w-11 flex-none ${borderRadius} flex items-center justify-center`} style={{ backgroundColor: `${diseno.colorPrimario || '#FF9500'}1A`, color: diseno.colorPrimario || '#FF9500' }}>
+                                                <Icon icon={entrega.icono} className="w-5 h-5" />
+                                            </span>
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-black uppercase tracking-wider text-gray-500">Entrega</p>
+                                                <p className="text-sm font-semibold text-[#1A1A1A]">{entrega.titulo}</p>
+                                            </div>
                                         </div>
+                                        {entrega.preparacion && <p className="text-right text-xs font-semibold text-gray-500">{entrega.preparacion}</p>}
                                     </div>
-                                    <div className="text-left md:text-right">
-                                        <p className="text-xl font-black text-[#1A1A1A]">{horaEstimada}</p>
-                                        <p className="text-xs text-gray-500">{tiempoBase}-{tiempoBase + 10} minutos</p>
-                                    </div>
+                                    {entrega.filas.length > 0 && (
+                                        <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
+                                            {entrega.filas.map((f) => (
+                                                <div key={f.etiqueta} className="rounded-xl bg-gray-50 px-3 py-2">
+                                                    <dt className="text-xs text-gray-500">{f.etiqueta}</dt>
+                                                    <dd className="font-semibold text-[#1A1A1A] break-words">{f.valor}</dd>
+                                                </div>
+                                            ))}
+                                        </dl>
+                                    )}
                                 </div>
 
                                 <div className={`bg-white ${borderRadius} shadow-sm border border-gray-100 p-4 md:p-6`}>
@@ -378,13 +386,6 @@ export default function SeguimientoPedido() {
                                         <span className={`px-3 py-1.5 ${borderRadius} text-xs font-bold ${getEstadoColor(estadoSeguimiento)}`}>{getEstadoLabel(estadoSeguimiento)}</span>
                                         <div className="text-xs md:text-sm text-gray-500">{new Date(pedido.creadoEn).toLocaleString('es-PE')}</div>
                                     </div>
-
-                                    {pedido.tipoEntrega !== 'ENVIO' && pedido.sede?.nombre && (
-                                        <div className="mb-5 flex items-start gap-2 rounded-xl bg-gray-50 px-3 py-2.5 text-sm text-gray-700" data-testid="seguimiento-sede">
-                                            <Icon icon="solar:map-point-bold" className="mt-0.5 h-4 w-4 flex-none" style={{ color: diseno.colorPrimario || '#FF9500' }} />
-                                            <span>Recoges en <strong>{pedido.sede.nombre}</strong>{pedido.sede.direccion ? ` · ${pedido.sede.direccion}` : ''}</span>
-                                        </div>
-                                    )}
 
                                     {pedido.historialEstados && pedido.historialEstados.length > 0 ? (
                                         <LineaTiempoEstados historial={pedido.historialEstados} estadoActual={estadoSeguimiento} />
@@ -422,17 +423,21 @@ export default function SeguimientoPedido() {
                                             <span>Subtotal</span>
                                             <span>S/ {Number(pedido.subtotal).toFixed(2)}</span>
                                         </div>
-                                        <div className="flex justify-between text-gray-600">
-                                            <span>Delivery</span>
-                                            <span>{pedido.costoEnvio > 0 ? `S/ ${pedido.costoEnvio.toFixed(2)}` : textoEnvioSinCosto(pedido.empresa?.envioACoordinar, pedido.tipoEntrega)}</span>
-                                        </div>
-                                        <div className="flex justify-between text-gray-600">
-                                            <span>Tiempo entrega</span>
-                                            <span>{tiempoBase}-{tiempoBase + 10} min</span>
-                                        </div>
+                                        {descuentos.map((d) => (
+                                            <div key={d.etiqueta} className="flex justify-between text-emerald-700">
+                                                <span>{d.etiqueta}</span>
+                                                <span>{d.valor}</span>
+                                            </div>
+                                        ))}
+                                        {entrega.costoEnvio && (
+                                            <div className="flex justify-between text-gray-600">
+                                                <span>Envío</span>
+                                                <span>{entrega.costoEnvio}</span>
+                                            </div>
+                                        )}
                                         <div className="flex justify-between font-black text-[#1A1A1A] pt-2 border-t border-gray-200">
                                             <span>Total</span>
-                                            <span>S/ {(Number(pedido.subtotal) + Number(pedido.costoEnvio)).toFixed(2)}</span>
+                                            <span>{formatoSoles(totalDelPedido(pedido))}</span>
                                         </div>
                                     </div>
 

@@ -5,6 +5,8 @@ import ModaFooter from '@/components/tienda/ModaFooter';
 import LineaTiempoEstados from '@/components/LineaTiempoEstados';
 import type { TemplateSeguimientoPageProps } from '@/templates/shared/types';
 import { buildStorePurchaseWhatsappUrl } from '@/utils/storeWhatsapp';
+import { descuentosDelPedido, resumenEntrega, totalDelPedido } from '@/utils/seguimientoPedido';
+import { formatoSoles } from '@/utils/moneda';
 
 export default function ModaSeguimientoPage({
   slug, tienda, diseno, cp,
@@ -70,6 +72,8 @@ export default function ModaSeguimientoPage({
           {/* Resultado del Pedido */}
           {pedido && (() => {
             const estadoSeguimiento = getEstadoSeguimiento(pedido);
+            const entrega = resumenEntrega(pedido, TERMINAL_STATES.includes(estadoSeguimiento));
+            const descuentos = descuentosDelPedido(pedido);
             const whatsappUrl = buildStorePurchaseWhatsappUrl(
               tienda?.whatsappTienda ?? tienda?.diseno?.whatsappTienda ?? diseno?.whatsappTienda,
               `Hola, necesito ayuda con mi pedido ${pedido.codigoSeguimiento || ''}.`,
@@ -103,6 +107,30 @@ export default function ModaSeguimientoPage({
                       {copiedLink ? 'Copiado' : 'Compartir'}
                     </button>
                   </div>
+                </div>
+
+                {/* Entrega real: recojo, delivery o agencia */}
+                <div className="border border-gray-100 p-5" data-testid="seguimiento-entrega">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      <Icon icon={entrega.icono} width={22} className="text-gray-900" />
+                      <div>
+                        <p className="text-xs font-bold tracking-widest text-gray-400 uppercase">Entrega</p>
+                        <p className="text-sm font-semibold text-gray-900">{entrega.titulo}</p>
+                      </div>
+                    </div>
+                    {entrega.preparacion && <p className="text-right text-xs text-gray-500">{entrega.preparacion}</p>}
+                  </div>
+                  {entrega.filas.length > 0 && (
+                    <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                      {entrega.filas.map((f) => (
+                        <div key={f.etiqueta}>
+                          <dt className="text-xs text-gray-500">{f.etiqueta}</dt>
+                          <dd className="font-semibold text-gray-900 break-words">{f.valor}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  )}
                 </div>
 
                 {/* Línea de tiempo */}
@@ -143,13 +171,21 @@ export default function ModaSeguimientoPage({
                       <span>Subtotal</span>
                       <span>S/ {Number(pedido.subtotal).toFixed(2)}</span>
                     </div>
-                    <div className="flex justify-between">
-                      <span>Envío</span>
-                      <span>{pedido.costoEnvio > 0 ? `S/ ${pedido.costoEnvio.toFixed(2)}` : 'Gratis'}</span>
-                    </div>
+                    {descuentos.map((d) => (
+                      <div key={d.etiqueta} className="flex justify-between text-emerald-700">
+                        <span>{d.etiqueta}</span>
+                        <span>{d.valor}</span>
+                      </div>
+                    ))}
+                    {entrega.costoEnvio && (
+                      <div className="flex justify-between">
+                        <span>Envío</span>
+                        <span>{entrega.costoEnvio}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between font-bold text-gray-900 text-base pt-2 mt-2 border-t border-gray-200">
                       <span>Total</span>
-                      <span>S/ {(Number(pedido.subtotal) + Number(pedido.costoEnvio)).toFixed(2)}</span>
+                      <span>{formatoSoles(totalDelPedido(pedido))}</span>
                     </div>
                   </div>
                 </div>
