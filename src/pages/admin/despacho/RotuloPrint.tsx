@@ -6,6 +6,7 @@ import { mensajeErrorShalom } from '@/services/shalom.service';
 import { useAuthStore } from '@/zustand/auth';
 import RotuloEtiqueta from './RotuloEtiqueta';
 import RotuloEnvio100x150 from './RotuloEnvio100x150';
+import HojasRotulo4A4 from './HojasRotulo4A4';
 import RotuloTicketEnvio from './RotuloTicketEnvio';
 import HojasRotuloMarca from './RotuloMarca';
 import { useRotuloMarca } from './useRotuloMarca';
@@ -112,6 +113,16 @@ export default function RotuloPrint({
             <div className="hidden">
                 <div ref={componentRef}>
                     {datos && <RotuloEnvio100x150 d={datos} logo={logo} courier={quienLleva(datos)} />}
+                </div>
+            </div>
+        );
+    }
+
+    if (formato === 'A4_4_ETIQUETAS') {
+        return (
+            <div className="hidden">
+                <div ref={componentRef}>
+                    {datos && <HojasRotulo4A4 logo={logo} rotulos={[{ d: datos, courier: quienLleva(datos) }]} />}
                 </div>
             </div>
         );

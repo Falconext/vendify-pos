@@ -5,6 +5,7 @@ import useAlertStore from '@/zustand/alert';
 import { useAuthStore } from '@/zustand/auth';
 import RotuloEtiqueta from './RotuloEtiqueta';
 import RotuloEnvio100x150 from './RotuloEnvio100x150';
+import HojasRotulo4A4 from './HojasRotulo4A4';
 import RotuloTicketEnvio from './RotuloTicketEnvio';
 import HojasRotuloMarca from './RotuloMarca';
 import { useRotuloMarca } from './useRotuloMarca';
@@ -36,7 +37,7 @@ export default function RotulosLotePrint({
     onDone: () => void;
     /** Tras imprimir: el panel pregunta si pasarlos a Confirmado. */
     onImpresos?: (comprobanteIds: number[]) => void;
-    /** Ticket 80 mm (una página por rótulo) o etiqueta adhesiva de 80×50 o 100×150 mm (una por rótulo). */
+    /** Ticket 80 mm (una página por rótulo), etiqueta adhesiva de 80×50 o 100×150 mm (una por rótulo) o 4 por hoja A4. */
     formato?: RotuloFormato;
 }) {
     const [datos, setDatos] = useState<Array<RotuloLoteItem & { rotulo: DatosRotulo | null }> | null>(null);
@@ -169,6 +170,24 @@ export default function RotulosLotePrint({
                             d={{ ...(d.rotulo as DatosRotulo), referencia: d.rotulo?.referencia || d.referencia, celular: d.celular || d.rotulo?.celular }}
                         />
                     ))}
+                </div>
+            </div>
+        );
+    }
+
+    if (formato === 'A4_4_ETIQUETAS') {
+        return (
+            <div className="hidden">
+                <div ref={componentRef}>
+                    {datos && (
+                        <HojasRotulo4A4
+                            logo={logo}
+                            rotulos={datos.map((d) => ({
+                                courier: (d.rotulo && quienLleva(d.rotulo)) || (COURIER_LABEL[d.courier] ?? d.courier),
+                                d: { ...(d.rotulo as DatosRotulo), referencia: d.rotulo?.referencia || d.referencia, celular: d.celular || d.rotulo?.celular },
+                            }))}
+                        />
+                    )}
                 </div>
             </div>
         );

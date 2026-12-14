@@ -3,7 +3,7 @@
 // etiqueta adhesiva de 80×50 mm (pedido Navilook) o de 100×150 mm, el tamaño
 // estándar de las etiqueteras para courier.
 
-export type RotuloFormato = 'TICKET' | 'TICKET_ENVIO' | 'ETIQUETA_80X50' | 'ETIQUETA_100X150' | 'A4_MARCA';
+export type RotuloFormato = 'TICKET' | 'TICKET_ENVIO' | 'ETIQUETA_80X50' | 'ETIQUETA_100X150' | 'A4_4_ETIQUETAS' | 'A4_MARCA';
 
 export const COURIER_LABEL: Record<string, string> = {
     SHALOM_PRO: 'Shalom PRO',
@@ -18,6 +18,7 @@ export const ROTULO_FORMATOS: { value: RotuloFormato; label: string; hint: strin
     { value: 'TICKET_ENVIO', label: 'Ticket 80 mm con logo', hint: 'Diseño de envío con logo y destino resaltado (alto según contenido)' },
     { value: 'ETIQUETA_80X50', label: 'Etiqueta 80×50 mm', hint: 'Impresora de etiquetas adhesivas' },
     { value: 'ETIQUETA_100X150', label: 'Etiqueta 100×150 mm', hint: 'Rótulo de envío para impresora de etiquetas de courier' },
+    { value: 'A4_4_ETIQUETAS', label: 'Etiqueta 100×150 · 4 por hoja A4', hint: 'Cuatro rótulos de envío por hoja A4 con líneas de corte (impresora normal)' },
     { value: 'A4_MARCA', label: 'Mi diseño · 2 por hoja A4', hint: 'Rótulo con el diseño de tu marca, dos por hoja A4 (impresora normal)' },
 ];
 
@@ -26,7 +27,7 @@ const key = (empresaId: number | string | undefined) => `ROTULO_FORMATO_${empres
 export const leerRotuloFormato = (empresaId: number | string | undefined): RotuloFormato => {
     try {
         const v = localStorage.getItem(key(empresaId));
-        return v === 'TICKET_ENVIO' || v === 'ETIQUETA_80X50' || v === 'ETIQUETA_100X150' || v === 'A4_MARCA' ? v : 'TICKET';
+        return v === 'TICKET_ENVIO' || v === 'ETIQUETA_80X50' || v === 'ETIQUETA_100X150' || v === 'A4_4_ETIQUETAS' || v === 'A4_MARCA' ? v : 'TICKET';
     } catch {
         return 'TICKET';
     }
@@ -63,6 +64,11 @@ export const FUERA_DE_PANTALLA = { position: 'fixed', left: '-10000px', top: 0, 
 export const rotuloPageStyle = (formato: RotuloFormato, altoTicket?: number | null) => {
     if (formato === 'TICKET' || formato === 'TICKET_ENVIO') {
         return `@page { size: 80mm ${altoTicket ?? 200}mm; margin: 0; }
+           @media print { html, body { margin: 0 !important; padding: 0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }`;
+    }
+    if (formato === 'A4_4_ETIQUETAS') {
+        // Las barras y el recuadro negro del courier no salen sin print-color-adjust.
+        return `@page { size: A4 portrait; margin: 0; }
            @media print { html, body { margin: 0 !important; padding: 0 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }`;
     }
     if (formato === 'A4_MARCA') {
