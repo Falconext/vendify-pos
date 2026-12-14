@@ -18,7 +18,9 @@ const COURIER_LABELS: Record<string, string> = {
 function EnvioTrigger({ vm }: { vm: any }) {
     const { envioActivo, setEnvioActivo, envioData } = vm;
     const [open, setOpen] = useState(false);
-    const courier = COURIER_LABELS[envioData?.transportista] ?? '';
+    const courier = envioData?.transportista === 'OTRA_AGENCIA'
+        ? envioData?.agenciaTransporte || 'Otra agencia'
+        : COURIER_LABELS[envioData?.transportista] ?? '';
 
     return (
         <>

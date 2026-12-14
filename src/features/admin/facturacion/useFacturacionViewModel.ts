@@ -3174,9 +3174,12 @@ export const useFacturacionViewModel = () => {
                     envioActivo,
                     costoEnvio: envioData.costoEnvio,
                     aplicacion: aplicacionMontoEnvio,
-                    etiquetaTransportista: envioData.transportista
-                        ? (COURIERS.find((c) => c.value === envioData.transportista)?.label ?? envioData.transportista)
-                        : '',
+                    // Otra agencia: "Servicio de envío (Cavassa Cargo)", no "(Otra agencia)".
+                    etiquetaTransportista: envioData.transportista === 'OTRA_AGENCIA'
+                        ? String((envioData as { agenciaTransporte?: string }).agenciaTransporte || 'Otra agencia')
+                        : envioData.transportista
+                            ? (COURIERS.find((c) => c.value === envioData.transportista)?.label ?? envioData.transportista)
+                            : '',
                 }),
             ],
             formaPagoTipo: esPagoCredito ? 'Credito' : (formValues.medioPago || 'Contado'),
