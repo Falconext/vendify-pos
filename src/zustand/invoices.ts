@@ -8,6 +8,8 @@ import { useClientsStore } from './clients';
 import { useProductsStore } from './products';
 import { useAuthStore } from './auth';
 import { mapDetalleToInvoiceProduct } from '@/features/admin/facturacion/utils/comprobanteProductMapper';
+import { lineaDelMotivo, motivoPorId } from '@/features/admin/facturacion/utils/motivoNota';
+import { useExtentionsStore } from './extentions';
 
 const normalizeSunatEstado = (invoice: any) => {
     const rawEstado = String(invoice?.estadoEnvioSunat ?? '').toUpperCase();
@@ -430,28 +432,14 @@ export const useInvoiceStore = create<IInvoicesState>()(devtools((set, _get) => 
                     .map((p: any) => parseFloat(p.total))
                     .reduce((sum: any, t: any) => sum + t, 0);
 
-                const productsWithMotivo = motivoId === 8 ? [{
-                    descripcion: "Intereses por mora",
-                    cantidad: 1,
-                    unidadMedida: 'UNIDAD',
-                    precioUnitario: 0,
-                    descuento: 0,
-                    stock: 0,
-                    sale: Number(0).toFixed(2),
-                    igv: Number(0).toFixed(2),
-                    total: Number(0).toFixed(2),
-                }] : motivoId === 4 ? [{
-                    descripcion: "Descuento Global",
-                    cantidad: 1,
-                    unidadMedida: 'UNIDAD',
-                    precioUnitario: 0,
-                    descuento: 0,
-                    stock: 0,
-                    sale: Number(0).toFixed(2),
-                    igv: Number(0).toFixed(2),
-                    total: Number(0).toFixed(2),
-                }] : motivoId === 10 ? [{
-                    descripcion: "Penalidad",
+                // Los motivos que no trabajan sobre ítems (descuento global, otros
+                // conceptos, corrección de cuotas, intereses, penalidad) llevan una
+                // sola línea con el monto que escribe el usuario.
+                const lineaMotivo = lineaDelMotivo(
+                    motivoPorId(useExtentionsStore.getState().creditDebitNoteTypes as any, motivoId),
+                );
+                const productsWithMotivo = lineaMotivo ? [{
+                    descripcion: lineaMotivo,
                     cantidad: 1,
                     unidadMedida: 'UNIDAD',
                     precioUnitario: 0,

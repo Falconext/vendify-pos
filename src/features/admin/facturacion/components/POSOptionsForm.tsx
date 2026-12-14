@@ -629,6 +629,56 @@ export const POSOptionsForm = ({ vm, onOpenComprobanteModal }: { vm: any; onOpen
                             </div>
                         </div>
                     )}
+                    {vm.esCorreccionCuotasNota && (
+                        <div className="rounded-xl border border-amber-100 dark:border-amber-800/30 bg-amber-50/60 dark:bg-amber-900/10 p-3 space-y-2">
+                            <div>
+                                <h5 className="text-xs font-bold text-gray-700 dark:text-gray-200">Cronograma nuevo</h5>
+                                <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                                    La nota sale en S/ 0.00: solo cambia lo que queda por cobrar de la factura al crédito y sus fechas. Las cuotas suman el monto pendiente.
+                                </p>
+                            </div>
+                            {vm.cuotasNota13.map((c: { monto: number; fechaVencimiento: string }, i: number) => (
+                                <div key={i} className="flex items-end gap-2">
+                                    <div className="flex-1">
+                                        <InputPro
+                                            label={`Cuota ${i + 1} (S/)`} name={`cuota13-monto-${i}`} type="number" isLabel
+                                            value={c.monto ? String(c.monto) : ''}
+                                            onChange={(e) => vm.setCuotasNota13(vm.cuotasNota13.map((x: any, j: number) => j === i ? { ...x, monto: Number(e.target.value) } : x))}
+                                        />
+                                    </div>
+                                    <div className="flex-1">
+                                        <label className="block text-[11px] font-medium text-gray-600 dark:text-gray-300 mb-1">Vence</label>
+                                        <input
+                                            type="date" value={c.fechaVencimiento}
+                                            onChange={(e) => vm.setCuotasNota13(vm.cuotasNota13.map((x: any, j: number) => j === i ? { ...x, fechaVencimiento: e.target.value } : x))}
+                                            className="w-full h-[46px] px-3 bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl text-sm text-gray-900 dark:text-white"
+                                        />
+                                    </div>
+                                    {vm.cuotasNota13.length > 1 && (
+                                        <button
+                                            type="button" title="Quitar cuota"
+                                            onClick={() => vm.setCuotasNota13(vm.cuotasNota13.filter((_: any, j: number) => j !== i))}
+                                            className="h-[46px] w-[46px] flex items-center justify-center rounded-xl text-red-500 hover:bg-red-50"
+                                        >
+                                            <Icon icon="solar:trash-bin-minimalistic-linear" width={18} />
+                                        </button>
+                                    )}
+                                </div>
+                            ))}
+                            <div className="flex items-center justify-between">
+                                <button
+                                    type="button"
+                                    onClick={() => vm.setCuotasNota13([...vm.cuotasNota13, { monto: 0, fechaVencimiento: '' }])}
+                                    className="text-xs font-semibold text-amber-700 hover:underline"
+                                >
+                                    + Agregar cuota
+                                </button>
+                                <span className="text-xs text-gray-600 dark:text-gray-300">
+                                    Pendiente: S/ {vm.cuotasNota13.reduce((s: number, c: any) => s + (Number(c.monto) || 0), 0).toFixed(2)}
+                                </span>
+                            </div>
+                        </div>
+                    )}
                 </div>
             )}
 

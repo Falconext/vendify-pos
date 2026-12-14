@@ -62,6 +62,7 @@ import { AVISO_OPERACION, exigeNroOperacion, faltaOperacion, sinFechaRetroactiva
 import { esDeOtraSede, mensajeOtraSede, normalizarSedePedido } from '@/features/admin/tienda/sedePedido';
 import { aplicacionEfectiva, lineasDeEnvio } from './aplicacionMontoEnvio';
 import { montoACredito } from './montoACredito';
+import { esCorreccionCuotas, esMontoGlobalNC, esMontoSueltoND, motivoPorId } from './utils/motivoNota';
 
 import { afectacionPorDefecto, afectacionConCandado } from '@/utils/afectacionIgv';
 type EnvioDespachoFormData = {
@@ -483,6 +484,10 @@ export const useFacturacionViewModel = () => {
     const [selectedProduct, setSelectProduct] = useState<any>(null);
     const [selectedClient, setSelectedClient] = useState<any>(null);
     const [receiptNoteId, setReceiptNoteId] = useState<string>("01")
+    // NC motivo 13: el cronograma nuevo de la factura al crédito.
+    const [cuotasNota13, setCuotasNota13] = useState<{ monto: number; fechaVencimiento: string }[]>([
+        { monto: 0, fechaVencimiento: '' },
+    ]);
     const [pay, setPay] = useState<number>(0);
     // Lo que ya se había cobrado de la nota que se está EDITANDO (null si no hay
     // pago previo o si la nota sigue a crédito). Con esto el modal cobra solo el
@@ -2678,11 +2683,12 @@ export const useFacturacionViewModel = () => {
         ? Number(productDiscount) + descountGlobal
         : Number(productDiscount) + montoDescuentoNV;
 
-    const totalDescount = productsInvoice.length > 0 && formValues.motivoId === 4 && productsInvoice
+    const motivoNota = motivoPorId(creditDebitNoteTypes as any, formValues.motivoId);
+    const totalDescount = productsInvoice.length > 0 && esMontoGlobalNC(motivoNota) && productsInvoice
         ?.map((d: any) => d?.precioUnitario)
         ?.reduce((sum: any, x: any) => sum + x);
 
-    const totalInteres = productsInvoice.length > 0 && (formValues.motivoId === 8 || formValues.motivoId === 10) && productsInvoice
+    const totalInteres = productsInvoice.length > 0 && esMontoSueltoND(motivoNota) && productsInvoice
         ?.map((d: any) => d?.precioUnitario)
         ?.reduce((sum: any, x: any) => sum + x);
 
@@ -2736,6 +2742,10 @@ export const useFacturacionViewModel = () => {
         }
         if (productsInvoice.length === 0) {
             return useAlertStore.getState().alert("Debe agregar al menos un producto", "error")
+        }
+        if (formValues?.comprobante === "NOTA DE CREDITO" && esCorreccionCuotas(motivoNota)
+            && !cuotasNota13.some((c) => Number(c.monto) > 0 && c.fechaVencimiento)) {
+            return useAlertStore.getState().alert("Agrega el cronograma nuevo: al menos una cuota con monto y fecha.", "error")
         }
         if (!validatePaymentDetails()) return;
 
@@ -3014,7 +3024,8 @@ export const useFacturacionViewModel = () => {
                     tipDocAfectado: receiptNoteId,
                     numDocAfectado: `${serie.toUpperCase()}-${correlative}`,
                     montoDescuentoGlobal: Number(totalDescount),
-                    montoInteresMora: Number(totalInteres)
+                    montoInteresMora: Number(totalInteres),
+                    ...(esCorreccionCuotas(motivoNota) ? { cuotas: cuotasNota13 } : {}),
                 }
                 : baseData;
 
@@ -3376,6 +3387,7 @@ export const useFacturacionViewModel = () => {
 
         // Masters
         tiposOperacion, typesOperation,
+        cuotasNota13, setCuotasNota13, esCorreccionCuotasNota: esCorreccionCuotas(motivoNota),
         tiposDetraccion, mediosPagoDetraccion,
         comprobantesGenerar, receiptsToNote,
         categories, clients,
