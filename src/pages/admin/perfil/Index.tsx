@@ -950,6 +950,23 @@ export default function PerfilIndex() {
                                         {vm.savingControlFlag === 'cajaPrellenarMontosCierre' && <p className="text-xs text-sky-600 mt-1">Guardando configuración...</p>}
                                     </div>
                                 </label>
+                                <label data-testid="config-precios-sin-igv" className="mt-3 flex items-start gap-3 p-3 rounded-lg border border-amber-100 dark:border-amber-900/30 bg-amber-50/40 dark:bg-amber-900/10 cursor-pointer hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors">
+                                    <input
+                                        type="checkbox"
+                                        checked={Boolean((perfil.empresa as any).preciosSinIgv)}
+                                        disabled={vm.savingControlFlag === 'preciosSinIgv'}
+                                        onChange={(e) => vm.handleControlFlagToggle('preciosSinIgv', e.target.checked)}
+                                        className="mt-1 w-4 h-4 text-amber-600 dark:text-amber-500 rounded border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-amber-500"
+                                    />
+                                    <div>
+                                        <p className="text-sm font-semibold text-gray-900 dark:text-white">Mis precios son sin IGV</p>
+                                        <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                                            Tus productos gravados se guardan sin IGV y al facturar se suma el 18 % (ej.: 129.90 → 153.28).
+                                        </p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">Aplica al punto de venta web (boleta, factura, nota de venta y cotización). Lo exonerado, inafecto y de exportación no cambia, ni los documentos ya emitidos.</p>
+                                        {vm.savingControlFlag === 'preciosSinIgv' && <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">Guardando configuración...</p>}
+                                    </div>
+                                </label>
                                 <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
                                     <p className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-1 flex items-center gap-1.5">
                                         <Icon icon="solar:chart-2-bold-duotone" width={14} />

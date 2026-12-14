@@ -17,6 +17,7 @@ import { getFormatoImpresionDefault } from "@/utils/formatoImpresion";
 import { useEmpresasStore } from "@/zustand/empresas";
 import { avisoMezcla, cantidadEnMezcla, configMezclaDe, precioPorCantidad, reprecioPorMezcla, sumaALaMezcla } from "./mayoristaMezcla";
 import { useUsersStore } from "@/zustand/users";
+import { cambioDeLineaConIgv, lineaNuevaConIgv, lineasPorReescalar, precioALinea, SIN_IGV_SUMADO, type ContextoIgv } from "./preciosSinIgv";
 import { IFormClient } from "@/interfaces/clients";
 import { IFormProduct } from "@/interfaces/products";
 import { formatISO, parse } from 'date-fns';
@@ -239,9 +240,28 @@ const nuevaClaveVenta = (): string =>
         : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 
 export const useFacturacionViewModel = () => {
-    const { receipt, importReference, addInformalInvoice, addProductsInvoice: addProductsInvoiceStore, updateProductInvoice, productsInvoice, getInvoiceBySerieCorrelative, resetProductInvoice, invoiceData, deleteProductInvoice, deleteProductInvoiceByIndex, addInvoice, dataReceipt, resetInvoice, getSerieAndCorrelativeByReceipt, updateQuotation, updateNotaVenta }: IInvoicesState = useInvoiceStore();
+    const { receipt, importReference, addInformalInvoice, addProductsInvoice: addProductsInvoiceStore, updateProductInvoice: updateProductInvoiceStore, productsInvoice, getInvoiceBySerieCorrelative, resetProductInvoice, invoiceData, deleteProductInvoice, deleteProductInvoiceByIndex, addInvoice, dataReceipt, resetInvoice, getSerieAndCorrelativeByReceipt, updateQuotation, updateNotaVenta }: IInvoicesState = useInvoiceStore();
     const { zoomLevel } = useThemeStore();
     const { auth, sedeActiva } = useAuthStore();
+    // Perfil → Configuración → "Mis precios son sin IGV" (ver preciosSinIgv.ts).
+    // El contexto completo (exportación, tipo de documento) se arma más abajo,
+    // donde se conocen; los que escriben en el carrito lo leen de este ref.
+    const preciosSinIgvActivo = Boolean((auth?.empresa as any)?.preciosSinIgv);
+    // Interruptor POR VENTA "Sumar IGV a mis precios" (resumen del carrito): Krezka
+    // cobra +IGV a unos clientes y a otros el precio con IGV incluido. Arranca con
+    // el valor de la empresa y vuelve a él en cada venta nueva (closeModalResponse).
+    const [sumarIgvVenta, setSumarIgvVenta] = useState<boolean>(preciosSinIgvActivo);
+    useEffect(() => { setSumarIgvVenta(preciosSinIgvActivo); }, [preciosSinIgvActivo]);
+    const sumaIgvEnVenta = preciosSinIgvActivo && sumarIgvVenta;
+    const ctxIgvRef = useRef<ContextoIgv>(SIN_IGV_SUMADO);
+    // Todo cambio de una línea pasa por acá: si cambia su afectación (regalo ↔
+    // onerosa) con el interruptor encendido, el precio pasa al factor que le toca.
+    // Apagado, `cambioDeLineaConIgv` devuelve el cambio tal cual.
+    const updateProductInvoice: IInvoicesState['updateProductInvoice'] = (index: number, cambio: any) =>
+        updateProductInvoiceStore(
+            index,
+            cambioDeLineaConIgv(useInvoiceStore.getState().productsInvoice?.[index], cambio, ctxIgvRef.current),
+        );
     const { categories, getAllCategories }: ICategoriesState = useCategoriesStore();
     const { getAllClients, clients, getClientFromDoc, addClients }: IClientsState = useClientsStore();
     const { getAllProducts, products, totalProducts }: IProductsState = useProductsStore();
@@ -341,7 +361,10 @@ export const useFacturacionViewModel = () => {
     };
     const addProductsInvoice: IInvoicesState['addProductsInvoice'] = (product: any) => {
         if (carritoBloqueadoPorTicket()) return;
-        addProductsInvoiceStore(product);
+        // Única entrada de líneas nuevas (catálogo, paquete, lote, kit, ítem libre,
+        // escáner, guía): con "Mis precios son sin IGV" la línea gravada entra × 1.18.
+        // Las de un documento ya emitido (precioDelDocumento/igvIncluido) no.
+        addProductsInvoiceStore(lineaNuevaConIgv(product, ctxIgvRef.current));
         if (!mantenerBusquedaAlAgregar) {
             setSearchTerm(prev => (prev ? "" : prev));
             return;
@@ -876,6 +899,9 @@ export const useFacturacionViewModel = () => {
                         descuento: 0,
                         unidad: det.unidad || mapped.unidad,
                         imagenUrl: mapped.imagenUrl || productoEnCatalogo?.imagenUrl || null,
+                        // Precio que quedó pactado en el documento (ya con IGV):
+                        // "Mis precios son sin IGV" no le suma nada (ver preciosSinIgv.ts).
+                        igvIncluido: true,
                     };
                 });
                 resetProductInvoice();
@@ -1128,6 +1154,9 @@ export const useFacturacionViewModel = () => {
                             stock: 999,
                             estado: 'ACTIVO',
                             atributosTecnicos: item.producto?.atributosTecnicos || undefined,
+                            // Precio que la tienda ya le cobró/ofreció al cliente (con IGV):
+                            // "Mis precios son sin IGV" no le suma nada (ver preciosSinIgv.ts).
+                            igvIncluido: true,
                         } as any);
                     });
                 }
@@ -1307,6 +1336,8 @@ export const useFacturacionViewModel = () => {
                         stock: mapped.stock || 999,
                         estado: 'ACTIVO',
                         atributosTecnicos: mapped.atributosTecnicos || d.producto?.atributosTecnicos || undefined,
+                        // Precio de la nota de venta (ya con IGV): no se le suma nada.
+                        igvIncluido: true,
                     });
                 });
             }
@@ -1470,7 +1501,10 @@ export const useFacturacionViewModel = () => {
             const currentItem = productsInvoice[existingIndex];
             const currentQty = Number(currentItem?.cantidad || 0);
             const newQty = currentQty + quantityToAdd;
-            const weightedUnitPrice = Number((((Number(currentItem?.precioUnitario || 0) * currentQty) + (unitPrice * quantityToAdd)) / newQty).toFixed(6));
+            // El precio que llega es del catálogo: a la escala de la línea (× 1.18
+            // si ya entró con IGV sumado; si no, igual).
+            const unitPriceLinea = precioALinea(unitPrice, currentItem);
+            const weightedUnitPrice = Number((((Number(currentItem?.precioUnitario || 0) * currentQty) + (unitPriceLinea * quantityToAdd)) / newQty).toFixed(6));
             const subtotal = weightedUnitPrice * newQty;
 
             updateProductInvoice(existingIndex, {
@@ -2669,6 +2703,24 @@ export const useFacturacionViewModel = () => {
     const operacionActual = tiposOperacion.find((op: any) => op.id === formValues.tipoOperacionId);
     const esOperacionExportacion = esCodigoExportacion(operacionActual?.codigo);
 
+    // "Mis precios son sin IGV": contexto con el que se escalan las líneas.
+    ctxIgvRef.current = {
+        activo: sumaIgvEnVenta,
+        exportacion: esOperacionExportacion,
+        tipoDoc: formValues.tipoDoc,
+    };
+    // Si cambia la operación (exportación), el documento (NC/ND) o el interruptor
+    // de la venta ("Sumar IGV a mis precios"), las líneas ya cargadas pasan al
+    // factor que les toca (las traídas de NV/COT no se tocan). Con la opción de la
+    // empresa apagada ninguna línea tiene factor y no hay nada que hacer.
+    useEffect(() => {
+        if (!preciosSinIgvActivo) return;
+        for (const c of lineasPorReescalar(useInvoiceStore.getState().productsInvoice || [], ctxIgvRef.current)) {
+            updateProductInvoiceStore(c.index, c.linea);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [preciosSinIgvActivo, sumaIgvEnVenta, esOperacionExportacion, formValues.tipoDoc]);
+
     let sumGravadas = 0;
     let sumExoneradas = 0;
     let sumInafectas = 0;
@@ -3298,6 +3350,8 @@ export const useFacturacionViewModel = () => {
         setSplitPayments([{ method: 'Efectivo', amount: 0 }, { method: 'Yape', amount: 0 }]);
         resetInvoice();
         resetProductInvoice();
+        // "Sumar IGV a mis precios" vuelve al valor de la empresa en la venta siguiente.
+        setSumarIgvVenta(preciosSinIgvActivo);
         if (LABELS_CLIENTES_VARIOS.includes(siguienteComprobante)) {
             const clientSelect: any = clients?.find((item: any) => "10000000" === item.nroDoc);
             setSelectedClient(clientSelect ? clientSelect : { nroDoc: "10000000", nombre: "CLIENTES VARIOS" });
@@ -3484,6 +3538,10 @@ export const useFacturacionViewModel = () => {
         handleSelectWholesaleTier,
         configMezcla,
         avisoMezclaCarrito,
+        preciosSinIgvActivo,
+        sumarIgvVenta,
+        setSumarIgvVenta,
+        sumaIgvEnVenta,
         cantidadMezclaSinLinea,
         getApplicablePrice,
         updateProductInvoice,

@@ -589,6 +589,30 @@ const simboloPreview = vm.monedaSimbolo || 'S/';
     return (
         <div className="p-3 pt-2 md:p-5 md:pb-8 bg-white dark:bg-[#111827] border-t border-gray-100 dark:border-slate-800">
             <div className="space-y-1 md:space-y-2 mb-3 md:mb-4">
+                {vm.preciosSinIgvActivo && (
+                    // Perfil → Configuración → "Mis precios son sin IGV". Por venta se
+                    // puede apagar: a ese cliente se le cobra el precio con IGV incluido.
+                    <div data-testid="pos-sumar-igv" className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 dark:border-amber-900/40 bg-amber-50/60 dark:bg-amber-950/20 px-2.5 py-1.5">
+                        <p data-testid="aviso-precios-sin-igv" className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                            <Icon icon="solar:info-circle-linear" width={13} className="shrink-0" />
+                            <span className="truncate">
+                                {vm.sumarIgvVenta ? 'Precios sin IGV: se suma el 18 % a lo gravado' : 'Precios con IGV incluido: no se suma nada'}
+                            </span>
+                        </p>
+                        <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-[11px] font-bold text-gray-700 dark:text-gray-200">
+                            <span>Sumar IGV a mis precios</span>
+                            <input
+                                type="checkbox"
+                                role="switch"
+                                data-testid="pos-sumar-igv-toggle"
+                                checked={Boolean(vm.sumarIgvVenta)}
+                                onChange={(e) => vm.setSumarIgvVenta(e.target.checked)}
+                                className="peer sr-only"
+                            />
+                            <span aria-hidden className="relative h-4 w-7 rounded-full bg-gray-300 transition-colors peer-checked:bg-amber-500 peer-focus-visible:ring-2 peer-focus-visible:ring-amber-400 dark:bg-slate-600 after:absolute after:left-0.5 after:top-0.5 after:h-3 after:w-3 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-3" />
+                        </label>
+                    </div>
+                )}
                 <div className="flex justify-between text-sm text-gray-700 dark:text-white font-medium">
                     <span>Op. Gravada</span>
                     <span>{vm.monedaSimbolo} {vm.opGravadaAdjusted.toFixed(2)}</span>

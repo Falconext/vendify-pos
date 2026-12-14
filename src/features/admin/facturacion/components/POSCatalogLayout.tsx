@@ -282,8 +282,9 @@ export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?
                                     onKeyDown={(e) => {
                                         if (e.key === 'Enter') vm.handleAddFreeQuoteItem();
                                     }}
-                                    placeholder="P. Unit."
-                                    className="w-full sm:w-32 px-4 py-3 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-sm font-bold text-gray-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-violet-300"
+                                    // "Mis precios son sin IGV": lo escrito se toma sin IGV si es gravado.
+                                    placeholder={vm.sumaIgvEnVenta && String(vm.freeQuoteItem.afectacion || '10') === '10' ? 'P. Unit. (sin IGV)' : 'P. Unit.'}
+                                    className={`w-full ${vm.sumaIgvEnVenta ? 'sm:w-44' : 'sm:w-32'} px-4 py-3 rounded-xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-700 text-sm font-bold text-gray-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-violet-300`}
                                 />
                                 <div className="flex-1" />
                                 <div className="flex gap-2">
