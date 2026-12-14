@@ -12,8 +12,9 @@ interface TecnologiaHeroProps {
 export default function TecnologiaHero({ cp, slug, diseno, productos = [] }: TecnologiaHeroProps) {
   const navigate = useNavigate();
   const heroImage = diseno?.tecnologiaHeroImageUrl || '/assets/templates/tecnologia/banner.png';
-  const heroTitle = diseno?.tecnologiaHeroTitle || 'Obtén Los Mejores\nDispositivos\nAl Mejor Precio.';
-  const heroSubtitle = diseno?.tecnologiaHeroSubtitle || 'Laptops, celulares, accesorios y gaming al mejor precio del mercado. Stock disponible con garantía y soporte técnico.';
+  const heroTitle = diseno?.tecnologiaHeroTitle || 'Encuentra Tu\nPróximo\nDispositivo.';
+  const heroSubtitle = diseno?.tecnologiaHeroSubtitle || 'Laptops, celulares, accesorios y gaming en un solo lugar.';
+  // Por defecto sin "mejor precio del mercado" ni garantías que la tienda no definió.
 
   // "Ver Promoción" solo se muestra si el empresario lo configuró (producto/categoría/url).
   const promoConfigurado = isLinkActionConfigured(diseno, 'tecnologiaHeroPromoAction');

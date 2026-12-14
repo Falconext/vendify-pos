@@ -200,7 +200,7 @@ export default function AutopartesProductoDetalle() {
                             )}
                             {hasDiscount && (
                                 <span className="absolute top-6 left-6 text-[10px] font-black bg-red-500 text-white px-3 py-1 uppercase tracking-widest rounded shadow-sm">
-                                    Sale
+                                    Oferta
                                 </span>
                             )}
                         </div>
@@ -239,10 +239,7 @@ export default function AutopartesProductoDetalle() {
                                 <span className="text-xs font-bold text-gray-500 uppercase">Código:</span>
                                 <span className="text-sm font-mono font-black text-gray-900">{producto.partNumber || producto.codigo || 'N/A'}</span>
                             </div>
-                            <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded">
-                                <Icon icon="solar:shield-check-bold" />
-                                Guaranteed Fit
-                            </div>
+                            {/* Sin "Guaranteed Fit": en inglés y promete una compatibilidad que nadie verificó. */}
                         </div>
 
                         {/* Price */}

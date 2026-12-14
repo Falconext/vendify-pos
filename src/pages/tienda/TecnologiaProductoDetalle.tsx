@@ -327,9 +327,10 @@ export default function TecnologiaProductoDetalle() {
 
                         <div className="mt-8 grid gap-3 sm:grid-cols-3">
                             {[
-                                ['solar:shield-check-bold-duotone', 'Garantía real', 'Comprobante y soporte'],
-                                ['solar:delivery-bold-duotone', 'Despacho seguro', 'Envío o recojo'],
-                                ['solar:card-2-bold-duotone', 'Pagos confiables', 'Yape, Plin y más'],
+                                // Neutral: sin "Garantía real" ni medios de pago que la tienda quizá no tiene.
+                                ['solar:cart-large-2-bold-duotone', 'Pedido en línea', 'Te confirmamos tu pedido'],
+                                ['solar:delivery-bold-duotone', 'Entrega', 'Según las opciones de la tienda'],
+                                ['solar:card-2-bold-duotone', 'Pago', 'Con los medios de la tienda'],
                             ].map(([icon, title, text]) => (
                                 <div key={title} className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
                                     <Icon icon={icon} width={24} style={{ color: cp }} />

@@ -195,7 +195,7 @@ export function MayeProductoPreviewPage({
             <button onClick={() => setActiveTab('reviews')} className="mt-4 flex flex-wrap items-center gap-2">
               {renderStars(18)}
               <span className="text-sm font-bold text-gray-700">{ratingAvg.toFixed(1)}</span>
-              <span className="text-sm text-gray-400">({ratingCount} resenas)</span>
+              <span className="text-sm text-gray-400">({ratingCount} {ratingCount === 1 ? 'reseña' : 'reseñas'})</span>
             </button>
 
             <div className="mt-6 flex flex-wrap items-end gap-3">
@@ -252,9 +252,9 @@ export function MayeProductoPreviewPage({
         <motion.section className="mt-12" variants={mayeSection}>
           <div className="flex flex-wrap gap-6 border-b border-gray-200">
             {[
-              ['description', 'Descripcion'],
+              ['description', 'Descripción'],
               ['specifications', 'Especificaciones'],
-              ['reviews', `Resenas (${ratingCount})`],
+              ['reviews', `Reseñas (${ratingCount})`],
             ].map(([key, label]) => (
               <button
                 key={key}
@@ -293,7 +293,7 @@ export function MayeProductoPreviewPage({
                 <div className="text-center">
                   <p className="text-5xl font-black text-gray-950">{ratingAvg.toFixed(1)}</p>
                   <div className="mt-2 flex justify-center">{renderStars(18)}</div>
-                  <p className="mt-1 text-xs text-gray-500">{ratingCount} resenas</p>
+                  <p className="mt-1 text-xs text-gray-500">{ratingCount} {ratingCount === 1 ? 'reseña' : 'reseñas'}</p>
                 </div>
                 <div className="flex-1">
                   <h3 className="text-lg font-black text-gray-950">Opiniones de clientes</h3>
@@ -313,7 +313,7 @@ export function MayeProductoPreviewPage({
                     <span className="h-0.5 w-4 -skew-x-[30deg]" style={{ backgroundColor: cp }} />
                     <span className="h-0.5 w-4 -skew-x-[30deg]" style={{ backgroundColor: cp }} />
                   </div>
-                  <span className="text-sm font-bold" style={{ color: cp }}>Tambien recomendado</span>
+                  <span className="text-sm font-bold" style={{ color: cp }}>También recomendado</span>
                 </div>
                 <h2 className="text-3xl font-black tracking-tight text-gray-950">Completa tu setup</h2>
               </div>

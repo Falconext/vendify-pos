@@ -276,24 +276,19 @@ function MenuGroup({
 function MenuList({
   items,
   onItemClick,
-  markNew = false,
 }: {
   items: string[];
   onItemClick: (query?: string) => void;
-  markNew?: boolean;
 }) {
   return (
     <ul className="space-y-1.5">
-      {items.map((item, index) => (
+      {items.map((item) => (
         <li key={item}>
           <button
             onClick={() => onItemClick(item)}
             className="text-left text-[15px] leading-[1.25] hover:underline underline-offset-4"
           >
             {item}
-            {markNew && [0, 1, 3, 5].includes(index) && (
-              <span className="ml-1 align-super text-[8px] text-slate-500 font-bold">NEW</span>
-            )}
           </button>
         </li>
       ))}

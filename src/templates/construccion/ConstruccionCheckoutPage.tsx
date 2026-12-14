@@ -331,7 +331,7 @@ export default function ConstruccionCheckoutPage(props: TemplateCheckoutPageProp
           isOpen={props.showPaymentModal}
           onClose={() => {
             props.setShowPaymentModal(false);
-            window.location.href = `/tienda/${props.slug}/seguimiento?codigo=${props.pedidoCreado.codigoSeguimiento}`;
+            ir(`/tienda/${props.slug}/seguimiento?codigo=${encodeURIComponent(props.pedidoCreado.codigoSeguimiento)}`);
           }}
           orderData={{
             id: props.pedidoCreado.id,

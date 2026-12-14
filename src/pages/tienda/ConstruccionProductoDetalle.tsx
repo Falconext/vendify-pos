@@ -289,7 +289,7 @@ export function ConstruccionProductoDetalleView({
             </div>
             <div className="mt-8 grid overflow-hidden rounded-md border border-[#dfe4f4] bg-[#f7f8ff] text-[#55577d] sm:grid-cols-3">
               {[
-                ['solar:shield-check-bold', editable(tienda?.diseno?.construccionProductTrustOne, '100% original')],
+                ['solar:shield-check-bold', editable(tienda?.diseno?.construccionProductTrustOne, 'Pedido en línea')],
                 ['solar:coins-bold', editable(tienda?.diseno?.construccionProductTrustTwo, 'Mejor precio')],
                 ['solar:delivery-bold', editable(tienda?.diseno?.construccionProductTrustThree, tienda?.envioACoordinar ? 'Envío a coordinar' : envioGratis > 0 ? `Envío gratis desde S/ ${envioGratis}` : 'Envío a domicilio')],
               ].map(([icon, label]) => (
@@ -350,7 +350,7 @@ export function ConstruccionProductoDetalleView({
               <p className="flex items-center gap-3"><Icon icon="solar:shield-check-bold" width={20} /> {tienda?.envioACoordinar ? 'Coordinamos el envío contigo' : anuncioEnvioGratis(envioGratis) || 'Envío a domicilio'}</p>
             </div>
             <div className="mt-8 rounded-md bg-gray-50 px-6 py-5 text-center">
-              <p className="text-[13px] font-black uppercase tracking-widest text-[#222]">{editable(tienda?.diseno?.construccionProductSecureTitle, 'Pago seguro garantizado')}</p>
+              <p className="text-[13px] font-black uppercase tracking-widest text-[#222]">{editable(tienda?.diseno?.construccionProductSecureTitle, 'Pago al confirmar tu pedido')}</p>
               <p className="mt-3 text-[13px] font-black text-gray-500">{editable(tienda?.diseno?.construccionProductSecureMethods, 'VISA · Mastercard · Yape · Plin')}</p>
             </div>
           </motion.div>

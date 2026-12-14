@@ -131,7 +131,7 @@ export default function Footer({ tienda, diseno, slug }: FooterProps) {
                 {/* Bottom Bar */}
                 <div className="border-t border-gray-100 pt-5 flex flex-col md:flex-row items-center justify-between gap-3">
                     <p className="text-xs text-[#999]">
-                        &copy; {tienda.nombreComercial || 'Mi Tienda'} {year} — porque tus clientes merecen lo mejor 🐾
+                        &copy; {year} {tienda.nombreComercial || 'Mi Tienda'}. Todos los derechos reservados.
                     </p>
                     <EnlaceLibroReclamaciones slug={s} diseno={diseno} className="text-xs text-[#999]" />
                     <p className="text-xs text-[#BBB]">

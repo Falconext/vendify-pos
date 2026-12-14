@@ -23,7 +23,7 @@ export default function MayeTrendingProducts({ cp, slug, productos, diseno, onAd
   const comunidadText = diseno?.comunidadText || "Únete al Club";
   const communityButton = diseno?.mayeCommunityButton || 'Unirse Ahora';
   const supportLabel = diseno?.mayeSupportLabel || 'Soporte al Cliente';
-  const supportTitle = diseno?.mayeSupportTitle || 'Asistencia Experta 24h Soporte';
+  const supportTitle = diseno?.mayeSupportTitle || 'Asesoría para elegir tu equipo';
   const supportButton = diseno?.mayeSupportButton || 'Empezar';
   const title = diseno?.mayeTrendingProductsTitle || 'Productos Más Buscados';
   const comunidadImage = diseno?.mayeCommunityImageUrl || '/assets/templates/maye/comunidadtec.png';

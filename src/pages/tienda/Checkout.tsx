@@ -31,6 +31,7 @@ import { accionParaErrorDePedido } from '@/features/tiendaSede/erroresPedido';
 import { textoEnvioSinCosto } from '@/utils/envioTienda';
 import { errorCelularPeru } from '@/utils/celularPeru';
 import { formatoSoles } from '@/utils/moneda';
+import { conVistaPrevia } from '@/components/tienda/navTienda';
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4001/api';
 
 const CLIENTE_STORAGE_KEY = (slug: string) => `tienda:${slug}:cliente`;
@@ -918,7 +919,9 @@ export default function Checkout() {
                     isOpen={showPaymentModal}
                     onClose={() => {
                         setShowPaymentModal(false);
-                        window.location.href = `/tienda/${slug}/seguimiento?codigo=${pedidoCreado.codigoSeguimiento}`;
+                        // Sin recargar (conserva la vista previa de plantilla). Mercado Pago y
+                        // tarjeta, más arriba, siguen siendo navegación completa a propósito.
+                        navigate(conVistaPrevia(`/tienda/${slug}/seguimiento?codigo=${encodeURIComponent(pedidoCreado.codigoSeguimiento)}`, diseno));
                     }}
                     orderData={{
                         id: pedidoCreado.id,

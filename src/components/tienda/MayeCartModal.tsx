@@ -69,7 +69,7 @@ export default function MayeCartModal({
                   <Icon icon="solar:bag-3-bold" width={22} style={{ color: cp }} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-black uppercase tracking-[0.28em] text-white/45">Checkout tech</p>
+                  <p className="text-[10px] font-black uppercase tracking-[0.28em] text-white/45">Finalizar compra</p>
                   <h2 className="mt-0.5 text-2xl font-black tracking-tight">Mi carrito</h2>
                   <p className="mt-0.5 text-xs font-semibold text-white/55">
                     {itemCount} {itemCount === 1 ? 'producto seleccionado' : 'productos seleccionados'}

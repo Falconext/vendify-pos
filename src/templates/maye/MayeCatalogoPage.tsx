@@ -166,7 +166,7 @@ export default function MayeCatalogoPage({
               </div>
               <h1 className="text-3xl font-black tracking-tight md:text-5xl">Equipos, componentes y accesorios de alto rendimiento</h1>
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-gray-300">
-                Encuentra laptops, PCs, periféricos y repuestos con stock real, marcas verificadas y atención especializada.
+                Encuentra laptops, PCs, periféricos y repuestos para tu setup.
               </p>
             </div>
             <div className="grid grid-cols-3 gap-3 rounded-2xl border border-white/10 bg-white/10 p-3 backdrop-blur">

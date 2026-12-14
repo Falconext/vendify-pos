@@ -353,16 +353,16 @@ export function UrbanoProductoPreviewPage({
             <footer className="w-full bg-[#1A1A1A] text-white py-16 px-4 md:px-8 mt-auto">
                 <div className="max-w-[1600px] mx-auto grid grid-cols-1 md:grid-cols-4 gap-12">
                     <div className="flex flex-col gap-4">
+                        {/* Sin "Seguimiento"/"Estado de pedido": esta vista previa no tiene esa página
+                            y antes llevaban al checkout. 'detalle' no era una página válida. */}
                         <button onClick={() => onNav('home')} className="text-left text-[10px] font-bold uppercase tracking-widest hover:opacity-70 transition-opacity">Inicio</button>
                         <button onClick={() => onNav('catalogo')} className="text-left text-[10px] font-bold uppercase tracking-widest hover:opacity-70 transition-opacity">Catálogo</button>
-                        <button onClick={() => onNav('detalle')} className="text-left text-[10px] font-bold uppercase tracking-widest hover:opacity-70 transition-opacity">Detalle</button>
+                        <button onClick={() => onNav('producto')} className="text-left text-[10px] font-bold uppercase tracking-widest hover:opacity-70 transition-opacity">Detalle</button>
                         <button onClick={() => onNav('checkout')} className="text-left text-[10px] font-bold uppercase tracking-widest hover:opacity-70 transition-opacity">Finalizar compra</button>
-                        <button onClick={() => onNav('checkout')} className="text-left text-[10px] font-bold uppercase tracking-widest hover:opacity-70 transition-opacity">Seguimiento</button>
                     </div>
                     <div className="flex flex-col gap-4">
                         <button onClick={() => onNav('catalogo')} className="text-left text-[10px] font-bold uppercase tracking-widest hover:opacity-70 transition-opacity">Productos</button>
                         <button onClick={() => onNav('checkout')} className="text-left text-[10px] font-bold uppercase tracking-widest hover:opacity-70 transition-opacity">Pedido</button>
-                        <button onClick={() => onNav('checkout')} className="text-left text-[10px] font-bold uppercase tracking-widest hover:opacity-70 transition-opacity">Estado de pedido</button>
                         <button onClick={() => onNav('home')} className="text-left text-[10px] font-bold uppercase tracking-widest hover:opacity-70 transition-opacity">Tienda</button>
                     </div>
                     <div className="md:col-span-2 flex flex-col items-start md:items-end">

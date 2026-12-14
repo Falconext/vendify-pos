@@ -27,7 +27,8 @@ export default function MayeHero({ cp, slug, diseno, productos = [], allCategori
   const navigate = useNavigate();
 
   const heroTitle = diseno?.heroTitle || "Laptops y PCs\nAlta Gama";
-  const heroSubtitle = diseno?.heroSubtitle || "Equipos y accesorios de última generación. Por tiempo limitado para clientes nuevos, obtén envío gratis en tus pedidos.";
+  // Sin "envío gratis por tiempo limitado" inventado: la tienda puede no ofrecerlo.
+  const heroSubtitle = diseno?.heroSubtitle || "Equipos y accesorios de última generación.";
   const heroEyebrow = diseno?.mayeHeroEyebrow || 'Selección destacada';
   const heroButton = diseno?.mayeHeroButton || 'Ver catálogo';
   const realCategoryNames = Array.from(new Set([

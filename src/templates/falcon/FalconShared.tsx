@@ -1,5 +1,5 @@
 import EnlaceLibroReclamaciones from '@/components/tienda/EnlaceLibroReclamaciones';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type MouseEvent } from 'react';
 import { EnlaceTienda, itemsDeMenu, productoEnCategoria, useIrEnTienda, type ItemMenu } from '@/components/tienda/navTienda';
 import { FALCON_MENU_ATENCION, FALCON_MENU_OFERTAS, FALCON_MENU_PIE } from '@/templates/falcon/menuFalcon';
 import { Icon } from '@iconify/react';
@@ -9,6 +9,9 @@ import { buildStorePurchaseWhatsappUrl } from '@/utils/storeWhatsapp';
 
 import { sinStock } from '@/templates/shared/ventaSinStock';
 import { useEnvioGratisDesde } from '@/templates/shared/envioGratis';
+import { formatoSoles } from '@/utils/moneda';
+import { compartirOCopiar, enlacesCompartir, urlParaCompartir } from '@/utils/compartirTienda';
+import { resenasDelProducto } from '@/templates/shared/datosProducto';
 export const GREEN = '#1a8d4e';
 
 // True si el color es muy claro (poco contraste sobre fondo blanco).
@@ -42,7 +45,8 @@ export const FALCON_DEFAULT_IMAGES = {
 
 export const getName = (item: any) => (typeof item === 'string' ? item : item?.nombre || item?.name || item?.codigo || '');
 export const editable = (value: any, fallback: string) => String(value || '').trim() || fallback;
-export const money = (value: number) => `S/ ${Number(value || 0).toFixed(2)}`;
+/** "S/ 1,234.50": con separador de miles (antes toFixed dejaba "S/ 1234.50"). */
+export const money = (value: number) => formatoSoles(value);
 export const getImg = (p: any) => p?.imagenUrl || p?.imagen || p?.imageUrl || p?.foto || '';
 export const catOf = (p: any) => (typeof p?.categoria === 'object' ? p?.categoria?.nombre : p?.categoria) || '';
 export const storeNameOf = (tienda: any) => tienda?.nombreComercial || tienda?.nombre || tienda?.razonSocial || 'Falcon';
@@ -116,16 +120,23 @@ const DEFAULT_BLOG_BODY = [
 
 /** Build safe HTML from plain paragraphs when a post has no rich `bodyHtml`. */
 export function blogBodyToHtml(body?: string[]): string {
-  const paras = Array.isArray(body) && body.length ? body : DEFAULT_BLOG_BODY;
+  const paras = Array.isArray(body) ? body.filter((p) => String(p ?? '').trim()) : [];
   return paras.map((p) => `<p>${String(p)}</p>`).join('');
 }
 
-export function getFalconBlogPosts(diseno?: any): FalconBlogPost[] {
+/**
+ * Artículos del blog. Los de ejemplo (Lorem ipsum, fecha 2024) solo se ven en
+ * la vista previa (`slug === 'preview'` o vista previa de plantilla); en la
+ * tienda real, sin artículos del dueño, la lista queda vacía y el blog se oculta.
+ */
+export function getFalconBlogPosts(diseno?: any, slug?: string): FalconBlogPost[] {
+  const ejemplos = slug === 'preview' || Boolean(diseno?.__previewPlantillaId);
   const raw =
     Array.isArray(diseno?.storeBlogPosts) && diseno.storeBlogPosts.length ? diseno.storeBlogPosts :
     Array.isArray(diseno?.blogPosts) && diseno.blogPosts.length ? diseno.blogPosts :
     Array.isArray(diseno?.falconBlogPosts) && diseno.falconBlogPosts.length ? diseno.falconBlogPosts :
     null;
+  if (!raw && !ejemplos) return [];
   const base: Omit<FalconBlogPost, 'id'>[] = raw || [
     { image: 'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&q=80&w=800', date: '11 Dic, 2024', title: 'Los mejores accesorios para potenciar el rendimiento de tu smartphone', excerpt: 'Lorem ipsum dolor sit amet consectetur. Molestie cras volutpat fringilla pellentesque lobortis...', category: 'Guías', tags: ['Accesorios', 'Audífonos'] },
     { image: 'https://images.unsplash.com/photo-1622979135225-d2ba269cf1ac?auto=format&fit=crop&q=80&w=800', date: '11 Dic, 2024', title: 'El futuro de los accesorios electrónicos: tendencias a seguir', excerpt: 'Lorem ipsum dolor sit amet consectetur. Molestie cras volutpat fringilla pellentesque lobortis...', category: 'Tendencias', tags: ['Tendencias', 'Tecnología'] },
@@ -135,12 +146,13 @@ export function getFalconBlogPosts(diseno?: any): FalconBlogPost[] {
     { image: 'https://images.unsplash.com/photo-1592840496694-26d035b52b48?auto=format&fit=crop&q=80&w=800', date: '11 Dic, 2024', title: 'Guía definitiva de controles gaming: características y más', excerpt: 'Lorem ipsum dolor sit amet consectetur. Molestie cras volutpat fringilla pellentesque lobortis...', category: 'Tendencias', tags: ['Gaming', 'Controles'] },
   ];
   return base.map((p, i) => {
+    // En los artículos del dueño no se inventan autor, etiquetas ni texto.
     const post: FalconBlogPost = {
       id: (p as any).id || String(i + 1),
-      author: (p as any).author || 'Falcon',
+      author: (p as any).author || (raw ? '' : 'Falcon'),
       category: (p as any).category || 'Novedades',
-      tags: Array.isArray((p as any).tags) && (p as any).tags.length ? (p as any).tags : ['Accesorios', 'Audífonos'],
-      body: Array.isArray((p as any).body) && (p as any).body.length ? (p as any).body : DEFAULT_BLOG_BODY,
+      tags: Array.isArray((p as any).tags) && (p as any).tags.length ? (p as any).tags : (raw ? [] : ['Accesorios', 'Audífonos']),
+      body: Array.isArray((p as any).body) && (p as any).body.length ? (p as any).body : (raw ? [] : DEFAULT_BLOG_BODY),
       ...p,
     } as FalconBlogPost;
     if (!post.bodyHtml || !String(post.bodyHtml).trim()) post.bodyHtml = blogBodyToHtml(post.body);
@@ -188,6 +200,55 @@ export function FalconCardIcon({ icon, green, onClick }: { icon: string; green: 
   );
 }
 
+const BOTON_COMPARTIR = 'flex h-9 w-9 items-center justify-center rounded-md border border-gray-200 transition-colors';
+
+/** Botones de compartir de verdad: WhatsApp, Facebook, X y "copiar enlace" (menú nativo en el celular). */
+export function FalconCompartir({ nombre, green }: { nombre: string; green: string }) {
+  const [aviso, setAviso] = useState<string | null>(null);
+  const url = typeof window === 'undefined' ? '' : urlParaCompartir(window.location.href);
+  const enlaces = enlacesCompartir(url, nombre);
+  const resaltar = (e: MouseEvent<HTMLElement>, activo: boolean) => {
+    e.currentTarget.style.background = activo ? green : 'transparent';
+    e.currentTarget.style.color = activo ? '#fff' : green;
+  };
+  const compartir = async () => {
+    const r = await compartirOCopiar({ url, titulo: nombre });
+    if (r === 'copiado') setAviso('Enlace copiado');
+    else if (r === 'error') setAviso('No se pudo copiar el enlace');
+    if (r === 'copiado' || r === 'error') window.setTimeout(() => setAviso(null), 2500);
+  };
+  const redes: Array<[string, string, string]> = [
+    ['ri:whatsapp-line', enlaces.whatsapp, 'Compartir por WhatsApp'],
+    ['ri:facebook-fill', enlaces.facebook, 'Compartir en Facebook'],
+    ['ri:twitter-x-fill', enlaces.x, 'Compartir en X'],
+  ];
+  return (
+    <>
+      {redes.map(([ic, href, label]) => (
+        <a key={ic} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} title={label} className={BOTON_COMPARTIR} style={{ color: green }} onMouseEnter={(e) => resaltar(e, true)} onMouseLeave={(e) => resaltar(e, false)}><Icon icon={ic} width={17} /></a>
+      ))}
+      <button type="button" onClick={compartir} aria-label="Copiar enlace" title="Copiar enlace" className={BOTON_COMPARTIR} style={{ color: green }} onMouseEnter={(e) => resaltar(e, true)} onMouseLeave={(e) => resaltar(e, false)}><Icon icon="solar:link-linear" width={17} /></button>
+      {aviso && <span role="status" className="text-xs font-bold text-gray-500">{aviso}</span>}
+    </>
+  );
+}
+
+/** Estrellas + cantidad de reseñas, solo si el producto trae reseñas reales. */
+export function FalconResenas({ producto, size = 14, className = 'text-xs' }: { producto: any; size?: number; className?: string }) {
+  const resenas = resenasDelProducto(producto);
+  if (!resenas) return null;
+  return (
+    <div className="flex items-center gap-1.5" aria-label={`${resenas.promedio} de 5 estrellas`}>
+      <div className="flex text-[#e11d48]">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Icon key={i} icon={i + 1 <= resenas.promedio ? 'solar:star-bold' : i + 0.5 === resenas.promedio ? 'solar:star-half-bold' : 'solar:star-linear'} width={size} />
+        ))}
+      </div>
+      <span className={`${className} text-gray-400`}>( {resenas.cantidad} {resenas.cantidad === 1 ? 'reseña' : 'reseñas'} )</span>
+    </div>
+  );
+}
+
 export function FalconProductCard({
   producto, green, onOpen, onAdd, onQuickView, onWishlist, onCompare, inWishlist, diseno,
 }: {
@@ -197,9 +258,8 @@ export function FalconProductCard({
   const pricing = getProductPricing(producto);
   const img = getImg(producto);
   const name = producto?.descripcion || producto?.nombre || 'Producto';
-  const desc = plainText(producto?.detalle || producto?.descripcionCorta || producto?.descripcionLarga || '') ||
-    'Lorem ipsum dolor sit amet consectetur. Est morbi cum bibendum id eleifend...';
-  const reviews = Number(producto?.numReviews || producto?.reviews || 1);
+  // Sin descripción real no se rellena con Lorem ipsum.
+  const desc = plainText(producto?.detalle || producto?.descripcionCorta || producto?.descripcionLarga || '');
   const outOfStock = sinStock(Number(producto?.stock ?? 1));
 
   return (
@@ -228,11 +288,8 @@ export function FalconProductCard({
       </div>
       <div className="flex flex-1 flex-col px-5 pb-5">
         <h3 className="line-clamp-1 text-lg font-bold" style={{ color: green }}>{name}</h3>
-        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-gray-400">{desc}</p>
-        <div className="mt-3 flex items-center gap-2">
-          <div className="flex text-[#e11d48]">{Array.from({ length: 5 }).map((_, i) => <Icon key={i} icon="solar:star-bold" width={14} />)}</div>
-          <span className="text-xs text-gray-400">( {reviews} {reviews === 1 ? 'review' : 'reviews'} )</span>
-        </div>
+        {desc && <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-gray-400">{desc}</p>}
+        <div className="mt-3"><FalconResenas producto={producto} /></div>
         <div className="mt-3 flex items-center gap-2">
           {pricing.enOferta && <span className="text-sm font-semibold text-gray-400 line-through">{money(pricing.precioRegular)}</span>}
           <span className="text-lg font-black text-[#151515]">{money(pricing.precioFinal)}</span>
@@ -294,7 +351,7 @@ export function FalconHeader({
   const catNames = useMemo(() => (Array.isArray(categories) ? categories.map(getName).filter(Boolean) : []), [categories]);
   const prods = Array.isArray(products) ? products : [];
   const prodsOf = (name: string) => prods.filter((p) => productoEnCategoria(p, name));
-  const blogPosts = getFalconBlogPosts(diseno);
+  const blogPosts = getFalconBlogPosts(diseno, slug);
   const [hoverCat, setHoverCat] = useState<string>('');
   const activeCat = hoverCat || catNames[0] || '';
   const activeCatProducts = (prodsOf(activeCat).length ? prodsOf(activeCat) : prods).slice(0, 8);
@@ -340,17 +397,20 @@ export function FalconHeader({
             <nav className="hidden items-center gap-8 text-sm font-semibold text-[#151515] lg:flex">
               <button type="button" onClick={() => ir(`/tienda/${slug}`)} onMouseEnter={() => setOpenMenu(null)} className="transition-colors hover:opacity-70" style={{ color: accent }}>{editable(diseno?.falconNavHome, 'Inicio')}</button>
               <button type="button" onClick={() => goCatalog()} onMouseEnter={() => setOpenMenu('productos')} className="inline-flex items-center gap-1 transition-colors hover:opacity-70">{editable(diseno?.falconNavProducts, 'Productos')} <Icon icon="solar:alt-arrow-down-linear" width={14} /></button>
-              <div className="relative" onMouseEnter={() => setOpenMenu('blog')}>
-                <button type="button" onClick={() => goBlog()} className="inline-flex items-center gap-1 transition-colors hover:opacity-70">{editable(diseno?.falconNavBlog, 'Blog')} <Icon icon="solar:alt-arrow-down-linear" width={14} /></button>
-                {openMenu === 'blog' && (
-                  <div className="absolute left-1/2 top-full z-50 w-52 -translate-x-1/2 pt-3">
-                    <div className="overflow-hidden rounded-xl border border-gray-100 bg-white py-2 shadow-2xl">
-                      <button type="button" onClick={() => goBlog()} className="block w-full px-5 py-2.5 text-left text-sm font-semibold text-[#151515] transition-colors hover:bg-gray-50" onMouseEnter={(e) => (e.currentTarget.style.color = accent)} onMouseLeave={(e) => (e.currentTarget.style.color = '#151515')}>Lista de blog</button>
-                      <button type="button" onClick={() => goBlog(blogPosts[0]?.id)} className="block w-full px-5 py-2.5 text-left text-sm font-semibold text-[#151515] transition-colors hover:bg-gray-50" onMouseEnter={(e) => (e.currentTarget.style.color = accent)} onMouseLeave={(e) => (e.currentTarget.style.color = '#151515')}>Detalle de blog</button>
+              {/* Sin artículos del dueño no hay blog que mostrar. */}
+              {blogPosts.length > 0 && (
+                <div className="relative" onMouseEnter={() => setOpenMenu('blog')}>
+                  <button type="button" onClick={() => goBlog()} className="inline-flex items-center gap-1 transition-colors hover:opacity-70">{editable(diseno?.falconNavBlog, 'Blog')} <Icon icon="solar:alt-arrow-down-linear" width={14} /></button>
+                  {openMenu === 'blog' && (
+                    <div className="absolute left-1/2 top-full z-50 w-52 -translate-x-1/2 pt-3">
+                      <div className="overflow-hidden rounded-xl border border-gray-100 bg-white py-2 shadow-2xl">
+                        <button type="button" onClick={() => goBlog()} className="block w-full px-5 py-2.5 text-left text-sm font-semibold text-[#151515] transition-colors hover:bg-gray-50" onMouseEnter={(e) => (e.currentTarget.style.color = accent)} onMouseLeave={(e) => (e.currentTarget.style.color = '#151515')}>Lista de blog</button>
+                        <button type="button" onClick={() => goBlog(blogPosts[0]?.id)} className="block w-full px-5 py-2.5 text-left text-sm font-semibold text-[#151515] transition-colors hover:bg-gray-50" onMouseEnter={(e) => (e.currentTarget.style.color = accent)} onMouseLeave={(e) => (e.currentTarget.style.color = '#151515')}>Detalle de blog</button>
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
               {ofertas.map((it) => (
                 <EnlaceTienda key={it.key} href={it.href!} slug={slug} diseno={diseno} target={it.externo ? '_blank' : undefined} rel={it.externo ? 'noreferrer' : undefined} onMouseEnter={() => setOpenMenu(null)} className="transition-colors hover:opacity-70">{it.label}</EnlaceTienda>
               ))}
@@ -435,12 +495,14 @@ export function FalconHeader({
 // ─────────────────────────────────────────────────────────────────────────────
 export function FalconBenefits({ green, diseno }: { green: string; diseno?: any }) {
   const benefits: [string, string, string][] = [
-    ['solar:refresh-square-bold', editable(diseno?.falconBenefit1Title, 'Devoluciones fáciles'), editable(diseno?.falconBenefit1Text, 'De vendedores seleccionados')],
-    ['solar:delivery-bold', editable(diseno?.falconBenefit2Title, 'Envío rápido'), editable(diseno?.falconBenefit2Text, 'Te confirmamos la entrega')],
+    ['solar:refresh-square-bold', editable(diseno?.falconBenefit1Title, 'Atención personalizada'), editable(diseno?.falconBenefit1Text, 'Te ayudamos a elegir')],
+    ['solar:delivery-bold', editable(diseno?.falconBenefit2Title, 'Entrega coordinada'), editable(diseno?.falconBenefit2Text, 'Te confirmamos la entrega')],
     ['solar:card-bold', editable(diseno?.falconBenefit3Title, 'Pago seguro'), editable(diseno?.falconBenefit3Text, 'Paga como prefieras')],
-    ['solar:sale-bold', 'Descuentos online', 'Descuentos por volumen'],
-    ['solar:question-circle-bold', '¿Necesitas ayuda?', 'Soporte 24/7 dedicado'],
-    ['solar:filter-bold', 'Productos curados', 'De vendedores seleccionados'],
+    // Sin promesas fijas que el negocio quizá no cumple ("Soporte 24/7",
+    // "Descuentos por volumen", "De vendedores seleccionados").
+    ['solar:cart-large-2-bold', 'Compra en línea', 'Haz tu pedido cuando quieras'],
+    ['solar:question-circle-bold', '¿Necesitas ayuda?', 'Escríbenos y te respondemos'],
+    ['solar:map-arrow-right-bold', 'Seguimiento', 'Revisa el estado de tu pedido'],
   ];
   return (
     <div className="border-t border-gray-100 bg-white">
@@ -493,7 +555,8 @@ export function FalconFooter({ tienda, slug, green, categories = [], diseno }: {
         >
           <div className="lg:col-span-1">
             <FalconLogo storeName={storeName} green={green} logo={tienda?.logo || tienda?.logoUrl} />
-            <p className="mt-4 max-w-xs text-sm leading-relaxed">{editable(diseno?.falconFooterAbout, 'Tecnología y gadgets de última generación con envío a todo el país y soporte técnico garantizado.')}</p>
+            {/* La descripción del dueño (editor o la de la tienda); sin texto que prometa envíos o garantías. */}
+            {editable(diseno?.falconFooterAbout, tienda?.descripcionTienda || '') && <p className="mt-4 max-w-xs text-sm leading-relaxed">{editable(diseno?.falconFooterAbout, tienda?.descripcionTienda || '')}</p>}
             {redes.length > 0 && <p className="mt-6 text-sm font-black text-[#151515]">Síguenos</p>}
             {redes.length > 0 && <div className="mt-3 flex gap-2">
               {redes.map(({ icon: ic, url }) => (
@@ -527,7 +590,8 @@ export function FalconFooter({ tienda, slug, green, categories = [], diseno }: {
           </div>
           <div>
             <div className="flex items-start gap-3 text-sm"><Icon icon="solar:map-point-linear" width={20} style={{ color: green }} /><span>{editable(diseno?.falconFooterAddress, tienda?.direccion || '')}</span></div>
-            <div className="mt-3 flex items-center gap-3 text-sm"><Icon icon="solar:letter-linear" width={20} style={{ color: green }} /><span>{tienda?.correo || tienda?.email || 'contacto@ejemplo.com'}</span></div>
+            {/* Sin correo de ejemplo: la ficha pública no trae correo y salía "contacto@ejemplo.com". */}
+            {(tienda?.correo || tienda?.email) && <div className="mt-3 flex items-center gap-3 text-sm"><Icon icon="solar:letter-linear" width={20} style={{ color: green }} /><span>{tienda?.correo || tienda?.email}</span></div>}
             <div className="mt-3 flex items-center gap-3 text-sm"><Icon icon="solar:phone-calling-linear" width={20} style={{ color: green }} /><span>{tienda?.whatsappTienda || tienda?.telefono || tienda?.celular || ''}</span></div>
             <button type="button" onClick={() => ir(`/tienda/${slug}/contacto`)} className="mt-6 inline-flex items-center gap-2 rounded-md px-6 py-3 text-sm font-black text-white transition-transform hover:scale-[1.02]" style={{ background: green }}>
               <Icon icon="solar:chat-round-dots-bold" width={18} /> {editable(diseno?.falconFooterContactButton, 'Contáctanos')}
@@ -556,9 +620,8 @@ export function FalconQuickView({ producto, green, onClose, onAdd, onOpen }: { p
   const pricing = getProductPricing(producto);
   const img = getImg(producto);
   const name = producto?.descripcion || producto?.nombre || 'Producto';
-  const desc = plainText(producto?.detalle || producto?.descripcionLarga || producto?.descripcionCorta || '') ||
-    'Lorem ipsum dolor sit amet consectetur. Est morbi cum bibendum id eleifend ultrices enim nec. Vitae morbi mus imperdiet tincidunt ultrices hendrerit.';
-  const reviews = Number(producto?.numReviews || producto?.reviews || 1);
+  const desc = plainText(producto?.detalle || producto?.descripcionLarga || producto?.descripcionCorta || '');
+  const conResenas = Boolean(resenasDelProducto(producto));
   // Vendidos reales; sin dato no se muestra (antes: "21 vendidos en las últimas 24 horas" fijo).
   const sold = Number(producto?.vendidos || 0);
   return (
@@ -569,13 +632,15 @@ export function FalconQuickView({ producto, green, onClose, onAdd, onOpen }: { p
         <div className="relative flex items-center justify-center bg-[#f5f5f7] p-10">{img ? <img src={img} alt={name} className="max-h-[340px] max-w-full object-contain" /> : <Icon icon="solar:box-bold-duotone" width={120} className="text-gray-300" />}</div>
         <div className="flex flex-col overflow-y-auto p-8">
           <h2 className="text-2xl font-black text-[#151515]">{name}</h2>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1.5"><div className="flex text-[#e11d48]">{Array.from({ length: 5 }).map((_, i) => <Icon key={i} icon="solar:star-bold" width={15} />)}</div><span className="text-sm text-gray-400">( {reviews} {reviews === 1 ? 'review' : 'reviews'} )</span></div>
-            {sold > 0 && <span className="inline-flex items-center gap-1.5 text-sm text-gray-500"><Icon icon="solar:fire-bold" width={16} className="text-[#e11d48]" /> {sold} vendidos</span>}
-          </div>
+          {(conResenas || sold > 0) && (
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <FalconResenas producto={producto} size={15} className="text-sm" />
+              {sold > 0 && <span className="inline-flex items-center gap-1.5 text-sm text-gray-500"><Icon icon="solar:fire-bold" width={16} className="text-[#e11d48]" /> {sold} {sold === 1 ? 'vendido' : 'vendidos'}</span>}
+            </div>
+          )}
           <div className="mt-5 flex items-center gap-3"><span className="text-2xl font-black text-[#151515]">{money(pricing.precioFinal)}</span>{pricing.enOferta && <span className="text-lg font-semibold text-gray-400 line-through">{money(pricing.precioRegular)}</span>}</div>
           {pricing.enOferta && <p className="mt-1 text-sm text-gray-500">Descuento: {money(pricing.precioRegular - pricing.precioFinal)} ({pricing.porcentajeDescuento}%)</p>}
-          <p className="mt-5 text-sm leading-relaxed text-gray-500">{desc}</p>
+          {desc && <p className="mt-5 text-sm leading-relaxed text-gray-500">{desc}</p>}
           <div className="mt-auto flex gap-3 pt-8">
             <button type="button" onClick={onAdd} className="flex-1 rounded-md py-3 text-sm font-bold text-white transition-transform hover:scale-[1.02]" style={{ background: green }}>Agregar al carrito</button>
             <button type="button" onClick={onOpen} className="rounded-md border-2 px-6 py-3 text-sm font-bold" style={{ borderColor: green, color: green }}>Ver detalle</button>

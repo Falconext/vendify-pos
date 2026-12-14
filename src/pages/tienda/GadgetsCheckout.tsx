@@ -153,7 +153,7 @@ export default function GadgetsCheckout({
         <div className="flex flex-col lg:flex-row gap-6 items-start">
 
           {/* ── LEFT ── */}
-          <div className="flex-1 min-w-0 space-y-4">
+          <div className="w-full min-w-0 flex-1 space-y-4">
 
             {/* Cart items */}
             <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">

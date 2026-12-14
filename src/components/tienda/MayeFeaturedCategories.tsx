@@ -20,11 +20,11 @@ export default function MayeFeaturedCategories({ cp, slug, diseno }: MayeFeature
       title: diseno?.mayeCategory1Title || 'Laptops y PCs',
       image: diseno?.mayeCategory1ImageUrl || '/assets/templates/maye/catlaptopspc.png',
       items: [
-        'Laptops Gamers',
-        'Componentes y Ensamblaje',
-        'PCs de Escritorio',
-        'Filtros de Aire',
-        'Sistemas de Escape'
+        'Laptops gamer',
+        'Laptops de oficina',
+        'PCs de escritorio',
+        'Monitores',
+        'Accesorios'
       ]
     },
     {
@@ -32,11 +32,11 @@ export default function MayeFeaturedCategories({ cp, slug, diseno }: MayeFeature
       title: diseno?.mayeCategory2Title || 'Componentes de PC',
       image: diseno?.mayeCategory2ImageUrl || '/assets/templates/maye/componentes.png',
       items: [
-        'Rodamientos de Rueda',
-        'Tarjetas Gráficas',
+        'Tarjetas gráficas',
         'Procesadores',
-        'Placas Madre',
-        'Accesorios para Ruedas'
+        'Placas madre',
+        'Memorias RAM',
+        'Almacenamiento'
       ]
     },
     {
@@ -44,11 +44,11 @@ export default function MayeFeaturedCategories({ cp, slug, diseno }: MayeFeature
       title: diseno?.mayeCategory3Title || 'Periféricos',
       image: diseno?.mayeCategory3ImageUrl || '/assets/templates/maye/perifericos.png',
       items: [
-        'Eje de Transmisión y Junta CV',
-        'Bujes y Relacionados',
-        'Componentes de Suspensión',
-        'Placas Madre',
-        'Teclados y Mouses'
+        'Teclados',
+        'Mouses',
+        'Audífonos',
+        'Webcams',
+        'Sillas gamer'
       ]
     }
   ];
@@ -67,7 +67,7 @@ export default function MayeFeaturedCategories({ cp, slug, diseno }: MayeFeature
           {diseno?.mayeFeaturedCategoriesTitle || 'Categorías Destacadas'}
         </h2>
         <p className="text-gray-500 text-sm md:text-base leading-relaxed">
-          {diseno?.mayeFeaturedCategoriesText || 'Encuentra los mejores equipos tecnológicos con la garantía de nuestras marcas asociadas. Contamos con todo lo que necesitas para tu setup.'}
+          {diseno?.mayeFeaturedCategoriesText || 'Encuentra equipos tecnológicos y todo lo que necesitas para tu setup.'}
         </p>
       </motion.div>
 

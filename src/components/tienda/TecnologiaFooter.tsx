@@ -72,10 +72,11 @@ export default function TecnologiaFooter({ tienda, slug, diseno, categories = []
       <div className="border-y border-white/10 bg-white">
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-8 sm:grid-cols-2 lg:grid-cols-4 lg:px-6">
           {[
-            ['solar:delivery-bold-duotone', 'Envíos seguros', 'Despachos a domicilio y agencias con seguimiento.'],
-            ['solar:shield-check-bold-duotone', 'Garantía real', 'Productos con respaldo técnico y comprobante.'],
-            ['solar:card-2-bold-duotone', 'Pagos confiables', 'Yape, Plin, efectivo y medios configurados por tienda.'],
-            ['solar:headphones-round-bold-duotone', 'Soporte técnico', 'Acompañamiento antes y después de tu compra.'],
+            // Sin garantías, soporte ni agencias que la tienda no configuró: solo lo que el sistema hace.
+            ['solar:cart-large-2-bold-duotone', 'Compra en línea', 'Arma tu pedido desde cualquier dispositivo.'],
+            ['solar:card-2-bold-duotone', 'Pago al confirmar', 'Con los medios de pago de la tienda.'],
+            ['solar:delivery-bold-duotone', 'Seguimiento de pedido', 'Consulta el estado con tu código.'],
+            ['solar:chat-round-dots-bold-duotone', 'Atención directa', 'Escríbenos si tienes dudas.'],
           ].map(([icon, title, text]) => (
             <div key={title} className="flex items-start gap-4">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-lg" style={{ background: cp, boxShadow: `0 12px 28px ${cp}30` }}>

@@ -695,8 +695,9 @@ export default function GadgetsProductoDetalle() {
 
               <div className="grid grid-cols-2 gap-3 mb-6">
                 {[
-                  { icon: 'solar:truck-bold-duotone', color: cp, title: 'Entrega rápida', sub: 'Coordinada con la tienda' },
-                  { icon: 'solar:shield-check-bold-duotone', color: '#22C55E', title: 'Compra segura', sub: 'Atención por WhatsApp' },
+                  // Sin "Entrega rápida" ni WhatsApp que la tienda quizá no tiene.
+                  { icon: 'solar:truck-bold-duotone', color: cp, title: 'Entrega', sub: 'Coordinada con la tienda' },
+                  { icon: 'solar:map-arrow-square-bold-duotone', color: '#22C55E', title: 'Seguimiento', sub: 'Consulta tu pedido con tu código' },
                 ].map(({ icon, color, title, sub }) => (
                   <div key={title} className="flex items-center gap-3 bg-gray-50 rounded-xl p-3 border border-gray-100">
                     <Icon icon={icon} width={24} style={{ color }} className="flex-shrink-0" />

@@ -508,7 +508,7 @@ export default function ConstruccionHomePage({
           <div className="relative mx-auto grid min-h-[560px] max-w-7xl items-center gap-8 px-4 py-14 md:min-h-[640px] lg:grid-cols-[.92fr_1.08fr] lg:px-6">
             <motion.div initial="hidden" animate="show" variants={fadeUp} className="relative z-10">
               <p className="text-base font-medium uppercase tracking-[0.08em] text-white/85 sm:text-xl md:text-2xl">
-                {editable(diseno?.construccionHeroEyebrow, 'Mejores descuentos de hasta 15%')}
+                {editable(diseno?.construccionHeroEyebrow, 'Todo para tu obra')}
               </p>
               <h1 className="mt-6 max-w-3xl text-4xl font-black uppercase leading-[0.95] tracking-tight text-white sm:text-5xl md:text-7xl">
                 {editable(diseno?.construccionHeroTitle, 'Herramientas de alto rendimiento')}
@@ -535,9 +535,9 @@ export default function ConstruccionHomePage({
         <section className="bg-white">
           <div className="mx-auto grid max-w-7xl gap-6 px-4 py-7 md:grid-cols-2 lg:grid-cols-4 lg:px-6">
             {[
-              ['solar:delivery-bold', editable(diseno?.construccionBenefitOneTitle, 'Compra y devolución fáciles'), editable(diseno?.construccionBenefitOneText, 'Compra y gestiona devoluciones sin fricción')],
-              ['solar:bag-5-bold', editable(diseno?.construccionBenefitTwoTitle, 'Pagos seguros'), editable(diseno?.construccionBenefitTwoText, 'Seguridad al 100% en tus pagos')],
-              ['solar:headphones-round-sound-bold', editable(diseno?.construccionBenefitThreeTitle, 'Soporte disponible 24/7'), editable(diseno?.construccionBenefitThreeText, 'Atención todos los días')],
+              ['solar:delivery-bold', editable(diseno?.construccionBenefitOneTitle, 'Compra fácil'), editable(diseno?.construccionBenefitOneText, 'Pide en línea y coordina la entrega')],
+              ['solar:bag-5-bold', editable(diseno?.construccionBenefitTwoTitle, 'Pago al confirmar'), editable(diseno?.construccionBenefitTwoText, 'Con los medios de pago de la tienda')],
+              ['solar:headphones-round-sound-bold', editable(diseno?.construccionBenefitThreeTitle, 'Atención directa'), editable(diseno?.construccionBenefitThreeText, 'Escríbenos si tienes dudas')],
               ['solar:rocket-bold', editable(diseno?.construccionBenefitFourTitle, 'Compra desde la app'), editable(diseno?.construccionBenefitFourText, 'Descarga la app y recibe ofertas')],
             ].map(([icon, title, desc], index) => (
               <motion.div key={title} variants={fadeUp} initial="hidden" whileInView="show" viewport={{ once: true, amount: 0.4 }} transition={{ delay: index * 0.04 }} className="flex items-center gap-5">

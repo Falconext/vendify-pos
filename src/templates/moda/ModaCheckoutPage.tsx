@@ -4,6 +4,7 @@ import ModaPaymentConfirmationModal from '@/components/tienda/ModaPaymentConfirm
 import ModaConfirmOrderModal from '@/components/tienda/ModaConfirmOrderModal';
 import { Icon } from '@iconify/react';
 import { useNavigate } from 'react-router-dom';
+import { useIrEnTienda } from '@/components/tienda/navTienda';
 import type { TemplateCheckoutPageProps } from '@/templates/shared/types';
 import { BancoLogo } from '@/components/shared/BancoLogo';
 
@@ -42,6 +43,8 @@ export default function ModaCheckoutPage({
   showPaymentModal, setShowPaymentModal, pedidoCreado, enviarPedido,
 }: TemplateCheckoutPageProps) {
   const navigate = useNavigate();
+  // Seguimiento sin recargar: respeta la vista previa y el dominio propio.
+  const irEnTienda = useIrEnTienda(slug, diseno);
   const subtotal = calcularSubtotal();
   const envio = calcularCostoEnvio();
   const total = calcularTotal();
@@ -353,7 +356,7 @@ export default function ModaCheckoutPage({
       {pedidoCreado && (
         <ModaPaymentConfirmationModal
           isOpen={showPaymentModal}
-          onClose={() => { setShowPaymentModal(false); window.location.href = `/tienda/${slug}/seguimiento?codigo=${pedidoCreado.codigoSeguimiento}`; }}
+          onClose={() => { setShowPaymentModal(false); irEnTienda(`/tienda/${slug}/seguimiento?codigo=${encodeURIComponent(pedidoCreado.codigoSeguimiento)}`); }}
           orderData={{ id: pedidoCreado.id, codigoSeguimiento: pedidoCreado.codigoSeguimiento, total: pedidoCreado.total || calcularTotal(), medioPago: formData.medioPago, tipoEntrega: formData.tipoEntrega, clienteNombre: formData.clienteNombre }}
           paymentConfig={configPago ? { yapeQR: configPago.yapeQR || configPago.yapeQrUrl || undefined, plinQR: configPago.plinQR || configPago.plinQrUrl || undefined, yapeNumero: configPago.yapeNumero || undefined, plinNumero: configPago.plinNumero || undefined, whatsappTienda: configPago?.whatsappTienda ?? tienda?.whatsappTienda ?? tienda?.diseno?.whatsappTienda } : undefined}
           storeSlug={slug || ''}

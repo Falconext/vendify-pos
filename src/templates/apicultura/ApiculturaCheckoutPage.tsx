@@ -311,7 +311,7 @@ export default function ApiculturaCheckoutPage(props: TemplateCheckoutPageProps)
           isOpen={showPaymentModal}
           onClose={() => {
             setShowPaymentModal(false);
-            window.location.href = `/tienda/${slug}/seguimiento?codigo=${pedidoCreado.codigoSeguimiento}`;
+            ir(`/tienda/${slug}/seguimiento?codigo=${encodeURIComponent(pedidoCreado.codigoSeguimiento)}`);
           }}
           orderData={{
             id: pedidoCreado.id,

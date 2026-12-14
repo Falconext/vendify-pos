@@ -40,7 +40,7 @@ export default function MayeFooter({ tienda, slug, diseno }: Props) {
     {
       icon: 'mdi:truck-fast',
       title: diseno?.mayeFooterFeature1Title || 'Despacho coordinado',
-      text: diseno?.mayeFooterFeature1Text || 'Envios o recojo segun la configuracion disponible de la tienda.',
+      text: diseno?.mayeFooterFeature1Text || 'Envíos o recojo según la configuración de la tienda.',
     },
     {
       icon: 'solar:card-bold',
@@ -50,12 +50,12 @@ export default function MayeFooter({ tienda, slug, diseno }: Props) {
     {
       icon: 'solar:refresh-circle-bold',
       title: diseno?.mayeFooterFeature3Title || 'Atención postventa',
-      text: diseno?.mayeFooterFeature3Text || 'Consulta cambios, garantia o seguimiento directamente con la tienda.',
+      text: diseno?.mayeFooterFeature3Text || 'Consulta cambios o seguimiento directamente con la tienda.',
     },
     {
       icon: 'solar:headphones-round-bold',
       title: diseno?.mayeFooterFeature4Title || 'Soporte de compra',
-      text: diseno?.mayeFooterFeature4Text || 'Contacta al negocio antes o despues de confirmar tu pedido.',
+      text: diseno?.mayeFooterFeature4Text || 'Contacta al negocio antes o después de confirmar tu pedido.',
     },
   ];
 
@@ -191,7 +191,7 @@ export default function MayeFooter({ tienda, slug, diseno }: Props) {
 
           <div className="mt-16 pt-8 border-t border-gray-800 flex flex-col md:flex-row items-center justify-between gap-4">
             <p className="text-[11px] text-gray-500">
-              ©copyright {currentYear} . Diseñado Por <span className="text-white font-bold">{BRAND.name}</span>
+              © {currentYear} · Diseñado por <span className="text-white font-bold">{BRAND.name}</span>
             </p>
             <EnlaceLibroReclamaciones slug={slug} diseno={diseno} className="text-[11px] text-gray-400 hover:text-white" />
             <div className="flex items-center gap-6">

@@ -11,6 +11,9 @@ interface AutopartesHeroProps {
 
 export default function AutopartesHero({ cp, slug, diseno, productos }: AutopartesHeroProps) {
   const navigate = useNavigate();
+  // Precios y descuentos de ejemplo ("$95.00 → $55.00", "Ahorra 12%") solo en
+  // la vista previa: en la tienda real no corresponden a ningún producto.
+  const ejemplo = slug === 'preview' || Boolean(diseno?.__previewPlantillaId);
 
   const heroTitle = diseno?.heroTitle || "Frenos de Motor\nAlta Calidad";
   // Sin "envío gratis por tiempo limitado" inventado.
@@ -56,10 +59,10 @@ export default function AutopartesHero({ cp, slug, diseno, productos }: Autopart
               >
                 Ver catálogo
               </button>
-              <div className="flex flex-col">
+              {ejemplo && <div className="flex flex-col">
                 <span className="text-gray-500 text-sm line-through font-bold">$95.00</span>
                 <span className="text-xl font-black" style={{ color: cp }}>$55.00</span>
-              </div>
+              </div>}
             </div>
           </div>
           
@@ -87,9 +90,9 @@ export default function AutopartesHero({ cp, slug, diseno, productos }: Autopart
               <div className="absolute inset-0 bg-gradient-to-r from-black/80 to-transparent"></div>
             </div>
             
-            <div className="absolute top-4 left-4 bg-white/10 backdrop-blur-sm px-3 py-1 rounded text-xs font-bold text-white border border-white/20 z-10">
+            {ejemplo && <div className="absolute top-4 left-4 bg-white/10 backdrop-blur-sm px-3 py-1 rounded text-xs font-bold text-white border border-white/20 z-10">
               Ahorra 12%
-            </div>
+            </div>}
             <div className="mt-6 z-10 relative max-w-[65%]">
               <span className="text-sm font-bold text-[#F5B01D] mb-1 block">Fluidos y Lubricantes</span>
               <h3 className="text-2xl md:text-3xl font-black text-white leading-tight mb-4">
@@ -111,9 +114,9 @@ export default function AutopartesHero({ cp, slug, diseno, productos }: Autopart
               <img src={sideBottomImage} alt="Suspension" className="w-full h-full object-cover" />
               <div className="absolute inset-0 bg-gradient-to-r from-black/80 to-transparent"></div>
             </div>
-             <div className="absolute top-4 left-4 bg-white/10 backdrop-blur-sm px-3 py-1 rounded text-xs font-bold text-yellow-500 border border-white/10 z-10">
+             {ejemplo && <div className="absolute top-4 left-4 bg-white/10 backdrop-blur-sm px-3 py-1 rounded text-xs font-bold text-yellow-500 border border-white/10 z-10">
               Ahorra 12%
-            </div>
+            </div>}
             <div className="mt-6 z-10 relative max-w-[65%]">
               <h3 className="text-2xl md:text-3xl font-black text-white leading-tight mb-4">
                 Piezas de<br/>Suspensión

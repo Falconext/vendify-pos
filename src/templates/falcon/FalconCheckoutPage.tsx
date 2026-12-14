@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { useIrEnTienda } from '@/components/tienda/navTienda';
 import { Icon } from '@iconify/react';
 import { motion } from 'framer-motion';
 import ConfirmOrderModal from '@/components/tienda/ConfirmOrderModal';
@@ -55,6 +56,8 @@ export default function FalconCheckoutPage(props: TemplateCheckoutPageProps) {
   const total = calcularTotal();
   const cartCount = carritoState.reduce((s, i) => s + Number(i?.cantidad || 1), 0);
   const go = (path: string) => navigate(withPreviewQuery(path, diseno));
+  // Seguimiento sin recargar: respeta la vista previa y el dominio propio.
+  const irEnTienda = useIrEnTienda(props.slug, diseno);
 
   const hasBankAccounts = Array.isArray(configPago?.cuentasBancarias) && configPago.cuentasBancarias.length > 0;
   const acceptedPaymentMethods = ([
@@ -124,6 +127,10 @@ export default function FalconCheckoutPage(props: TemplateCheckoutPageProps) {
                 </>
               )}
             </div>
+            {/* Además del borde rojo, el motivo (p. ej. "celular de 9 dígitos que empiece con 9"). */}
+            {(['clienteNombre', 'clienteTelefono', 'clienteEmail', 'clienteDireccion'] as const).map((campo) => erroresForm?.[campo] ? (
+              <p key={campo} role="alert" className="mt-2 text-xs font-semibold text-red-600">{erroresForm[campo]}</p>
+            ) : null)}
           </Section>
 
           {/* Payment */}
@@ -218,7 +225,7 @@ export default function FalconCheckoutPage(props: TemplateCheckoutPageProps) {
       {props.showPaymentModal && props.pedidoCreado && (
         <PaymentConfirmationModal
           isOpen={props.showPaymentModal}
-          onClose={() => { props.setShowPaymentModal(false); window.location.href = withPreviewQuery(`/tienda/${props.slug}/seguimiento?codigo=${props.pedidoCreado.codigoSeguimiento}`, diseno); }}
+          onClose={() => { props.setShowPaymentModal(false); irEnTienda(`/tienda/${props.slug}/seguimiento?codigo=${encodeURIComponent(props.pedidoCreado.codigoSeguimiento)}`); }}
           orderData={{
             id: props.pedidoCreado.id,
             codigoSeguimiento: props.pedidoCreado.codigoSeguimiento,

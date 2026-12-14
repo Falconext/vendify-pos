@@ -6,6 +6,8 @@ import { useFavoritosStore } from '@/zustand/favoritos';
 import { useCompareStore } from '@/zustand/compare';
 
 import { sinStock } from '@/templates/shared/ventaSinStock';
+import { ofertaDestacada, productoParaCarrito } from '@/templates/shared/ofertaDestacada';
+import { resenasDelProducto } from '@/templates/shared/datosProducto';
 interface Props {
   cp: string;
   slug: string;
@@ -62,14 +64,13 @@ export default function AutopartesDealsOfTheWeek({ cp, slug, productos, diseno, 
 
   const featuredDeal = sliderProducts[activeIndex] || productos[0];
   const dealImage = featuredDeal?.imagenUrl || productImage;
-  const precioNormal = Number(featuredDeal?.precioRegular ?? featuredDeal?.precioOriginal ?? featuredDeal?.precioUnitario ?? 0);
-  // Sin oferta real no se inventa descuento: antes se mostraba (y se llevaba al carrito) el 80% del precio.
-  const precioOferta = featuredDeal?.precioOferta != null && Number(featuredDeal.precioOferta) > 0 ? Number(featuredDeal.precioOferta) : precioNormal;
-  const porcentajeDescuento = precioNormal > 0 ? Math.round((1 - (precioOferta / precioNormal)) * 100) : 0;
-
-  // La cuenta regresiva solo con fecha de fin real (antes: "7 días" que se reiniciaban en cada visita).
-  const finOferta = parseDate(featuredDeal?.fechaFinOferta, true);
-  const conCuenta = Boolean(finOferta && finOferta.getTime() > now.getTime());
+  // Precio y fin de oferta REALES (shared/ofertaDestacada): sin oferta vigente no hay
+  // descuento; antes Tecnología inventaba un 20% (precio * 0.8) y lo llevaba al carrito,
+  // y Autopartes cobraba una oferta vencida.
+  const oferta = ofertaDestacada(featuredDeal, now);
+  const { precioNormal, porcentajeDescuento, finOferta } = oferta;
+  const precioOferta = oferta.precioFinal;
+  const conCuenta = Boolean(finOferta);
   const timeLeft = finOferta ? Math.max(0, finOferta.getTime() - now.getTime()) : 0;
   const days = Math.floor(timeLeft / (1000 * 60 * 60 * 24));
   const hours = Math.floor((timeLeft % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
@@ -84,9 +85,7 @@ export default function AutopartesDealsOfTheWeek({ cp, slug, productos, diseno, 
   const inCompare = featuredDeal ? isInCompare(featuredDeal.id, slug) : false;
   const catName = typeof featuredDeal?.categoria === 'object' ? featuredDeal?.categoria?.nombre : featuredDeal?.categoria;
   const marcaName = typeof featuredDeal?.marca === 'object' ? featuredDeal?.marca?.nombre : featuredDeal?.marca;
-  const actionProduct = featuredDeal
-    ? { ...featuredDeal, precioOriginal: precioNormal, precioUnitario: precioOferta }
-    : null;
+  const actionProduct = featuredDeal ? productoParaCarrito(featuredDeal, oferta) : null;
 
   const topVentas = [...productos]
     .sort((a, b) => Number(b.ventas || 0) - Number(a.ventas || 0))
@@ -190,7 +189,7 @@ export default function AutopartesDealsOfTheWeek({ cp, slug, productos, diseno, 
                     
                     <div className="flex items-baseline gap-3 mb-6">
                       <span className="text-2xl font-black text-red-600">S/ {precioOferta.toFixed(2)}</span>
-                      {precioOferta < precioNormal && <span className="text-sm font-bold text-gray-400 line-through">S/ {precioNormal.toFixed(2)}</span>}
+                      {oferta.enOferta && <span className="text-sm font-bold text-gray-400 line-through">S/ {precioNormal.toFixed(2)}</span>}
                       {porcentajeDescuento > 0 && (
                         <span className="text-[10px] font-black text-white bg-red-600 rounded px-2 py-1">-{porcentajeDescuento}%</span>
                       )}
@@ -269,9 +268,15 @@ export default function AutopartesDealsOfTheWeek({ cp, slug, productos, diseno, 
                       <img src={item.imagenUrl || productImage} alt="thumb" className="w-[80%] h-[80%] object-contain mix-blend-multiply opacity-80" />
                     </div>
                     <div className="flex flex-col flex-1">
-                      <div className="flex text-[#F5B01D] text-[10px] mb-1">
-                        <Icon icon="solar:star-bold" /><Icon icon="solar:star-bold" /><Icon icon="solar:star-bold" /><Icon icon="solar:star-bold" /><Icon icon="solar:star-bold" />
-                      </div>
+                      {/* Estrellas solo con reseñas reales (antes 5 fijas). */}
+                      {(() => {
+                        const r = resenasDelProducto(item);
+                        return r ? (
+                          <div className="flex text-[#F5B01D] text-[10px] mb-1" aria-label={`${r.promedio} de 5 estrellas`}>
+                            {[1, 2, 3, 4, 5].map((n) => <Icon key={n} icon={n <= Math.round(r.promedio) ? 'solar:star-bold' : 'solar:star-linear'} />)}
+                          </div>
+                        ) : null;
+                      })()}
                       <h4 className="text-xs font-bold text-gray-900 leading-tight mb-1.5 line-clamp-2">
                         {item.descripcion}
                       </h4>
@@ -306,7 +311,7 @@ export default function AutopartesDealsOfTheWeek({ cp, slug, productos, diseno, 
               <img src={widgetOneImage} className="w-full h-full object-cover" alt="Tires" />
             </div>
             <div className="relative z-20 max-w-[65%]">
-              <span className="inline-block px-2 py-0.5 bg-[#00C4B5] text-white text-[9px] font-bold rounded mb-2">Top Marcas</span>
+              <span className="inline-block px-2 py-0.5 bg-[#00C4B5] text-white text-[9px] font-bold rounded mb-2">Destacado</span>
               <h3 className="text-xl font-black text-white leading-tight mb-1">{diseno?.widgetOneTitle || 'Llantas y Ruedas'}</h3>
               <p className="text-[10px] text-gray-300 mb-5">{diseno?.widgetOneSubtitle || '¡Mantente seguro en la Vía!'}</p>
               <button className="text-xs font-bold text-red-500 flex items-center gap-1 hover:text-red-400 transition-colors">
@@ -336,7 +341,7 @@ export default function AutopartesDealsOfTheWeek({ cp, slug, productos, diseno, 
                <img src={widgetThreeImage} alt="Suspension" className="w-full h-full object-cover mix-blend-overlay" />
             </div>
             <div className="relative z-10 max-w-[70%]">
-              <span className="inline-block px-2 py-0.5 bg-[#00C4B5] text-white text-[9px] font-bold rounded mb-2">Top Marcas</span>
+              <span className="inline-block px-2 py-0.5 bg-[#00C4B5] text-white text-[9px] font-bold rounded mb-2">Destacado</span>
               <h3 className="text-xl md:text-2xl font-black text-white leading-tight mb-1">{diseno?.widgetThreeTitle || 'OFERTAS DE LA SEMANA'}</h3>
               <p className="text-[10px] text-white/80 mb-4">{diseno?.widgetThreeSubtitle || '¡Aprovecha ahora!'}</p>
               

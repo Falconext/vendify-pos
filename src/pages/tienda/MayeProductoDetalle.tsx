@@ -63,7 +63,6 @@ export default function MayeProductoDetalle() {
 
   const diseno = tienda?.diseno || {};
   const cp = diseno?.colorPrimario || '#D92D20';
-  const storeDisplayName = tienda?.nombreComercial || tienda?.razonSocial || tienda?.nombre || slug || '';
 
   useEffect(() => {
     if (!slug) return;
@@ -222,11 +221,11 @@ export default function MayeProductoDetalle() {
     tienda?.whatsappTienda ?? tienda?.diseno?.whatsappTienda ?? diseno?.whatsappTienda,
     whatsappText,
   );
-  const googleReviewsUrl = diseno?.googleReviewsUrl
-    || diseno?.googleOpinionesUrl
-    || (storeDisplayName ? `https://www.google.com/search?q=${encodeURIComponent(`${storeDisplayName} opiniones Google`)}` : '');
+  // Solo enlaces que el dueño configuró: antes "Opiniones en Google · Reseñas verificadas"
+  // abría una búsqueda genérica y "Agencias Shalom" salía aunque la tienda no use Shalom.
+  const googleReviewsUrl = diseno?.googleReviewsUrl || diseno?.googleOpinionesUrl || '';
   const tiktokProductUrl = diseno?.tiktokLiveUrl || tienda?.tiktokUrl || '';
-  const shalomUrl = diseno?.shalomUrl || 'https://www.shalom.pe/agencias';
+  const shalomUrl = diseno?.shalomUrl || '';
   const pickupRaw = diseno?.ubicacionUrl || diseno?.ubicacionDireccion || tienda?.direccion || '';
   const pickupUrl = pickupRaw
     ? (String(pickupRaw).startsWith('http') ? pickupRaw : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pickupRaw)}`)
@@ -248,8 +247,8 @@ export default function MayeProductoDetalle() {
     slug: slug || '',
   });
   const quickActions = [
-    googleReviewsUrl && { icon: 'solar:star-bold', label: 'Opiniones en Google', sub: 'Reseñas verificadas', tint: 'bg-indigo-50', fg: 'text-indigo-600', onClick: () => openExternal(googleReviewsUrl) },
-    { icon: 'solar:box-bold', label: 'Agencias Shalom', sub: 'Envíos a todo el país', tint: 'bg-amber-50', fg: 'text-amber-600', onClick: () => openExternal(shalomUrl) },
+    googleReviewsUrl && { icon: 'solar:star-bold', label: 'Opiniones en Google', sub: 'Lo que dicen nuestros clientes', tint: 'bg-indigo-50', fg: 'text-indigo-600', onClick: () => openExternal(googleReviewsUrl) },
+    shalomUrl && { icon: 'solar:box-bold', label: 'Agencias Shalom', sub: 'Envíos a todo el país', tint: 'bg-amber-50', fg: 'text-amber-600', onClick: () => openExternal(shalomUrl) },
     pickupUrl && { icon: 'solar:map-point-bold', label: 'Local de recojo', sub: 'Ubícanos en el mapa', tint: 'bg-emerald-50', fg: 'text-emerald-600', onClick: () => openExternal(pickupUrl) },
   ].filter(Boolean) as { icon: string; label: string; sub: string; tint: string; fg: string; onClick: () => void }[];
 

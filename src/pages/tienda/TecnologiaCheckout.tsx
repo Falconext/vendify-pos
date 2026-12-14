@@ -190,7 +190,7 @@ export default function TecnologiaCheckout({
         </div>
 
         <div className="flex flex-col lg:flex-row gap-6 items-start">
-          <div className="flex-1 min-w-0 space-y-5">
+          <div className="w-full min-w-0 flex-1 space-y-5">
             <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
               <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
                 <h2 className="font-black text-gray-900">

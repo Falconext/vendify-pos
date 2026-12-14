@@ -69,7 +69,7 @@ export default function MayeTopSelling({ cp, slug, diseno, productos = [] }: Pro
             <div className="w-3 h-0.5 transform -skew-x-[30deg]" style={{ backgroundColor: cp }}></div>
             <div className="w-3 h-0.5 transform -skew-x-[30deg]" style={{ backgroundColor: cp }}></div>
           </div>
-          <span className="text-sm font-bold" style={{ color: cp }}>{diseno?.mayeTopSellingLabel || 'Top Ventas'}</span>
+          <span className="text-sm font-bold" style={{ color: cp }}>{diseno?.mayeTopSellingLabel || 'Más vendidos'}</span>
           <div className="flex gap-[3px]">
             <div className="w-3 h-0.5 transform -skew-x-[30deg]" style={{ backgroundColor: cp }}></div>
             <div className="w-3 h-0.5 transform -skew-x-[30deg]" style={{ backgroundColor: cp }}></div>

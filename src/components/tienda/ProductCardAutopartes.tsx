@@ -2,6 +2,7 @@ import { Icon } from '@iconify/react';
 import { useState } from 'react';
 
 import { sinStock } from '@/templates/shared/ventaSinStock';
+import { getProductPricing } from '@/templates/shared/pricing';
 interface ProductCardProps {
     producto: any;
     slug: string;
@@ -14,8 +15,9 @@ export default function ProductCardAutopartes({ producto, slug, diseno, onAddToC
     const [imageLoaded, setImageLoaded] = useState(false);
     const isOutOfStock = sinStock(Number(producto.stock));
     
-    // We simulate rating for demo
-    const cp = diseno?.colorPrimario || '#e11d48';
+    // Precio tachado y "En oferta" solo con una oferta vigente real (antes:
+    // etiqueta fija y un "antes" inventado de precio × 1.3).
+    const pricing = getProductPricing(producto);
 
     return (
         <div 
@@ -23,11 +25,13 @@ export default function ProductCardAutopartes({ producto, slug, diseno, onAddToC
             onClick={onClick}
         >
             {/* Tag */}
-            <div className="absolute top-4 left-4 z-10">
-                <span className="bg-[#00C4B5] text-white text-[10px] font-bold px-2.5 py-1 rounded-sm uppercase tracking-wide">
-                    En Oferta
-                </span>
-            </div>
+            {pricing.enOferta && (
+                <div className="absolute top-4 left-4 z-10">
+                    <span className="bg-[#00C4B5] text-white text-[10px] font-bold px-2.5 py-1 rounded-sm uppercase tracking-wide">
+                        En Oferta
+                    </span>
+                </div>
+            )}
 
             {/* Image Container */}
             <div className="relative w-full aspect-square mb-4 bg-gray-50/50 rounded-lg overflow-hidden flex items-center justify-center p-4">
@@ -60,7 +64,7 @@ export default function ProductCardAutopartes({ producto, slug, diseno, onAddToC
             {/* Info */}
             <div className="flex flex-col flex-1">
                 <span className="text-[10px] font-bold text-red-500 mb-1 tracking-wider">
-                    {producto.marca?.nombre || 'Motor y Rendimiento'}
+                    {producto.marca?.nombre || ''}
                 </span>
                 
                 <h3 className="text-gray-900 font-bold text-sm leading-tight mb-2 line-clamp-2 min-h-[2.5em] group-hover:text-red-600 transition-colors" title={producto.descripcion}>
@@ -70,24 +74,19 @@ export default function ProductCardAutopartes({ producto, slug, diseno, onAddToC
                 {/* Sin estrellas ni "135k reseñas" inventados. */}
 
                 <div className="mt-auto flex items-baseline gap-2 mb-4">
-                    {producto.precioOriginal && Number(producto.precioOriginal) > Number(producto.precioUnitario) ? (
+                    {pricing.enOferta ? (
                         <>
                             <span className="text-sm text-gray-400 line-through font-medium">
-                                S/ {Number(producto.precioOriginal).toFixed(2)}
+                                S/ {pricing.precioRegular.toFixed(2)}
                             </span>
                             <span className="text-lg font-black text-red-600">
-                                S/ {Number(producto.precioUnitario).toFixed(2)}
+                                S/ {pricing.precioFinal.toFixed(2)}
                             </span>
                         </>
                     ) : (
-                        <>
-                            <span className="text-sm text-gray-400 line-through font-medium">
-                                S/ {(Number(producto.precioUnitario) * 1.3).toFixed(2)}
-                            </span>
-                            <span className="text-lg font-black text-red-600">
-                                S/ {Number(producto.precioUnitario).toFixed(2)}
-                            </span>
-                        </>
+                        <span className="text-lg font-black text-gray-900">
+                            S/ {pricing.precioFinal.toFixed(2)}
+                        </span>
                     )}
                 </div>
 

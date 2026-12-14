@@ -179,7 +179,7 @@ export default function AutopartesCatalogoPage({
                     <button onClick={() => { const next = page + 1; cargarProductos(next); }}
                       className="px-8 py-3.5 rounded-md font-black text-sm text-white transition-transform hover:scale-[1.02] shadow-md"
                       style={{ backgroundColor: cp }}>
-                      Load More Parts
+                      Cargar más repuestos
                     </button>
                   </div>
                 )}

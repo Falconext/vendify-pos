@@ -514,7 +514,7 @@ export default function UrbanoCheckoutPage({
       {pedidoCreado && (
         <PaymentConfirmationModal
           isOpen={showPaymentModal}
-          onClose={() => { setShowPaymentModal(false); window.location.href = `/tienda/${slug}/seguimiento?codigo=${pedidoCreado.codigoSeguimiento}`; }}
+          onClose={() => { setShowPaymentModal(false); navigate(`/tienda/${slug}/seguimiento?codigo=${encodeURIComponent(pedidoCreado.codigoSeguimiento)}`); }}
           orderData={{ id: pedidoCreado.id, codigoSeguimiento: pedidoCreado.codigoSeguimiento, total: pedidoCreado.total || calcularTotal(), medioPago: safeFormData.medioPago, tipoEntrega: safeFormData.tipoEntrega, clienteNombre: safeFormData.clienteNombre }}
           paymentConfig={configPago ? { yapeQR: configPago.yapeQR || configPago.yapeQrUrl || undefined, plinQR: configPago.plinQR || configPago.plinQrUrl || undefined, yapeNumero: configPago.yapeNumero || undefined, plinNumero: configPago.plinNumero || undefined, whatsappTienda: configPago?.whatsappTienda ?? tienda?.whatsappTienda ?? tienda?.diseno?.whatsappTienda } : undefined}
           storeSlug={slug || ''}

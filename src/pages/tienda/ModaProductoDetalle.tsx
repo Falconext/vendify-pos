@@ -1057,17 +1057,18 @@ export default function ModaProductoDetalle() {
                   <Icon icon="solar:delivery-bold-duotone" width={20} className="text-gray-700" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-gray-900">Entrega rápida</p>
+                  <p className="text-xs font-bold text-gray-900">Entrega coordinada</p>
                   <p className="text-[11px] text-gray-500">Coordinada directamente con la tienda</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 bg-white rounded-2xl p-3.5 border border-gray-100">
                 <div className="w-9 h-9 rounded-xl bg-gray-50 flex items-center justify-center flex-shrink-0">
-                  <Icon icon="solar:refresh-bold-duotone" width={20} className="text-gray-700" />
+                  <Icon icon="solar:map-arrow-square-bold-duotone" width={20} className="text-gray-700" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-gray-900">Cambios y devoluciones</p>
-                  <p className="text-[11px] text-gray-500">Devoluciones fáciles dentro de 7 días</p>
+                  {/* Antes "Devoluciones fáciles dentro de 7 días": un plazo que la tienda no definió. */}
+                  <p className="text-xs font-bold text-gray-900">Seguimiento de pedido</p>
+                  <p className="text-[11px] text-gray-500">Consulta tu pedido con tu código</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 bg-white rounded-2xl p-3.5 border border-gray-100">
@@ -1075,8 +1076,8 @@ export default function ModaProductoDetalle() {
                   <Icon icon="solar:shield-check-bold-duotone" width={20} className="text-gray-700" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-gray-900">Pago seguro</p>
-                  <p className="text-[11px] text-gray-500">Atención y soporte vía WhatsApp</p>
+                  <p className="text-xs font-bold text-gray-900">Pago al confirmar</p>
+                  <p className="text-[11px] text-gray-500">Con los medios de pago de la tienda</p>
                 </div>
               </div>
             </div>

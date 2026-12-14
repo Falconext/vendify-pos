@@ -6,16 +6,17 @@ import axios from 'axios';
 import { obtenerTiendaPublica } from '@/lib/tiendaPublica';
 import { getProductPricing, withPricing, withPricingList } from '@/templates/shared/pricing';
 import { onTiendaCartCleared } from '@/utils/tiendaCart';
-import { recordarVentaSinStock, sinStock } from '@/templates/shared/ventaSinStock';
 import { compartirOCopiar, enlacesCompartir, urlParaCompartir } from '@/utils/compartirTienda';
 import {
   GREEN, resolveFalconGreen, getName, money, getImg, catOf, storeNameOf, editable, withPreviewQuery, FALCON_DEFAULT_IMAGES,
-  FalconHeader, FalconFooter, FalconBenefits, FalconProductCard,
+  FalconHeader, FalconFooter, FalconBenefits, FalconProductCard, FalconResenas, FalconCompartir,
   FalconCartDrawer, FalconWishlistDrawer, FalconCompareModal, FalconQuickView,
   falconFadeUp, falconHoverLift, falconScaleIn, falconStagger, falconTap,
 } from '@/templates/falcon/FalconShared';
 import ProductoVideo from '@/components/tienda/ProductoVideo';
 
+import { recordarVentaSinStock, sinStock, pocasUnidades } from '@/templates/shared/ventaSinStock';
+import { coloresDelProducto, etiquetasDelProducto, resenasDelProducto, vendidosDelProducto } from '@/templates/shared/datosProducto';
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4001/api';
 
 const COLOR_MAP: Record<string, string> = {
@@ -40,39 +41,6 @@ const hasHtmlMarkup = (value: string): boolean => /<[a-z][\s\S]*>/i.test(String(
 // e impiden el salto de línea, causando desbordamiento horizontal) por espacios.
 const normalizeHtml = (html: string): string =>
   String(html || '').replace(/&nbsp;/gi, ' ').replace(/\u00a0/g, ' ');
-
-const BOTON_COMPARTIR = 'flex h-9 w-9 items-center justify-center rounded-md border border-gray-200 transition-colors';
-
-/** Botones de compartir de verdad: WhatsApp, Facebook, X y "copiar enlace" (menú nativo en el celular). */
-function CompartirProducto({ nombre, green }: { nombre: string; green: string }) {
-  const [aviso, setAviso] = useState<string | null>(null);
-  const url = typeof window === 'undefined' ? '' : urlParaCompartir(window.location.href);
-  const enlaces = enlacesCompartir(url, nombre);
-  const resaltar = (e: MouseEvent<HTMLElement>, activo: boolean) => {
-    e.currentTarget.style.background = activo ? green : 'transparent';
-    e.currentTarget.style.color = activo ? '#fff' : green;
-  };
-  const compartir = async () => {
-    const r = await compartirOCopiar({ url, titulo: nombre });
-    if (r === 'copiado') setAviso('Enlace copiado');
-    else if (r === 'error') setAviso('No se pudo copiar el enlace');
-    if (r === 'copiado' || r === 'error') window.setTimeout(() => setAviso(null), 2500);
-  };
-  const redes: Array<[string, string, string]> = [
-    ['ri:whatsapp-line', enlaces.whatsapp, 'Compartir por WhatsApp'],
-    ['ri:facebook-fill', enlaces.facebook, 'Compartir en Facebook'],
-    ['ri:twitter-x-fill', enlaces.x, 'Compartir en X'],
-  ];
-  return (
-    <>
-      {redes.map(([ic, href, label]) => (
-        <a key={ic} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} title={label} className={BOTON_COMPARTIR} style={{ color: green }} onMouseEnter={(e) => resaltar(e, true)} onMouseLeave={(e) => resaltar(e, false)}><Icon icon={ic} width={17} /></a>
-      ))}
-      <button type="button" onClick={compartir} aria-label="Copiar enlace" title="Copiar enlace" className={BOTON_COMPARTIR} style={{ color: green }} onMouseEnter={(e) => resaltar(e, true)} onMouseLeave={(e) => resaltar(e, false)}><Icon icon="solar:link-linear" width={17} /></button>
-      {aviso && <span role="status" className="text-xs font-bold text-gray-500">{aviso}</span>}
-    </>
-  );
-}
 
 export function FalconProductoDetalleView({
   tienda,
@@ -124,28 +92,42 @@ export function FalconProductoDetalleView({
   const wishlistIds = useMemo(() => new Set(wishlist.map((w) => w.id)), [wishlist]);
 
   const extraImages = Array.isArray(producto?.imagenesExtra) ? producto.imagenesExtra : [];
-  const gallery = [getImg(producto), ...extraImages, ...related.map(getImg)].filter(Boolean).slice(0, 6);
+  // Solo fotos de ESTE producto: antes se rellenaba con las de los relacionados.
+  const gallery = [getImg(producto), ...extraImages].filter(Boolean).slice(0, 6);
   const [activeImage, setActiveImage] = useState(0);
   const activeSrc = gallery[activeImage] || getImg(producto);
   const [zoom, setZoom] = useState({ x: 50, y: 50, active: false });
 
   const stock = Number(producto?.stock ?? 10);
+  // Sin stock cargado no se inventa una cantidad ("10 unidades").
+  const stockConocido = producto?.stock !== null && producto?.stock !== undefined && producto?.stock !== '';
   const outOfStock = sinStock(stock);
   const name = producto?.descripcion || producto?.nombre || 'Producto';
   const rawLarga = String(producto?.descripcionLarga || '');
   const descHasHtml = hasHtmlMarkup(rawLarga);
-  const desc = producto?.detalle || (rawLarga ? htmlToText(rawLarga) : '') || producto?.descripcionCorta ||
-    'Lorem ipsum dolor sit amet consectetur. Est morbi cum bibendum id eleifend ultrices enim nec. Vitae morbi mus imperdiet tincidunt ultrices hendrerit. Lobortis donec massa fermentum aliquet sapien. Magna risus donec aliquam diam aliquet consectetur. Etiam accumsan ipsum augue sed vitae.';
-  const reviews = Number(producto?.numReviews || producto?.reviews || 1);
-  const sold = Number(producto?.vendidos || 18);
-  const categoria = catOf(producto) || 'Accesorios';
-  const tags = Array.isArray(producto?.tags) && producto.tags.length ? producto.tags : ['accesorios', 'audio', 'electrónica'];
+  // Sin descripción real no se rellena con Lorem ipsum: el bloque se oculta.
+  const desc = String(producto?.detalle || (rawLarga ? htmlToText(rawLarga) : '') || producto?.descripcionCorta || '').trim();
+  const tieneDescripcion = descHasHtml ? Boolean(htmlToText(rawLarga)) || /<img/i.test(rawLarga) : Boolean(desc);
+  // Reseñas, ventas, colores y etiquetas solo si el producto los trae.
+  const resenas = resenasDelProducto(producto);
+  const sold = vendidosDelProducto(producto);
+  const categoria = catOf(producto);
+  const tags = etiquetasDelProducto(producto);
+  // Entrega y devoluciones: solo lo que el dueño escriba en "Personalizar tienda".
+  const textoEntrega = String(diseno?.falconProductEntrega || '').trim();
+  const textoDevoluciones = String(diseno?.falconProductDevoluciones || '').trim();
+  // Pestañas solo con contenido real (sin "Reseñas" vacía ni descripción de relleno).
+  const pestanas = ([
+    ['desc', 'Descripción', tieneDescripcion],
+    ['info', 'Información adicional', true],
+    ['reviews', 'Reseñas', Boolean(resenas)],
+  ] as const).filter(([, , visible]) => visible);
+  const pestanaActiva = pestanas.some(([key]) => key === activeTab) ? activeTab : pestanas[0][0];
 
   const colors = useMemo(() => {
-    const raw = Array.isArray(producto?.colores) && producto.colores.length ? producto.colores : ['Verde', 'Beige', 'Blanco'];
-    return raw.map((c: string) => ({ name: c, hex: COLOR_MAP[String(c).toLowerCase()] || c }));
+    return coloresDelProducto(producto).map((c: string) => ({ name: c, hex: COLOR_MAP[String(c).toLowerCase()] || c }));
   }, [producto]);
-  const [color, setColor] = useState(colors[0]?.name || 'Verde');
+  const [color, setColor] = useState(colors[0]?.name || '');
 
   const cartCount = carrito.reduce((s, i) => s + Number(i?.cantidad || 1), 0);
   const cartTotal = carrito.reduce((s, i) => s + Number(i?.precioUnitario || 0) * Number(i?.cantidad || 1), 0);
@@ -155,7 +137,7 @@ export function FalconProductoDetalleView({
   const goCatalog = () => go(`/tienda/${slug}/catalogo`, 'catalogo');
 
   const add = (n = qty) => {
-    const item = { ...producto, ...pricing, precioUnitario: pricing.precioFinal, cantidad: n, id: producto.id, productoId: producto.id, colorSeleccionado: color };
+    const item = { ...producto, ...pricing, precioUnitario: pricing.precioFinal, cantidad: n, id: producto.id, productoId: producto.id, ...(color ? { colorSeleccionado: color } : {}) };
     if (onAddToCart) onAddToCart(item);
     else actualizarCantidad(producto.id, (carrito.find((c) => c.id === producto.id)?.cantidad || 0) + n) as any;
     setMostrarCarrito(true);
@@ -244,10 +226,12 @@ export function FalconProductoDetalleView({
           {/* Info */}
           <motion.div variants={falconFadeUp} className="rounded-2xl bg-white p-8">
             <h2 className="text-3xl font-black text-[#151515]">{name}</h2>
-            <div className="mt-3 flex flex-wrap items-center gap-4">
-              <div className="flex items-center gap-1.5"><div className="flex text-[#e11d48]">{Array.from({ length: 5 }).map((_, i) => <Icon key={i} icon="solar:star-bold" width={16} />)}</div><span className="text-sm text-gray-400">( {reviews} {reviews === 1 ? 'review' : 'reviews'} )</span></div>
-              <span className="inline-flex items-center gap-1.5 text-sm text-gray-500"><Icon icon="solar:fire-bold" width={16} className="text-[#e11d48]" /> {sold} vendidos en las últimas 24 horas</span>
-            </div>
+            {(resenas || sold) && (
+              <div className="mt-3 flex flex-wrap items-center gap-4">
+                <FalconResenas producto={producto} size={16} className="text-sm" />
+                {sold && <span className="inline-flex items-center gap-1.5 text-sm text-gray-500"><Icon icon="solar:fire-bold" width={16} className="text-[#e11d48]" /> {sold} {sold === 1 ? 'vendido' : 'vendidos'}</span>}
+              </div>
+            )}
 
             <div className="mt-5 flex items-center gap-3">
               <span className="text-3xl font-black text-[#151515]">{money(pricing.precioFinal)}</span>
@@ -255,20 +239,20 @@ export function FalconProductoDetalleView({
             </div>
             {pricing.enOferta && <p className="mt-1 text-sm text-gray-500">Descuento: {money(pricing.precioRegular - pricing.precioFinal)} ({pricing.porcentajeDescuento}%)</p>}
 
-            <p className="mt-5 text-sm leading-relaxed text-gray-500 line-clamp-4">{desc}</p>
+            {desc && <p className="mt-5 text-sm leading-relaxed text-gray-500 line-clamp-4">{desc}</p>}
 
-            {/* Colors */}
-            <div className="mt-6">
+            {/* Colores (solo los cargados en el producto) */}
+            {colors.length > 0 && <div className="mt-6">
               <p className="text-base font-black text-[#151515]">Color : <span className="font-semibold text-gray-400">{color}</span></p>
               <div className="mt-3 flex gap-3">
                 {colors.map((c: { name: string; hex: string }) => (
-                  <motion.button key={c.name} type="button" onClick={() => setColor(c.name)} whileHover={{ scale: 1.08 }} whileTap={falconTap} className={`h-10 w-10 rounded-full border-2 ${color === c.name ? 'ring-2 ring-offset-2' : ''}`} style={{ background: c.hex, borderColor: c.hex === '#ffffff' ? '#e5e7eb' : c.hex, boxShadow: color === c.name ? `0 0 0 2px #fff, 0 0 0 4px ${green}` : undefined }} />
+                  <motion.button key={c.name} type="button" title={c.name} aria-label={`Color ${c.name}`} onClick={() => setColor(c.name)} whileHover={{ scale: 1.08 }} whileTap={falconTap} className={`h-10 w-10 rounded-full border-2 ${color === c.name ? 'ring-2 ring-offset-2' : ''}`} style={{ background: c.hex, borderColor: c.hex === '#ffffff' ? '#e5e7eb' : c.hex, boxShadow: color === c.name ? `0 0 0 2px #fff, 0 0 0 4px ${green}` : undefined }} />
                 ))}
               </div>
-            </div>
+            </div>}
 
             {/* Stock */}
-            {!outOfStock && stock <= 20 && (
+            {!outOfStock && stockConocido && pocasUnidades(stock, 20) && (
               <div className="mt-6">
                 <p className="text-sm font-semibold text-[#151515]">¡Apúrate! Solo quedan <span style={{ color: green }}>{stock}</span> en stock.</p>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-[#e11d48]" style={{ width: `${stockPct}%` }} /></div>
@@ -277,8 +261,8 @@ export function FalconProductoDetalleView({
 
             <div className="mt-6 space-y-2 text-sm">
               <p className="flex items-center gap-2"><span className="font-black text-[#151515]">Disponibilidad:</span> {outOfStock ? <span className="rounded bg-[#e11d48] px-2.5 py-1 text-xs font-bold text-white">Agotado</span> : <span className="rounded px-2.5 py-1 text-xs font-bold text-white" style={{ background: green }}>En stock</span>}</p>
-              <p><span className="font-black text-[#151515]">Categorías:</span> <span className="text-gray-500">{categoria}, Inicio</span></p>
-              <p><span className="font-black text-[#151515]">Tags:</span> <span className="text-gray-500">{tags.join(' , ')}</span></p>
+              {categoria && <p><span className="font-black text-[#151515]">Categoría:</span> <span className="text-gray-500">{categoria}</span></p>}
+              {tags.length > 0 && <p><span className="font-black text-[#151515]">Etiquetas:</span> <span className="text-gray-500">{tags.join(', ')}</span></p>}
             </div>
 
             {/* Actions */}
@@ -294,14 +278,16 @@ export function FalconProductoDetalleView({
             </div>
             <motion.button type="button" disabled={outOfStock} onClick={buyNow} whileHover={outOfStock ? undefined : { y: -2 }} whileTap={falconTap} className="mt-3 w-full rounded-md py-3.5 text-sm font-black text-white disabled:cursor-not-allowed disabled:bg-gray-300" style={outOfStock ? undefined : { background: green }}>{editable(diseno?.falconProductBuyLabel, 'Comprar ahora')}</motion.button>
 
-            <div className="mt-6 space-y-3 border-t border-gray-100 pt-6 text-sm text-gray-500">
-              <p className="flex items-center gap-3"><Icon icon="solar:delivery-linear" width={20} /> Entrega estimada: <span className="font-bold text-[#151515]">4 a 7 días hábiles</span></p>
-              <p className="flex items-center gap-3"><Icon icon="solar:refresh-linear" width={20} /> Devoluciones dentro de <span className="font-bold text-[#151515]">90 días</span>. Impuestos no reembolsables.</p>
-            </div>
+            {(textoEntrega || textoDevoluciones) && (
+              <div className="mt-6 space-y-3 border-t border-gray-100 pt-6 text-sm text-gray-500">
+                {textoEntrega && <p className="flex items-center gap-3"><Icon icon="solar:delivery-linear" width={20} className="shrink-0" /> {textoEntrega}</p>}
+                {textoDevoluciones && <p className="flex items-center gap-3"><Icon icon="solar:refresh-linear" width={20} className="shrink-0" /> {textoDevoluciones}</p>}
+              </div>
+            )}
 
             <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-gray-100 pt-6">
               <span className="inline-flex items-center gap-2 text-sm font-black text-[#151515]"><Icon icon="solar:share-linear" width={18} /> Compartir:</span>
-              <CompartirProducto nombre={name} green={green} />
+              <FalconCompartir nombre={name} green={green} />
             </div>
           </motion.div>
         </motion.section>
@@ -310,12 +296,12 @@ export function FalconProductoDetalleView({
         <section className="mx-auto mt-8 max-w-[1400px] px-4 lg:px-6">
           <motion.div initial="hidden" whileInView="show" viewport={{ once: true, margin: '-80px' }} variants={falconFadeUp} className="rounded-2xl bg-white p-8">
             <div className="flex justify-center gap-8 border-b border-gray-200">
-              {([['desc', 'Descripción'], ['info', 'Información adicional'], ['reviews', 'Reseñas']] as const).map(([key, label]) => (
-                <button key={key} type="button" onClick={() => setActiveTab(key)} className="border-b-2 pb-4 text-sm font-bold transition-colors" style={{ borderColor: activeTab === key ? green : 'transparent', color: activeTab === key ? green : '#6b7280' }}>{label}</button>
+              {pestanas.map(([key, label]) => (
+                <button key={key} type="button" onClick={() => setActiveTab(key)} className="border-b-2 pb-4 text-sm font-bold transition-colors" style={{ borderColor: pestanaActiva === key ? green : 'transparent', color: pestanaActiva === key ? green : '#6b7280' }}>{label}</button>
               ))}
             </div>
             <div className="pt-8">
-              {activeTab === 'desc' && (
+              {pestanaActiva === 'desc' && (
                 <>
                   <h3 className="text-xl font-black text-[#151515]">Descripción</h3>
                   {descHasHtml
@@ -323,15 +309,15 @@ export function FalconProductoDetalleView({
                     : <p className="mt-4 whitespace-pre-line break-words text-sm leading-7 text-gray-500">{desc}</p>}
                 </>
               )}
-              {activeTab === 'info' && (
+              {pestanaActiva === 'info' && (
                 <div className="grid gap-3 text-sm sm:grid-cols-2">
-                  <p><span className="font-black text-[#151515]">Categoría:</span> <span className="text-gray-500">{categoria}</span></p>
+                  {categoria && <p><span className="font-black text-[#151515]">Categoría:</span> <span className="text-gray-500">{categoria}</span></p>}
                   <p><span className="font-black text-[#151515]">SKU:</span> <span className="text-gray-500">{producto?.codigo || producto?.sku || '—'}</span></p>
-                  <p><span className="font-black text-[#151515]">Disponibilidad:</span> <span className="text-gray-500">{outOfStock ? 'Agotado' : `${stock} unidades`}</span></p>
+                  <p><span className="font-black text-[#151515]">Disponibilidad:</span> <span className="text-gray-500">{outOfStock ? 'Agotado' : stockConocido ? `${stock} unidades` : 'Disponible'}</span></p>
                   <p><span className="font-black text-[#151515]">Proveedor:</span> <span className="text-gray-500">{producto?.marca?.nombre || producto?.marca || storeName}</span></p>
                 </div>
               )}
-              {activeTab === 'reviews' && <p className="text-sm text-gray-500">Aún no hay reseñas para este producto. ¡Sé el primero en opinar!</p>}
+              {pestanaActiva === 'reviews' && resenas && <p className="text-sm text-gray-500">Calificación promedio: <span className="font-bold text-[#151515]">{resenas.promedio} de 5</span> ({resenas.cantidad} {resenas.cantidad === 1 ? 'reseña' : 'reseñas'}).</p>}
             </div>
           </motion.div>
         </section>

@@ -706,9 +706,9 @@ function ModaProductoPreviewPage({ producto, demo, cp, diseno, onNav, onProduct,
             {/* Info cards */}
             <div className="space-y-2 mb-5">
               {[
-                { icon: 'solar:delivery-bold-duotone', title: 'Entrega rápida', desc: 'Coordinada directamente con la tienda' },
-                { icon: 'solar:refresh-bold-duotone', title: 'Cambios y devoluciones', desc: 'Devoluciones fáciles dentro de 7 días' },
-                { icon: 'solar:shield-check-bold-duotone', title: 'Pago seguro', desc: 'Atención y soporte vía WhatsApp' },
+                { icon: 'solar:delivery-bold-duotone', title: 'Entrega coordinada', desc: 'Coordinada directamente con la tienda' },
+                { icon: 'solar:map-arrow-square-bold-duotone', title: 'Seguimiento de pedido', desc: 'Consulta tu pedido con tu código' },
+                { icon: 'solar:shield-check-bold-duotone', title: 'Pago al confirmar', desc: 'Con los medios de pago de la tienda' },
               ].map(({ icon, title, desc }) => (
                 <div key={title} className="flex items-center gap-3 bg-white rounded-2xl p-3.5 border border-gray-100">
                   <div className="w-9 h-9 rounded-xl bg-gray-50 flex items-center justify-center flex-shrink-0">
@@ -858,8 +858,8 @@ function ProductoPage({ producto, demo, cp, diseno, onNav, onProduct, onAddToCar
 
             <div className="grid grid-cols-2 gap-3 mb-6">
               {[
-                { icon: 'solar:truck-bold-duotone', color: cp, title: 'Entrega rápida', sub: 'Coordinada con la tienda' },
-                { icon: 'solar:shield-check-bold-duotone', color: '#22C55E', title: 'Compra segura', sub: 'Atención por WhatsApp' },
+                { icon: 'solar:truck-bold-duotone', color: cp, title: 'Entrega', sub: 'Coordinada con la tienda' },
+                { icon: 'solar:map-arrow-square-bold-duotone', color: '#22C55E', title: 'Seguimiento', sub: 'Consulta tu pedido con tu código' },
               ].map(({ icon, color, title, sub }) => (
                 <div key={title} className="flex items-center gap-3 bg-gray-50 rounded-xl p-3 border border-gray-100">
                   <Icon icon={icon} width={24} style={{ color }} className="flex-shrink-0" />
@@ -1079,9 +1079,10 @@ function TecnologiaProductoPreviewPage({
 
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
               {[
-                ['solar:shield-check-bold-duotone', 'Garantía real', 'Comprobante y soporte'],
-                ['solar:delivery-bold-duotone', 'Despacho seguro', 'Envío o recojo'],
-                ['solar:card-2-bold-duotone', 'Pagos confiables', 'Yape, Plin y más'],
+                // Igual que TecnologiaProductoDetalle: sin garantías ni medios de pago fijos.
+                ['solar:cart-large-2-bold-duotone', 'Pedido en línea', 'Te confirmamos tu pedido'],
+                ['solar:delivery-bold-duotone', 'Entrega', 'Según las opciones de la tienda'],
+                ['solar:card-2-bold-duotone', 'Pago', 'Con los medios de la tienda'],
               ].map(([icon, title, text]) => (
                 <div key={title} className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
                   <Icon icon={icon} width={24} style={{ color: cp }} />

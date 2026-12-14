@@ -208,10 +208,13 @@ export default function AutopartesLayout({
       {/* Brands Banner */}
       <AutopartesBrands cp={cp} slug={slug} diseno={diseno} />
 
-      {/* Top Selling section */}
-      <div className="bg-[#FAF5F5]">
-        <AutopartesTopSelling cp={cp} diseno={diseno} />
-      </div>
+      {/* Top Selling: productos, estrellas y precios de ejemplo (fijos en el
+          componente). Solo en la vista previa; en la tienda real engañaría. */}
+      {(slug === 'preview' || Boolean(diseno?.__previewPlantillaId)) && (
+        <div className="bg-[#FAF5F5]">
+          <AutopartesTopSelling cp={cp} diseno={diseno} />
+        </div>
+      )}
 
       <AutopartesFooter tienda={tienda} slug={slug} diseno={diseno} categories={allCategories} />
 

@@ -46,7 +46,7 @@ export default function AutopartesTopSelling({ cp, diseno }: Props) {
             <div className="w-3 h-0.5 transform -skew-x-[30deg]" style={{ backgroundColor: cp }}></div>
             <div className="w-3 h-0.5 transform -skew-x-[30deg]" style={{ backgroundColor: cp }}></div>
           </div>
-          <span className="text-sm font-bold" style={{ color: cp }}>Top Ventas</span>
+          <span className="text-sm font-bold" style={{ color: cp }}>Más vendidos</span>
           <div className="flex gap-[3px]">
             <div className="w-3 h-0.5 transform -skew-x-[30deg]" style={{ backgroundColor: cp }}></div>
             <div className="w-3 h-0.5 transform -skew-x-[30deg]" style={{ backgroundColor: cp }}></div>

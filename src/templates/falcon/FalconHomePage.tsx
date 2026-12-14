@@ -97,12 +97,14 @@ export default function FalconHomePage({
       const list = Array.isArray(raw)
         ? raw
         : String(raw || '').split(',').map((b) => b.trim()).filter(Boolean);
-      return list.length ? list : ['Infinix', 'OPPO', 'VIVO', 'SAMSUNG', 'ONEPLUS'];
+      // Marcas famosas de ejemplo solo en la vista previa: en la tienda real parecían marcas que se venden.
+      if (list.length) return list;
+      return slug === 'preview' || diseno?.__previewPlantillaId ? ['Infinix', 'OPPO', 'VIVO', 'SAMSUNG', 'ONEPLUS'] : [];
     },
-    [diseno],
+    [diseno, slug],
   );
 
-  const blogPosts = useMemo(() => getFalconBlogPosts(diseno).slice(0, 4), [diseno]);
+  const blogPosts = useMemo(() => getFalconBlogPosts(diseno, slug).slice(0, 4), [diseno, slug]);
 
   const offerEnd = useMemo(() => {
     const raw = diseno?.falconOfferEnd ? new Date(diseno.falconOfferEnd) : null;
@@ -283,17 +285,17 @@ export default function FalconHomePage({
         </main>
       </div>
 
-      {/* Brand logos */}
-      <div className="bg-white">
+      {/* Marcas (solo las del dueño) */}
+      {brands.length > 0 && <div className="bg-white">
         <div className="mx-auto max-w-[1400px] px-4 py-12 lg:px-6">
           <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-5">
             {brands.map((b) => <div key={b} className="flex h-24 items-center justify-center rounded-xl border border-gray-200 text-xl font-black uppercase tracking-wide text-gray-400 transition-colors hover:text-gray-600">{b}</div>)}
           </div>
         </div>
-      </div>
+      </div>}
 
-      {/* Latest blogs */}
-      <div className="bg-[#ececec]">
+      {/* Últimos artículos: solo si el dueño publicó alguno (o en la vista previa). */}
+      {blogPosts.length > 0 && <div className="bg-[#ececec]">
         <div className="mx-auto max-w-[1400px] px-4 py-12 lg:px-6">
           <div className="mb-6 flex items-center justify-between rounded-2xl bg-white px-6 py-4 shadow-sm">
             <h2 className="text-xl font-black text-[#151515]">{editable(diseno?.falconBlogTitle, 'Últimos artículos')}</h2>
@@ -313,7 +315,7 @@ export default function FalconHomePage({
             ))}
           </motion.div>
         </div>
-      </div>
+      </div>}
 
       {/* Countdown banner */}
       <div className="bg-white">

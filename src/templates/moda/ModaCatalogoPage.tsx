@@ -77,7 +77,7 @@ function buildFallbackProducts() {
 function catalogTitle(search: string, selectedCategories: string[]) {
   if (selectedCategories[0]) return selectedCategories[0].toLowerCase();
   if (search?.trim()) return search.trim().toLowerCase();
-  return "men's best sellers";
+  return 'todos los productos';
 }
 
 export default function ModaCatalogoPage({ tienda, slug, cp, navigate,

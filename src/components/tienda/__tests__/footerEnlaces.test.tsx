@@ -45,6 +45,12 @@ describe('Footer genérico de la tienda', () => {
     expect(container.textContent).not.toMatch(/Sobre Nosotros|Preguntas Frecuentes|Kits & Combos/);
   });
 
+  it('frase del pie neutral, sin rubro de mascotas', () => {
+    const { container } = montar({ nombreComercial: 'Ferretería Sol' }, 'demo');
+    expect(container.textContent).not.toMatch(/merecen lo mejor|🐾/);
+    expect(container.textContent).toMatch(/Ferretería Sol\. Todos los derechos reservados\./);
+  });
+
   it('con correo y redes: los muestra enlazados', () => {
     montar({ nombreComercial: 'Demo', email: 'hola@demo.pe', instagramUrl: 'https://instagram.com/demo' }, 'demo');
     expect(screen.getByText('hola@demo.pe').closest('a')).toHaveAttribute('href', 'mailto:hola@demo.pe');

@@ -22,14 +22,14 @@ jest.mock('../FalconShared', () => ({
     falconTap: {},
 }), { virtual: true });
 
-function Pagina() {
+function Pagina({ errores = {} }: { errores?: Record<string, string> }) {
     const [formData, setFormData] = useState<any>({ tipoEntrega: 'ENVIO', clienteNombre: '', clienteTelefono: '', clienteEmail: '', clienteDireccion: '', clienteReferencia: '', medioPago: 'YAPE' });
     return (
         <FalconCheckoutPage
             {...({
                 slug: 'x', tienda: {}, diseno: {}, cp: '#000',
                 carritoState: [], updateQuantity: jest.fn(), removeItem: jest.fn(),
-                formData, erroresForm: {},
+                formData, erroresForm: errores,
                 handleChange: (e: any) => setFormData((f: any) => ({ ...f, [e.target.name]: e.target.value })),
                 configPago: {}, configEnvio: {}, enviando: false,
                 calcularSubtotal: () => 0, calcularCostoEnvio: () => 0, calcularTotal: () => 0,
@@ -49,5 +49,16 @@ describe('Checkout Falcon', () => {
         expect(despues).toBe(campo);
         expect(document.activeElement).toBe(campo);
         expect(despues.value).toBe('A');
+    });
+
+    it('un celular inválido muestra el motivo, no solo el borde rojo', () => {
+        const motivo = 'Ingresa un celular de 9 dígitos que empiece con 9 (ej. 987 654 321)';
+        render(<Pagina errores={{ clienteTelefono: motivo }} />);
+        expect(screen.getByRole('alert').textContent).toBe(motivo);
+    });
+
+    it('sin errores no hay avisos', () => {
+        render(<Pagina />);
+        expect(screen.queryByRole('alert')).toBeNull();
     });
 });

@@ -7,7 +7,7 @@ import { obtenerTiendaPublica } from '@/lib/tiendaPublica';
 import {
   GREEN, resolveFalconGreen, getName, storeNameOf, editable, withPreviewQuery,
   FalconHeader, FalconFooter, FalconBenefits,
-  FalconCartDrawer, getFalconBlogPosts, blogBodyToHtml, type FalconBlogPost,
+  FalconCartDrawer, FalconCompartir, getFalconBlogPosts, blogBodyToHtml, type FalconBlogPost,
   falconFadeUp, falconHoverLift, falconScaleIn, falconStagger, falconTap,
 } from '@/templates/falcon/FalconShared';
 import { onTiendaCartCleared } from '@/utils/tiendaCart';
@@ -124,7 +124,7 @@ export function FalconBlogView({
   const green = resolveFalconGreen(diseno);
   const storeName = storeNameOf(tienda);
 
-  const posts = useMemo(() => getFalconBlogPosts(diseno), [diseno]);
+  const posts = useMemo(() => getFalconBlogPosts(diseno, slug), [diseno, slug]);
   // In preview there is no route param, so we track the active post locally.
   const [localId, setLocalId] = useState<string | undefined>(blogId);
   useEffect(() => { setLocalId(blogId); }, [blogId]);
@@ -164,7 +164,23 @@ export function FalconBlogView({
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, [blogId]);
 
-  if (!active) return null;
+  // Sin artículos publicados: aviso en vez de una página en blanco.
+  if (!active) {
+    return (
+      <div className="min-h-screen bg-white" style={{ fontFamily: `'${diseno?.tipografia || 'Inter'}', sans-serif` }}>
+        <FalconHeader tienda={tienda} slug={slug} green={green} cartCount={cartCount} cartTotal={cartTotal} onOpenCart={() => setMostrarCarrito(true)} diseno={diseno} categories={allCategories} />
+        <div className="bg-[#ececec]">
+          <div className="mx-auto flex max-w-[1400px] flex-col items-center px-4 py-20 text-center lg:px-6">
+            <Icon icon="solar:document-text-linear" width={44} className="text-gray-400" />
+            <h1 className="mt-4 text-2xl font-black text-[#151515]">Aún no hay artículos publicados</h1>
+            <button type="button" onClick={goCatalog} className="mt-6 rounded-md px-6 py-3 text-sm font-bold text-white" style={{ background: green }}>Ver productos</button>
+          </div>
+        </div>
+        <FalconFooter tienda={tienda} slug={slug} green={green} categories={categoryNames} diseno={diseno} />
+        <FalconCartDrawer slug={slug} isOpen={mostrarCarrito} onClose={() => setMostrarCarrito(false)} carrito={carrito} actualizarCantidad={actualizarCantidad} onCheckout={() => { setMostrarCarrito(false); goCheckout(); }} onViewCart={() => { setMostrarCarrito(false); goCatalog(); }} green={green} diseno={diseno} tienda={tienda} />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-white" style={{ fontFamily: `'${diseno?.tipografia || 'Inter'}', sans-serif` }}>
@@ -204,8 +220,10 @@ export function FalconBlogView({
 
               <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                 <span className="inline-flex items-center gap-2 font-semibold text-gray-600"><Icon icon="solar:calendar-linear" width={18} style={{ color: green }} /> {active.date}</span>
-                <span className="text-gray-300">•</span>
-                <span className="font-semibold text-gray-600">Por {active.author}</span>
+                {active.author && <>
+                  <span className="text-gray-300">•</span>
+                  <span className="font-semibold text-gray-600">Por {active.author}</span>
+                </>}
               </div>
 
               <h1 className="mt-4 break-words text-2xl font-black leading-tight text-[#151515] md:text-4xl">{active.title}</h1>
@@ -217,18 +235,14 @@ export function FalconBlogView({
 
               {/* Tags + share */}
               <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-gray-100 pt-6">
-                <div className="flex flex-wrap items-center gap-3">
+                {(active.tags || []).length > 0 && <div className="flex flex-wrap items-center gap-3">
                   <span className="text-base font-black text-[#151515]">Etiquetas:</span>
                   {(active.tags || []).map((t) => <span key={t} className="rounded-md bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-600">{t}</span>)}
-                </div>
+                </div>}
                 <div className="flex items-center gap-3">
                   <span className="inline-flex items-center gap-2 text-sm font-black text-[#151515]"><Icon icon="solar:share-linear" width={18} /> Compartir:</span>
-                  {['ri:facebook-fill', 'ri:twitter-x-fill', 'ri:instagram-line', 'ri:tiktok-fill'].map((ic) => (
-                    <a key={ic} href="#" className="flex h-9 w-9 items-center justify-center rounded-md border border-gray-200 transition-colors" style={{ color: green }}
-                      onMouseEnter={(e) => { e.currentTarget.style.background = green; e.currentTarget.style.color = '#fff'; }} onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = green; }}>
-                      <Icon icon={ic} width={17} />
-                    </a>
-                  ))}
+                  {/* Enlaces reales (antes href="#"; Instagram/TikTok no permiten compartir un enlace). */}
+                  <FalconCompartir nombre={active.title} green={green} />
                 </div>
               </div>
 
