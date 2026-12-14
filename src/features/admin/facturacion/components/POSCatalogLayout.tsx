@@ -504,6 +504,8 @@ export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?
                                         className={`text-[11px] font-semibold ${enCaminoDe(item) > 0 ? 'text-sky-600 dark:text-sky-400' : 'text-gray-400'}`}
                                         title={avisoEnCamino || undefined}
                                     >
+                                        {/* El código va delante: muchos negocios buscan por código (W122…) y sin verlo no sabían cuál era cuál. */}
+                                        {item.__catalogType !== 'COMBO' && item.codigo ? <span className="font-mono text-gray-500 dark:text-gray-400">{String(item.codigo).toUpperCase()} · </span> : null}
                                         {stockTxt}{item.__catalogType === 'COMBO' ? ' · KIT' : ''}
                                     </p>
                                     {dispo && dispo.tono !== 'ok' && (
@@ -588,9 +590,12 @@ export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?
                             </div>
 
                             <div className="flex-1 flex flex-col justify-between px-1">
-                                <h4 className="font-bold text-gray-800 dark:text-gray-200 text-[13px] mb-2 line-clamp-2 leading-snug uppercase">
+                                <h4 className={`font-bold text-gray-800 dark:text-gray-200 text-[13px] line-clamp-2 leading-snug uppercase ${item.__catalogType !== 'COMBO' && item.codigo ? 'mb-0.5' : 'mb-2'}`}>
                                     {item.__catalogType === 'COMBO' ? item.nombre : item.descripcion}
                                 </h4>
+                                {item.__catalogType !== 'COMBO' && item.codigo && (
+                                    <p className="mb-2 truncate font-mono text-[10px] text-gray-500 dark:text-gray-400">{String(item.codigo).toUpperCase()}</p>
+                                )}
 
                                 {/* Fraccionamiento: selector CAJA / UNIDAD */}
                                 {vm.isFarmaciaRetail && item.__catalogType === 'PRODUCTO' && Number(item.factorConversion ?? 1) > 1 && (
