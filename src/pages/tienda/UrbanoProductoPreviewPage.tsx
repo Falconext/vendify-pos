@@ -356,7 +356,7 @@ export function UrbanoProductoPreviewPage({
                         <button onClick={() => onNav('home')} className="text-left text-[10px] font-bold uppercase tracking-widest hover:opacity-70 transition-opacity">Inicio</button>
                         <button onClick={() => onNav('catalogo')} className="text-left text-[10px] font-bold uppercase tracking-widest hover:opacity-70 transition-opacity">Catálogo</button>
                         <button onClick={() => onNav('detalle')} className="text-left text-[10px] font-bold uppercase tracking-widest hover:opacity-70 transition-opacity">Detalle</button>
-                        <button onClick={() => onNav('checkout')} className="text-left text-[10px] font-bold uppercase tracking-widest hover:opacity-70 transition-opacity">Checkout</button>
+                        <button onClick={() => onNav('checkout')} className="text-left text-[10px] font-bold uppercase tracking-widest hover:opacity-70 transition-opacity">Finalizar compra</button>
                         <button onClick={() => onNav('checkout')} className="text-left text-[10px] font-bold uppercase tracking-widest hover:opacity-70 transition-opacity">Seguimiento</button>
                     </div>
                     <div className="flex flex-col gap-4">

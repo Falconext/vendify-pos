@@ -41,7 +41,7 @@ const fallbackProducts = [
   },
 ];
 
-const badges = ['BESTSELLER', 'POPULAR', 'NEW', 'NEW', 'NEW'];
+const badges = ['MÁS VENDIDO', 'POPULAR', 'NUEVO', 'NUEVO', 'NUEVO'];
 
 export default function ModaFeaturedCollections({ slug,
   productos = [],
@@ -72,7 +72,7 @@ export default function ModaFeaturedCollections({ slug,
           <article key={producto.id} className="group border-r border-gray-200 last:border-r-0">
             <div className="relative h-[360px] md:h-[458px] bg-[#F2F2F2] overflow-hidden">
               <span className="absolute left-5 top-5 z-20 rounded-md bg-white px-2 py-1 text-[12px] font-medium uppercase shadow-sm">
-                {badges[index] || 'NEW'}
+                {badges[index] || 'NUEVO'}
               </span>
 
               <button

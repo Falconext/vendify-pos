@@ -8,6 +8,7 @@ import ProductCardMaye from '@/components/tienda/ProductCardMaye';
 import { BancoLogo } from '@/components/shared/BancoLogo';
 import { mayeCard, mayePage, mayeSection, mayeStagger, mayeTap, mayeViewport } from '@/lib/motion/maye';
 import { textoEnvioSinCosto } from '@/utils/envioTienda';
+import { formatoSoles } from '@/utils/moneda';
 
 type MedioPago = 'YAPE' | 'PLIN' | 'EFECTIVO' | 'TRANSFERENCIA' | 'TARJETA';
 
@@ -256,11 +257,11 @@ export default function MayeCheckout({
 
                         <div className="min-w-0 text-right">
                           <p className="whitespace-nowrap text-base font-black" style={{ color: hasDiscount ? cp : '#111827' }}>
-                            S/ {(price * item.cantidad).toFixed(2)}
+                            {formatoSoles(price * item.cantidad)}
                           </p>
                           {hasDiscount && (
                             <p className="whitespace-nowrap text-xs text-gray-400 line-through">
-                              S/ {(original * item.cantidad).toFixed(2)}
+                              {formatoSoles(original * item.cantidad)}
                             </p>
                           )}
                         </div>
@@ -289,7 +290,7 @@ export default function MayeCheckout({
                       <span className="min-w-0 flex-1">
                         <span className="block leading-tight">Delivery</span>
                         {configEnvio.costoEnvio > 0 && (
-                          <span className="mt-0.5 block text-xs font-bold opacity-70">S/ {Number(configEnvio.costoEnvio).toFixed(2)}</span>
+                          <span className="mt-0.5 block text-xs font-bold opacity-70">{formatoSoles(Number(configEnvio.costoEnvio))}</span>
                         )}
                       </span>
                     </label>
@@ -548,7 +549,7 @@ export default function MayeCheckout({
                     </div>
                     <p className="line-clamp-2 min-w-0 flex-1 break-words text-xs font-semibold leading-tight text-gray-600">{item.descripcion}</p>
                     <span className="flex-shrink-0 whitespace-nowrap text-xs font-black text-gray-900">
-                      S/ {(Number(item.precioUnitario) * item.cantidad).toFixed(2)}
+                      {formatoSoles(Number(item.precioUnitario) * item.cantidad)}
                     </span>
                   </div>
                 ))}
@@ -557,14 +558,14 @@ export default function MayeCheckout({
               <div className="px-6 py-5 space-y-3">
                 <div className="flex justify-between text-sm text-gray-500">
                   <span>Subtotal</span>
-                  <span className="font-bold text-gray-900">S/ {subtotal.toFixed(2)}</span>
+                  <span className="font-bold text-gray-900">{formatoSoles(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-sm text-gray-500">
                   <span>Envío</span>
                   <span className="font-bold text-gray-900">
                     {envio === 0
                       ? <span className="text-emerald-600 font-bold">{textoEnvioSinCosto(configEnvio?.envioACoordinar, formData?.tipoEntrega, configEnvio?.aceptaRecojo)}</span>
-                      : `S/ ${envio.toFixed(2)}`}
+                      : formatoSoles(envio)}
                   </span>
                 </div>
 
@@ -573,7 +574,7 @@ export default function MayeCheckout({
                     <div className="flex items-center gap-2 mb-1.5">
                       <Icon icon="solar:delivery-linear" width={13} className="text-emerald-600" />
                       <span className="text-xs font-bold text-emerald-600">
-                        Agrega S/ {freeDeliveryRemaining.toFixed(2)} para envío gratis
+                        Agrega {formatoSoles(freeDeliveryRemaining)} para envío gratis
                       </span>
                     </div>
                     <div className="h-1.5 bg-emerald-100 rounded-full overflow-hidden">
@@ -595,7 +596,7 @@ export default function MayeCheckout({
                 <div className="flex items-end justify-between gap-3 border-t border-gray-100 pt-4">
                   <span className="font-black text-gray-900 uppercase tracking-wider text-sm">Total</span>
                   <span className="whitespace-nowrap text-2xl font-black" style={{ color: cp }}>
-                    S/ {total.toFixed(2)}
+                    {formatoSoles(total)}
                   </span>
                 </div>
 

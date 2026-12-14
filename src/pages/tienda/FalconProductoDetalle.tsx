@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -7,6 +7,7 @@ import { obtenerTiendaPublica } from '@/lib/tiendaPublica';
 import { getProductPricing, withPricing, withPricingList } from '@/templates/shared/pricing';
 import { onTiendaCartCleared } from '@/utils/tiendaCart';
 import { recordarVentaSinStock, sinStock } from '@/templates/shared/ventaSinStock';
+import { compartirOCopiar, enlacesCompartir, urlParaCompartir } from '@/utils/compartirTienda';
 import {
   GREEN, resolveFalconGreen, getName, money, getImg, catOf, storeNameOf, editable, withPreviewQuery, FALCON_DEFAULT_IMAGES,
   FalconHeader, FalconFooter, FalconBenefits, FalconProductCard,
@@ -39,6 +40,39 @@ const hasHtmlMarkup = (value: string): boolean => /<[a-z][\s\S]*>/i.test(String(
 // e impiden el salto de línea, causando desbordamiento horizontal) por espacios.
 const normalizeHtml = (html: string): string =>
   String(html || '').replace(/&nbsp;/gi, ' ').replace(/\u00a0/g, ' ');
+
+const BOTON_COMPARTIR = 'flex h-9 w-9 items-center justify-center rounded-md border border-gray-200 transition-colors';
+
+/** Botones de compartir de verdad: WhatsApp, Facebook, X y "copiar enlace" (menú nativo en el celular). */
+function CompartirProducto({ nombre, green }: { nombre: string; green: string }) {
+  const [aviso, setAviso] = useState<string | null>(null);
+  const url = typeof window === 'undefined' ? '' : urlParaCompartir(window.location.href);
+  const enlaces = enlacesCompartir(url, nombre);
+  const resaltar = (e: MouseEvent<HTMLElement>, activo: boolean) => {
+    e.currentTarget.style.background = activo ? green : 'transparent';
+    e.currentTarget.style.color = activo ? '#fff' : green;
+  };
+  const compartir = async () => {
+    const r = await compartirOCopiar({ url, titulo: nombre });
+    if (r === 'copiado') setAviso('Enlace copiado');
+    else if (r === 'error') setAviso('No se pudo copiar el enlace');
+    if (r === 'copiado' || r === 'error') window.setTimeout(() => setAviso(null), 2500);
+  };
+  const redes: Array<[string, string, string]> = [
+    ['ri:whatsapp-line', enlaces.whatsapp, 'Compartir por WhatsApp'],
+    ['ri:facebook-fill', enlaces.facebook, 'Compartir en Facebook'],
+    ['ri:twitter-x-fill', enlaces.x, 'Compartir en X'],
+  ];
+  return (
+    <>
+      {redes.map(([ic, href, label]) => (
+        <a key={ic} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} title={label} className={BOTON_COMPARTIR} style={{ color: green }} onMouseEnter={(e) => resaltar(e, true)} onMouseLeave={(e) => resaltar(e, false)}><Icon icon={ic} width={17} /></a>
+      ))}
+      <button type="button" onClick={compartir} aria-label="Copiar enlace" title="Copiar enlace" className={BOTON_COMPARTIR} style={{ color: green }} onMouseEnter={(e) => resaltar(e, true)} onMouseLeave={(e) => resaltar(e, false)}><Icon icon="solar:link-linear" width={17} /></button>
+      {aviso && <span role="status" className="text-xs font-bold text-gray-500">{aviso}</span>}
+    </>
+  );
+}
 
 export function FalconProductoDetalleView({
   tienda,
@@ -265,11 +299,9 @@ export function FalconProductoDetalleView({
               <p className="flex items-center gap-3"><Icon icon="solar:refresh-linear" width={20} /> Devoluciones dentro de <span className="font-bold text-[#151515]">90 días</span>. Impuestos no reembolsables.</p>
             </div>
 
-            <div className="mt-6 flex items-center gap-3 border-t border-gray-100 pt-6">
+            <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-gray-100 pt-6">
               <span className="inline-flex items-center gap-2 text-sm font-black text-[#151515]"><Icon icon="solar:share-linear" width={18} /> Compartir:</span>
-              {['ri:facebook-fill', 'ri:twitter-x-fill', 'ri:instagram-line', 'ri:tiktok-fill'].map((ic) => (
-                <a key={ic} href="#" className="flex h-9 w-9 items-center justify-center rounded-md border border-gray-200 transition-colors" style={{ color: green }} onMouseEnter={(e) => { e.currentTarget.style.background = green; e.currentTarget.style.color = '#fff'; }} onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = green; }}><Icon icon={ic} width={17} /></a>
-              ))}
+              <CompartirProducto nombre={name} green={green} />
             </div>
           </motion.div>
         </motion.section>

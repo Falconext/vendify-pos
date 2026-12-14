@@ -144,7 +144,7 @@ export default function ConstruccionCartModal({
                     <span className="text-lg font-black text-[#151515]">{money(total)}</span>
                   </div>
                   <p className="rounded-md bg-gray-50 px-3 py-2 text-[11px] font-semibold text-gray-500">
-                    {editable(diseno?.construccionCartShippingNote, 'El costo de envío se calcula o coordina en el checkout según la configuración de la tienda.')}
+                    {editable(diseno?.construccionCartShippingNote, 'El costo de envío se calcula o coordina al finalizar la compra según la configuración de la tienda.')}
                   </p>
                 </div>
                 <button

@@ -29,6 +29,8 @@ import { direccionDeSede, sedePorId, sedeParaPedido, useSedeTiendaStore } from '
 import { leerCarrito } from '@/features/tiendaSede/carritoSede';
 import { accionParaErrorDePedido } from '@/features/tiendaSede/erroresPedido';
 import { textoEnvioSinCosto } from '@/utils/envioTienda';
+import { errorCelularPeru } from '@/utils/celularPeru';
+import { formatoSoles } from '@/utils/moneda';
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:4001/api';
 
 const CLIENTE_STORAGE_KEY = (slug: string) => `tienda:${slug}:cliente`;
@@ -323,7 +325,8 @@ export default function Checkout() {
     const validarFormulario = (): boolean => {
         const errores: Record<string, string> = {};
         if (!formData.clienteNombre.trim()) errores.clienteNombre = 'El nombre es requerido';
-        if (!formData.clienteTelefono.trim()) errores.clienteTelefono = 'El teléfono es requerido';
+        const errorCelular = errorCelularPeru(formData.clienteTelefono);
+        if (errorCelular) errores.clienteTelefono = errorCelular;
         if (formData.clienteEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.clienteEmail)) {
             errores.clienteEmail = 'Email inválido';
         }
@@ -335,7 +338,7 @@ export default function Checkout() {
         if (formData.tipoEntrega === 'ENVIO' && !couriersTienda.length && !formData.clienteDireccion.trim()) errores.clienteDireccion = 'La dirección es requerida para envío';
         const minimo = configEnvio?.minimoCompra || 0;
         if (minimo > 0 && calcularSubtotal() < minimo) {
-            errores._minimo = `Monto mínimo de pedido: S/ ${minimo.toFixed(2)}`;
+            errores._minimo = `Monto mínimo de pedido: ${formatoSoles(minimo)}`;
         }
         setErroresForm(errores);
         return Object.keys(errores).length === 0;
@@ -683,11 +686,11 @@ export default function Checkout() {
                                             {/* Price */}
                                             <div className="text-right flex-shrink-0 min-w-[80px]">
                                                 <div className={`font-bold text-base ${hasDiscount ? 'text-[#EF4444]' : 'text-[#1A1A1A]'}`}>
-                                                    S/ {(price * item.cantidad).toFixed(2)}
+                                                    {formatoSoles(price * item.cantidad)}
                                                 </div>
                                                 {hasDiscount && (
                                                     <div className="text-xs text-gray-400 line-through">
-                                                        S/ {(original * item.cantidad).toFixed(2)}
+                                                        {formatoSoles(original * item.cantidad)}
                                                     </div>
                                                 )}
                                             </div>
@@ -845,12 +848,12 @@ export default function Checkout() {
                                 </div>
                                 <div className="flex justify-between text-sm text-gray-500">
                                     <span>Subtotal</span>
-                                    <span className="font-bold text-[#1A1A1A]">S/ {calcularSubtotal().toFixed(2)}</span>
+                                    <span className="font-bold text-[#1A1A1A]">{formatoSoles(calcularSubtotal())}</span>
                                 </div>
                                 <div className="flex justify-between text-sm text-gray-500">
                                     <span>Envío</span>
                                     <span className="font-bold text-[#1A1A1A]">
-                                        {calcularCostoEnvio() === 0 ? <span className="text-[#22C55E]">{textoEnvioSinCosto(configEnvio?.envioACoordinar, formData?.tipoEntrega, configEnvio?.aceptaRecojo)}</span> : `S/ ${calcularCostoEnvio().toFixed(2)}`}
+                                        {calcularCostoEnvio() === 0 ? <span className="text-[#22C55E]">{textoEnvioSinCosto(configEnvio?.envioACoordinar, formData?.tipoEntrega, configEnvio?.aceptaRecojo)}</span> : formatoSoles(calcularCostoEnvio())}
                                     </span>
                                 </div>
 
@@ -860,7 +863,7 @@ export default function Checkout() {
                                         <div className="flex items-center gap-2 mb-2">
                                             <Icon icon="solar:delivery-linear" width={14} className="text-[#22C55E]" />
                                             <span className="text-xs text-[#22C55E] font-bold">
-                                                S/ {freeDeliveryRemaining.toFixed(2)} para envío gratis
+                                                {formatoSoles(freeDeliveryRemaining)} para envío gratis
                                             </span>
                                         </div>
                                         <div className="h-1.5 bg-[#DCFCE7] rounded-full overflow-hidden">
@@ -872,7 +875,7 @@ export default function Checkout() {
                                 <div className="border-t border-gray-100 pt-3">
                                     <div className="flex justify-between items-center">
                                         <span className="text-base font-black text-[#1A1A1A]">Total</span>
-                                        <span className="text-xl font-black text-[#1A1A1A]">S/ {calcularTotal().toFixed(2)}</span>
+                                        <span className="text-xl font-black text-[#1A1A1A]">{formatoSoles(calcularTotal())}</span>
                                     </div>
                                 </div>
 
@@ -882,7 +885,7 @@ export default function Checkout() {
                                     return falta > 0 ? (
                                         <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 text-xs text-amber-700 font-medium flex items-center gap-2">
                                             <Icon icon="solar:danger-triangle-bold" width={14} className="flex-shrink-0" />
-                                            Agrega S/ {falta.toFixed(2)} más para completar el monto mínimo de S/ {minimo.toFixed(2)}
+                                            Agrega {formatoSoles(falta)} más para completar el monto mínimo de {formatoSoles(minimo)}
                                         </div>
                                     ) : null;
                                 })()}

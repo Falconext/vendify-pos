@@ -79,7 +79,7 @@ export default function FalconCheckoutPage(props: TemplateCheckoutPageProps) {
             <Icon icon="solar:alt-arrow-right-linear" width={14} />
             <button type="button" onClick={() => go(`/tienda/${slug}/catalogo`)} className="hover:text-[#151515]">Tienda</button>
             <Icon icon="solar:alt-arrow-right-linear" width={14} />
-            <span style={{ color: green }}>{editable(diseno?.falconCheckoutTitle, 'Checkout')}</span>
+            <span style={{ color: green }}>{editable(diseno?.falconCheckoutTitle, 'Finalizar compra')}</span>
           </p>
         </div>
       </motion.div>

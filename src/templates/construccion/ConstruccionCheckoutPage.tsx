@@ -48,7 +48,7 @@ function SectionTitle({ icon, children, cp }: { icon: string; children: string; 
         <Icon icon={icon} width={20} />
       </span>
       <div>
-        <p className="text-[11px] font-black uppercase tracking-[0.18em] text-gray-400">Checkout</p>
+        <p className="text-[11px] font-black uppercase tracking-[0.18em] text-gray-400">Finalizar compra</p>
         <h2 className="text-xl font-black text-[#151515]">{children}</h2>
       </div>
     </div>
@@ -111,7 +111,7 @@ export default function ConstruccionCheckoutPage(props: TemplateCheckoutPageProp
             <Icon icon="solar:alt-arrow-right-linear" width={14} />
             <button type="button" onClick={() => ir(`/tienda/${slug}/catalogo`)} className="hover:text-white">Tienda</button>
             <Icon icon="solar:alt-arrow-right-linear" width={14} />
-            <span style={{ color: accent }}>Checkout</span>
+            <span style={{ color: accent }}>Finalizar compra</span>
           </div>
         </div>
         <div style={{ background: accent }}>
@@ -133,7 +133,7 @@ export default function ConstruccionCheckoutPage(props: TemplateCheckoutPageProp
             <motion.div variants={fadeUp} initial="hidden" animate="show" className="rounded-md border border-dashed border-gray-300 bg-white px-8 py-16 text-center">
               <Icon icon="solar:cart-large-minimalistic-linear" width={72} className="mx-auto text-gray-300" />
               <h1 className="mt-5 text-2xl font-black text-[#151515]">Tu carrito está vacío</h1>
-              <p className="mt-2 text-sm font-semibold text-gray-500">Agrega productos para iniciar el checkout.</p>
+              <p className="mt-2 text-sm font-semibold text-gray-500">Agrega productos para finalizar tu compra.</p>
               <button type="button" onClick={() => ir(`/tienda/${slug}/catalogo`)} className="mt-7 rounded-md px-6 py-3 text-sm font-black text-[#111]" style={{ background: accent }}>
                 Ver catálogo
               </button>

@@ -6,6 +6,7 @@ import AutopartesFooter from '@/components/tienda/AutopartesFooter';
 import ProductCardAutopartes from '@/components/tienda/ProductCardAutopartes';
 import { BancoLogo } from '@/components/shared/BancoLogo';
 import { textoEnvioSinCosto } from '@/utils/envioTienda';
+import { formatoSoles } from '@/utils/moneda';
 
 type MedioPago = 'YAPE' | 'PLIN' | 'EFECTIVO' | 'TRANSFERENCIA' | 'TARJETA';
 
@@ -237,11 +238,11 @@ export default function AutopartesCheckout({
 
                       <div className="text-right flex-shrink-0 min-w-[72px]">
                         <p className={`text-base font-black ${hasDiscount ? 'text-red-500' : 'text-gray-900'}`}>
-                          S/ {(price * item.cantidad).toFixed(2)}
+                          {formatoSoles(price * item.cantidad)}
                         </p>
                         {hasDiscount && (
                           <p className="text-xs text-gray-400 line-through">
-                            S/ {(original * item.cantidad).toFixed(2)}
+                            {formatoSoles(original * item.cantidad)}
                           </p>
                         )}
                       </div>
@@ -268,7 +269,7 @@ export default function AutopartesCheckout({
                       <Icon icon="solar:delivery-bold" width={18} />
                       Delivery
                       {configEnvio.costoEnvio > 0 && (
-                        <span className="text-xs opacity-70">S/ {Number(configEnvio.costoEnvio).toFixed(2)}</span>
+                        <span className="text-xs opacity-70">{formatoSoles(Number(configEnvio.costoEnvio))}</span>
                       )}
                     </label>
                   )}
@@ -526,7 +527,7 @@ export default function AutopartesCheckout({
                     </div>
                     <p className="flex-1 text-xs font-semibold text-gray-600 line-clamp-2 leading-tight">{item.descripcion}</p>
                     <span className="text-xs font-black text-gray-900 flex-shrink-0">
-                      S/ {(Number(item.precioUnitario) * item.cantidad).toFixed(2)}
+                      {formatoSoles(Number(item.precioUnitario) * item.cantidad)}
                     </span>
                   </div>
                 ))}
@@ -535,14 +536,14 @@ export default function AutopartesCheckout({
               <div className="px-6 py-5 space-y-3">
                 <div className="flex justify-between text-sm text-gray-500">
                   <span>Subtotal</span>
-                  <span className="font-bold text-gray-900">S/ {subtotal.toFixed(2)}</span>
+                  <span className="font-bold text-gray-900">{formatoSoles(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-sm text-gray-500">
                   <span>Envío</span>
                   <span className="font-bold text-gray-900">
                     {envio === 0
                       ? <span className="text-emerald-600 font-bold">{textoEnvioSinCosto(configEnvio?.envioACoordinar, formData?.tipoEntrega, configEnvio?.aceptaRecojo)}</span>
-                      : `S/ ${envio.toFixed(2)}`}
+                      : formatoSoles(envio)}
                   </span>
                 </div>
 
@@ -551,7 +552,7 @@ export default function AutopartesCheckout({
                     <div className="flex items-center gap-2 mb-1.5">
                       <Icon icon="solar:delivery-linear" width={13} className="text-emerald-600" />
                       <span className="text-xs font-bold text-emerald-600">
-                        Agrega S/ {freeDeliveryRemaining.toFixed(2)} para envío gratis
+                        Agrega {formatoSoles(freeDeliveryRemaining)} para envío gratis
                       </span>
                     </div>
                     <div className="h-1.5 bg-emerald-100 rounded-full overflow-hidden">
@@ -573,7 +574,7 @@ export default function AutopartesCheckout({
                 <div className="flex justify-between items-center border-t border-gray-100 pt-4">
                   <span className="font-black text-gray-900 uppercase tracking-wider text-sm">Total</span>
                   <span className="text-2xl font-black" style={{ color: cp }}>
-                    S/ {total.toFixed(2)}
+                    {formatoSoles(total)}
                   </span>
                 </div>
 

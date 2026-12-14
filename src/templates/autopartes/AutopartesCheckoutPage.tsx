@@ -2,8 +2,10 @@ import AutopartesCheckout from '@/pages/tienda/AutopartesCheckout';
 import type { TemplateCheckoutPageProps } from '@/templates/shared/types';
 import PaymentConfirmationModal from '@/components/tienda/PaymentConfirmationModal';
 import ConfirmOrderModal from '@/components/tienda/ConfirmOrderModal';
+import { useIrEnTienda } from '@/components/tienda/navTienda';
 
 export default function AutopartesCheckoutPage(props: TemplateCheckoutPageProps) {
+  const ir = useIrEnTienda(props.slug, props.diseno);
   return (
     <>
       <AutopartesCheckout {...props} carrito={props.carritoState} />
@@ -12,7 +14,8 @@ export default function AutopartesCheckoutPage(props: TemplateCheckoutPageProps)
           isOpen={props.showPaymentModal}
           onClose={() => {
             props.setShowPaymentModal(false);
-            window.location.href = `/tienda/${props.slug}/seguimiento?codigo=${props.pedidoCreado.codigoSeguimiento}`;
+            // Sin recargar: respeta la vista previa y el dominio propio.
+            ir(`/tienda/${props.slug}/seguimiento?codigo=${encodeURIComponent(props.pedidoCreado.codigoSeguimiento)}`);
           }}
           orderData={{
             id: props.pedidoCreado.id,
