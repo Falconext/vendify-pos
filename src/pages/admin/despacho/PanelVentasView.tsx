@@ -21,6 +21,7 @@ import OlvaTrackingModal from '@/components/OlvaTrackingModal';
 import { fechaDeEnvio } from './fechaDeEnvio';
 import { ReporteEnviosModal } from './ReporteEnviosModal';
 import RotuloPrint from './RotuloPrint';
+import ModalRotuloMarca from './ModalRotuloMarca';
 import RotulosLotePrint, { type RotuloLoteItem } from './RotulosLotePrint';
 import { useAuthStore } from '@/zustand/auth';
 import {
@@ -395,6 +396,7 @@ export default function PanelVentasView() {
     const [rotuloPrintComprobanteId, setRotuloPrintComprobanteId] = useState<number | null>(null);
     const [rotulosLote, setRotulosLote] = useState<RotuloLoteItem[]>([]);
     const [showRotulosMenu, setShowRotulosMenu] = useState(false);
+    const [disenoRotuloAbierto, setDisenoRotuloAbierto] = useState(false);
     // Selección de qué rótulos imprimir: `null` = todos (un clic, como siempre).
     // Apenas destildan uno, manda la lista marcada.
     const [seleccionRotulos, setSeleccionRotulos] = useState<SeleccionRotulos>(null);
@@ -934,6 +936,17 @@ export default function PanelVentasView() {
                             </option>
                         ))}
                     </select>
+                    {rotuloFormato === 'A4_MARCA' && (
+                        <button
+                            type="button"
+                            onClick={() => setDisenoRotuloAbierto(true)}
+                            title="Logo, franja, fondo y qué datos lleva el rótulo"
+                            data-testid="rotulo-marca-disenar"
+                            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 text-xs font-bold text-gray-600 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-300"
+                        >
+                            <Icon icon="solar:pallete-2-bold" width={16} /> Diseñar
+                        </button>
+                    )}
                     {/* Rótulos de los paquetes en preparación (uno por página).
                         El botón imprime; la flecha abre el selector para elegir
                         solo algunas filas en vez de todo lo que está en Preparando. */}
@@ -2027,6 +2040,7 @@ export default function PanelVentasView() {
                 formato={rotuloFormato}
                 onImpreso={(id) => vm.preguntarRotulosImpresos([id])}
             />
+            {disenoRotuloAbierto && <ModalRotuloMarca onClose={() => setDisenoRotuloAbierto(false)} />}
             <RotulosLotePrint
                 items={rotulosLote}
                 onDone={() => setRotulosLote([])}

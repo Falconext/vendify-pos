@@ -6,6 +6,8 @@ import { useAuthStore } from '@/zustand/auth';
 import RotuloEtiqueta from './RotuloEtiqueta';
 import RotuloEnvio100x150 from './RotuloEnvio100x150';
 import RotuloTicketEnvio from './RotuloTicketEnvio';
+import HojasRotuloMarca from './RotuloMarca';
+import { useRotuloMarca } from './useRotuloMarca';
 import { altoTicketMm, COURIER_LABEL, FUERA_DE_PANTALLA, rotuloPageStyle, type RotuloFormato } from './rotuloFormato';
 import RotuloTicket, { quienLleva, tieneDestino, type DatosRotulo } from './RotuloTicket';
 
@@ -45,6 +47,10 @@ export default function RotulosLotePrint({
     const impresosRef = useRef<number[]>([]);
     const { alert } = useAlertStore();
     const logo = useAuthStore((st) => (st.auth as any)?.empresa?.logo);
+    const marca = useAuthStore((st) => String((st.auth as any)?.empresa?.nombreComercial || (st.auth as any)?.empresa?.razonSocial || ''));
+    // Mi diseño: se imprime recién con el diseño de la empresa cargado.
+    const { cfg: cfgMarca } = useRotuloMarca(formato === 'A4_MARCA');
+    const esperaDiseno = formato === 'A4_MARCA' && !cfgMarca;
 
     const printFn = useReactToPrint({
         // @ts-ignore
@@ -101,11 +107,11 @@ export default function RotulosLotePrint({
     }, [items]);
 
     useEffect(() => {
-        if (!datos) return;
+        if (!datos || esperaDiseno) return;
         const timer = window.setTimeout(() => setPagina({ altoTicket: altoTicketMm(componentRef.current) }), 80);
         return () => window.clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [datos]);
+    }, [datos, esperaDiseno]);
 
     useEffect(() => {
         if (!pagina) return;
@@ -114,6 +120,23 @@ export default function RotulosLotePrint({
         setPagina(null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pagina]);
+
+    if (formato === 'A4_MARCA') {
+        return (
+            <div className="hidden">
+                <div ref={componentRef}>
+                    {datos && cfgMarca && (
+                        <HojasRotuloMarca
+                            cfg={cfgMarca}
+                            logo={logo}
+                            marca={marca}
+                            rotulos={datos.map((d) => ({ ...(d.rotulo as DatosRotulo), celular: d.celular || d.rotulo?.celular }))}
+                        />
+                    )}
+                </div>
+            </div>
+        );
+    }
 
     if (formato === 'TICKET_ENVIO') {
         return (
