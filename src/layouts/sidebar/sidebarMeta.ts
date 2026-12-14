@@ -122,6 +122,8 @@ export const LEGACY_SUBMODULE_ROUTES: Record<string, string> = {
   'usuarios:proveedores': '/administrador/usuarios/proveedores',
   'ventas:panel': '/administrador/ventas',
   'ventas:reparto': '/administrador/reparto',
+  'ventas:preventas': '/administrador/ventas/preventas',
+  'ventas:encuestas': '/administrador/ventas/encuestas',
   'tienda:despacho': '/administrador/ventas',
   'tienda:repartidores': '/administrador/repartidores',
   'tienda:vendedores': '/administrador/usuarios/vendedores',
@@ -262,6 +264,10 @@ export const SUBMODULE_META: Record<string, SubModuleMeta> = {
   'ventas:couriers': { condition: (auth) => (hasPlanFeature(auth, 'tieneShalom') || hasPlanFeature(auth, 'tieneOlva')) && !sinPanelesDespacho(auth) },
   // Reparto propio: el panel del jefe. Solo el administrador o quien tenga "Jefe de reparto".
   'ventas:reparto': { condition: esJefeReparto },
+  // Preventas en notas de pedido: solo si la empresa activó el interruptor.
+  'ventas:preventas': { condition: (auth) => Boolean(auth?.empresa?.preventaEnPedidos) },
+  // Encuestas de satisfacción: resultados por asesor. Solo el administrador.
+  'ventas:encuestas': { condition: (auth) => auth?.rol === 'ADMIN_EMPRESA' || auth?.rol === 'ADMIN_SISTEMA' },
   // Usuarios → "Sin paneles de venta y despacho": el asesor no ve el Panel de ventas ni el de despacho.
   'tienda:despacho': { condition: (auth) => !sinPanelesDespacho(auth) },
   'kardex:lotes': { condition: (auth) => isFarmacia(auth) },

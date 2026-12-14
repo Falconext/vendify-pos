@@ -48,24 +48,24 @@ export function useClientesViewModel(sedeId?: number | null) {
         busqueda: '',
     });
 
+    // Periodo y sede de la pantalla: los usan la consulta y el exporte.
+    const paramsPeriodo = useCallback((): Record<string, string> => {
+        const p: Record<string, string> =
+            state.periodo === 'dia'
+                ? { fechaInicio: state.dia, fechaFin: state.dia }
+                : state.periodo === 'rango'
+                    ? { fechaInicio: state.fechaInicio, fechaFin: state.fechaFin }
+                    : state.periodo === 'historico'
+                        ? { fechaInicio: INICIO_HISTORICO, fechaFin: today() }
+                        : { mes: String(state.mesActual), anio: String(state.anioActual) };
+        if (sedeId) p.sedeId = String(sedeId);
+        return p;
+    }, [state.periodo, state.dia, state.fechaInicio, state.fechaFin, state.mesActual, state.anioActual, sedeId]);
+
     const fetchData = useCallback(async () => {
         setState(prev => ({ ...prev, isLoading: true, error: null }));
         try {
-            const params = new URLSearchParams();
-            if (state.periodo === 'dia') {
-                params.set('fechaInicio', state.dia);
-                params.set('fechaFin', state.dia);
-            } else if (state.periodo === 'rango') {
-                params.set('fechaInicio', state.fechaInicio);
-                params.set('fechaFin', state.fechaFin);
-            } else if (state.periodo === 'historico') {
-                params.set('fechaInicio', INICIO_HISTORICO);
-                params.set('fechaFin', today());
-            } else {
-                params.set('mes', String(state.mesActual));
-                params.set('anio', String(state.anioActual));
-            }
-            if (sedeId) params.set('sedeId', String(sedeId));
+            const params = new URLSearchParams(paramsPeriodo());
             const resp = await get<AnalisisClientesResponse>(`analisis-financiero/clientes?${params}`);
             if (resp.data) setState(prev => ({ ...prev, data: resp.data! }));
         } catch (e: any) {
@@ -74,7 +74,7 @@ export function useClientesViewModel(sedeId?: number | null) {
         } finally {
             setState(prev => ({ ...prev, isLoading: false }));
         }
-    }, [state.periodo, state.dia, state.fechaInicio, state.fechaFin, state.mesActual, state.anioActual, sedeId]);
+    }, [paramsPeriodo]);
 
     useEffect(() => {
         fetchData();
@@ -119,6 +119,8 @@ export function useClientesViewModel(sedeId?: number | null) {
         hoy: today(),
         isCurrentOrFuture,
         clientesFiltrados,
+        /** Filtros para el exporte: periodo, sede y el buscador de clientes. */
+        paramsExporte: () => ({ ...paramsPeriodo(), buscar: state.busqueda.trim() }),
         navegarMes,
         navegarDia,
         refreshData: fetchData,

@@ -38,6 +38,8 @@ import ModalBajaSunat from "./ModalBajaSunat";
 import { useUsersStore } from "@/zustand/users";
 import { buildComprobantePrintPageStyle } from "@/utils/printStyles";
 import { monedaDeCotizacion } from '@/features/admin/cotizaciones/monedaCotizacion';
+import BotonExportar from '@/components/BotonExportar';
+import { paramsFormales } from './filtrosListado';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4001/api';
 
@@ -772,6 +774,24 @@ const Comprobantes = () => {
                     <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Historial de boletas, facturas y notas de crédito</p>
                 </div>
                 <div className="flex w-full sm:w-auto items-center gap-2">
+                    {/* Excel / PDF del listado con los filtros puestos (búsqueda, estado, sede, vendedor). */}
+                    <BotonExportar
+                        endpoint="/comprobante/exportar-resumen"
+                        nombre={soloPendientesSunat ? 'comprobantes_pendientes_sunat' : `comprobantes_${fechaInicio}_a_${fechaFin}`}
+                        testId="btn-exportar-comprobantes"
+                        params={() => ({
+                            ...paramsFormales({
+                                search: debounce,
+                                fechaInicio,
+                                fechaFin,
+                                estado: stateInvoice,
+                                soloPendientesSunat,
+                                sedeId: effectiveSedeId,
+                                usuarioId: canFilterByUsuario ? selectedUsuarioId : null,
+                            }),
+                            listado: 'true',
+                        })}
+                    />
                     {/* Tablet/móvil (<lg): solo "Nuevo comprobante" + menú "Más"; desktop (lg+): todos los botones */}
                     <HeaderMoreMenu
                         className="order-last lg:hidden rounded-xl"

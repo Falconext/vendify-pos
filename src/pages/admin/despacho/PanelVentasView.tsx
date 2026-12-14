@@ -1,3 +1,4 @@
+import { CLASE_ETIQUETA_PREVENTA, etiquetaPreventaDePedido } from '@/pages/admin/preventas/preventasModelo';
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '@iconify/react';
@@ -26,6 +27,7 @@ import ModalRotuloMarca from './ModalRotuloMarca';
 import RotulosLotePrint, { type RotuloLoteItem } from './RotulosLotePrint';
 import { useAuthStore } from '@/zustand/auth';
 import { esJefeReparto, RUTA_PANEL_REPARTO } from '@/utils/rolReparto';
+import { enviarEncuestaPorWhatsapp, puedeEnviarEncuesta } from './enlaceEncuesta';
 import {
     ROTULO_FORMATOS,
     guardarRotuloFormato,
@@ -64,7 +66,8 @@ import ModalConfirm from '@/components/ModalConfirm';
 import { TEXTO_CONFIRMAR_LLEGADA } from './llegadaAgencia';
 import Modal from '@/components/Modal';
 import CanalVentaPicker from '@/components/CanalVentaPicker';
-import { canalVentaInfo } from '@/utils/canalesVenta';
+import { CANALES_VENTA, canalVentaInfo } from '@/utils/canalesVenta';
+import { CANAL_SIN_MARCAR } from './exportePanel';
 import { useUsersStore } from '@/zustand/users';
 import { mapDetalleToInvoiceProduct } from '@/features/admin/facturacion/utils/comprobanteProductMapper';
 
@@ -377,6 +380,7 @@ export default function PanelVentasView() {
         (vm.filtroEstado ? 1 : 0) +
         (vm.filtroUsuarioId ? 1 : 0) +
         (vm.filtroProducto ? 1 : 0) +
+        (vm.filtroCanal ? 1 : 0) +
         (vm.filtroSerie ? 1 : 0) +
         (vm.filtroDni ? 1 : 0);
     const limpiarFiltros = () => {
@@ -385,6 +389,7 @@ export default function PanelVentasView() {
         vm.setFiltroEstado('');
         vm.setFiltroUsuarioId(null);
         vm.setFiltroProducto('');
+        vm.setFiltroCanal('');
         vm.setFiltroSerie('');
         vm.setFiltroDni('');
     };
@@ -950,17 +955,17 @@ export default function PanelVentasView() {
                                     onClick={() => { setShowExportMenu(false); vm.exportarResumen('pdf', columnasVisiblesCSV); }}
                                     disabled={vm.exportando !== null}
                                     className="w-full flex items-center gap-2.5 px-4 py-2.5 text-[13px] font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-800 transition disabled:opacity-50"
-                                    title="Exportar el rango en PDF imprimible"
+                                    title="PDF imprimible con las ventas que se ven: respeta la pestaña, la búsqueda y los filtros"
                                 >
                                     <Icon icon={vm.exportando === 'pdf' ? 'svg-spinners:180-ring' : 'solar:file-text-bold-duotone'} className="text-lg text-rose-500" />
-                                    <span className="flex-1 text-left">PDF del rango</span>
+                                    <span className="flex-1 text-left">PDF (lo que se ve)</span>
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => { setShowExportMenu(false); vm.exportarResumen('excel', columnasVisiblesCSV); }}
                                     disabled={vm.exportando !== null}
                                     className="w-full flex items-center gap-2.5 px-4 py-2.5 text-[13px] font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-800 transition disabled:opacity-50"
-                                    title="Exportar el rango en Excel (detalle por venta)"
+                                    title="Excel con las ventas que se ven: respeta la pestaña, la búsqueda y los filtros"
                                 >
                                     <Icon icon={vm.exportando === 'excel' ? 'svg-spinners:180-ring' : 'solar:document-add-bold-duotone'} className="text-lg text-emerald-500" />
                                     <span className="flex-1 text-left">Excel (detalle de ventas)</span>
@@ -1349,6 +1354,19 @@ export default function PanelVentasView() {
                                 ))}
                             </select>
                         )}
+                        {/* Filtro por Canal de venta (de dónde llegó la venta) */}
+                        <select
+                            value={vm.filtroCanal}
+                            onChange={(e) => vm.setFiltroCanal(e.target.value)}
+                            data-testid="filtro-canal-venta"
+                            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold text-slate-600 dark:text-gray-300 focus:outline-none"
+                        >
+                            <option value="">Todos los canales</option>
+                            {CANALES_VENTA.map((c) => (
+                                <option key={c.codigo} value={c.codigo}>{c.nombre}</option>
+                            ))}
+                            <option value={CANAL_SIN_MARCAR}>Sin canal marcado</option>
+                        </select>
                         {/* Filtro por Producto */}
                         <div className="relative">
                             <Icon icon="solar:box-minimalistic-linear" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-base" />
@@ -1540,6 +1558,15 @@ export default function PanelVentasView() {
                                                     {item.esConvertida && (
                                                         <Badge label="Convertida" cls="bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400" />
                                                     )}
+                                                    {/* Pedido con productos en preventa: espera mercadería o ya está lista. */}
+                                                    {(() => {
+                                                        const preventa = etiquetaPreventaDePedido(item.preventa);
+                                                        return preventa ? (
+                                                            <span data-testid={`etiqueta-preventa-${item.id}`} title={preventa.titulo}>
+                                                                <Badge label={preventa.texto} cls={CLASE_ETIQUETA_PREVENTA(preventa.lista)} />
+                                                            </span>
+                                                        ) : null;
+                                                    })()}
                                                 </div>
                                             </td>
                                             {vm.esPrincipalAdmin && col('sede') && (
@@ -2006,6 +2033,26 @@ export default function PanelVentasView() {
                                         <span>Hacer Nota de venta</span>
                                     </button>
                                 </>
+                            )}
+
+                            {/* Encuesta de satisfacción a mano (solo administración). */}
+                            {puedeEnviarEncuesta(it, authPanel as any) && (
+                                <button type="button" data-testid="menu-enviar-encuesta"
+                                    onClick={() => {
+                                        handleCloseMenu();
+                                        void enviarEncuestaPorWhatsapp(it.comprobanteId!).then((r) => {
+                                            const avisar = useAlertStore.getState().alert;
+                                            if (!r.ok) avisar(r.error, 'error');
+                                            else if (r.respondida) avisar('El cliente ya respondió la encuesta de esta venta', 'info');
+                                            else if (r.sinCelular) avisar('La venta no tiene celular: elige el contacto en WhatsApp', 'warning');
+                                        });
+                                    }}
+                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20"
+                                    title="Abre tu WhatsApp con el enlace para que el cliente califique la atención"
+                                >
+                                    <Icon icon="solar:star-bold-duotone" width={15} />
+                                    <span>Enviar encuesta</span>
+                                </button>
                             )}
 
                             {/* — Conversión informal → formal — */}

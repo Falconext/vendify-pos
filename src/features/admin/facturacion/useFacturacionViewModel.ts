@@ -59,6 +59,7 @@ async function generarGuiaShalomSiCorresponde(comprobanteId: number, transportis
     }
 }
 import { mapDetalleToInvoiceProduct } from "./utils/comprobanteProductMapper";
+import { MENSAJE_KIT_SIN_PREVENTA, avisoPreventa, camposPreventa, libreParaVender, preventaActivaEnPOS } from "./preventa";
 import { preciosAntesDelDescuento } from '@/features/admin/facturacion/utils/descuentoRepartido';
 import { detalleAdicionalParaPayload } from "@/utils/detalleAdicional";
 import { tipoCambioService } from "@/services/tipoCambio.service";
@@ -558,6 +559,17 @@ export const useFacturacionViewModel = () => {
     const [formValuesProduct, setFormValuesProduct] = useState<IFormProduct>(initialFormProduct);
     const [formValuesClient, setFormValuesClient] = useState<IFormClient>(initialFormClient);
     const [formValues, setFormValues] = useState<IFormInvoice>(initFormValues);
+    // Preventas (Empresa.preventaEnPedidos): en una nota de pedido que no
+    // descuenta stock, lo que no alcanza no se bloquea: entra como PREVENTA.
+    // Sin el interruptor esto es siempre false y el POS queda como estaba.
+    const preventaActiva = preventaActivaEnPOS({
+        empresa: auth?.empresa as any,
+        tipoDoc: formValues?.tipoDoc,
+        esCotizacion: isQuotationRoute,
+        descontarStock: puedeDescontarStockNP && descontarStockNP,
+        usaLotes: usaLotesFarmacia,
+    });
+    const sinLimiteStock = permitirVentaSinStock || preventaActiva;
 
     const [selectedProduct, setSelectProduct] = useState<any>(null);
     const [selectedClient, setSelectedClient] = useState<any>(null);
@@ -1709,7 +1721,8 @@ export const useFacturacionViewModel = () => {
             // Los servicios no tienen stock: solo se valida stock para productos físicos.
             if (!permitirVentaSinStock && !esServicioTecnico(producto) && qtyActualEnCarrito + qtyRequerida > stockDisponible) {
                 return useAlertStore.getState().alert(
-                    `Stock insuficiente para ${String(producto.descripcion || "producto").toUpperCase()} al agregar el kit`,
+                    `Stock insuficiente para ${String(producto.descripcion || "producto").toUpperCase()} al agregar el kit` +
+                        (preventaActiva ? `. ${MENSAJE_KIT_SIN_PREVENTA}` : ''),
                     "warning",
                 );
             }
@@ -1929,25 +1942,29 @@ export const useFacturacionViewModel = () => {
             const newQty = Number(currentItem.cantidad) + unidadesPorPaquete;
             const stockDisponible = usaLotesFarmacia
                 ? (product?.loteFefo?.stockDisponibleVenta ?? 0)
-                : product.stock;
+                : preventaActiva ? libreParaVender(product) : product.stock;
             if (!esServicio && stockDisponible < newQty) {
-                if (!permitirVentaSinStock) {
+                if (!sinLimiteStock) {
                     return useAlertStore.getState().alert(`Solo hay ${stockDisponible} disponibles de ${String(product.descripcion || 'este producto').toUpperCase()}`, "warning");
                 }
+                // Preventa: no se bloquea, la línea queda marcada y se avisa.
+                if (!permitirVentaSinStock && preventaActiva) useAlertStore.getState().alert(avisoPreventa(product.descripcion, stockDisponible, newQty), "warning");
                 // Sobreventa activa: se permite, pero SIEMPRE con advertencia visible.
-                useAlertStore.getState().alert(`Ojo: estás vendiendo por encima del stock (${stockDisponible} disponibles de ${String(product.descripcion || 'este producto').toUpperCase()})`, "warning");
+                else useAlertStore.getState().alert(`Ojo: estás vendiendo por encima del stock (${stockDisponible} disponibles de ${String(product.descripcion || 'este producto').toUpperCase()})`, "warning");
             }
             updateProductInvoice(existingIndex, calculateLineItem(currentItem, newQty));
         } else {
             const stockDisponible = usaLotesFarmacia
                 ? (product?.loteFefo?.stockDisponibleVenta ?? 0)
-                : product.stock;
+                : preventaActiva ? libreParaVender(product) : product.stock;
             if (!esServicio && stockDisponible < unidadesPorPaquete) {
-                if (!permitirVentaSinStock) {
+                if (!sinLimiteStock) {
                     return useAlertStore.getState().alert(`Solo hay ${stockDisponible} disponibles de ${String(product.descripcion || 'este producto').toUpperCase()}`, "warning");
                 }
+                // Preventa: no se bloquea, la línea queda marcada y se avisa.
+                if (!permitirVentaSinStock && preventaActiva) useAlertStore.getState().alert(avisoPreventa(product.descripcion, stockDisponible, unidadesPorPaquete), "warning");
                 // Sobreventa activa: se permite, pero SIEMPRE con advertencia visible.
-                useAlertStore.getState().alert(`Ojo: estás vendiendo por encima del stock (${stockDisponible} disponibles de ${String(product.descripcion || 'este producto').toUpperCase()})`, "warning");
+                else useAlertStore.getState().alert(`Ojo: estás vendiendo por encima del stock (${stockDisponible} disponibles de ${String(product.descripcion || 'este producto').toUpperCase()})`, "warning");
             }
             // Paquete con precio propio: el precio unitario de la línea es
             // precioPaquete / unidades (cantidad × precio = precio del paquete),
@@ -3156,6 +3173,10 @@ export const useFacturacionViewModel = () => {
                         return item.descripcion;
                     })(),
                     cantidad: Number(item.cantidad),
+                    // Preventa (nota de pedido con Empresa.preventaEnPedidos): la línea
+                    // que no alcanza con el stock viaja marcada; el backend le aparta
+                    // el stock cuando llega. En otro documento no se manda nada.
+                    ...camposPreventa(item, preventaActiva),
                     // Afectación IGV por línea (Catálogo 07). Necesario para ítems libres
                     // como "ANTICIPO/ADELANTO DEL PEDIDO" que van sin IGV (exportación/exonerado).
                     ...(item.tipoAfectacionIGV ? { tipoAfectacionIGV: String(item.tipoAfectacionIGV) } : {}),
@@ -3693,7 +3714,13 @@ export const useFacturacionViewModel = () => {
         filteredProducts: usaLotesFarmacia ? farmaciaProductos : products,
         filteredCombos,
         catalogItems,
-        permitirVentaSinStock,
+        // Con preventa activa el carrito y los modales no bloquean por stock.
+        permitirVentaSinStock: sinLimiteStock,
+        // El aviso de "estás vendiendo por encima del stock" es de la venta sin
+        // stock, no de la preventa (esa línea queda marcada y ya).
+        avisarSobreventa: permitirVentaSinStock,
+        // Preventas: el carrito marca las líneas que no alcanzan con el stock.
+        preventaActiva,
         totalProducts: usaLotesFarmacia ? farmaciaTotal : totalProducts,
         farmaciaLoading,
 

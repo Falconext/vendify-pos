@@ -1,3 +1,4 @@
+import BotonExportar from '@/components/BotonExportar';
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { Icon } from '@iconify/react';
 import { NavLink } from 'react-router-dom';
@@ -324,6 +325,20 @@ const CuentasPorCobrar = () => {
                         </button>
                     )}
                 </div>
+                {/* Excel / PDF con los filtros puestos, también cliente y vencimiento (que se filtran acá). */}
+                <BotonExportar
+                    endpoint="/comprobante/cuentas-por-cobrar/exportar"
+                    nombre={`cuentas_por_cobrar_${moment().format('YYYY-MM-DD')}`}
+                    testId="btn-exportar-cxc"
+                    params={() => ({
+                        search: debounce,
+                        estadoPago,
+                        fechaInicio,
+                        fechaFin,
+                        clienteId: clienteFilter,
+                        vencimiento: vencimientoFilter,
+                    })}
+                />
             </div>
 
             {/* Tabs Navigation */}

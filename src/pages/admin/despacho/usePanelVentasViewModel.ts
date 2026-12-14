@@ -8,6 +8,8 @@ import { useAuthStore } from '@/zustand/auth';
 import type { MensajeEstadoPendiente } from './ModalMensajeEstado';
 import { NOTA_DEVOLUCION } from './ModalDevolucion';
 import { FECHA_INICIO_TODO, LIMITE_TODAS, periodoGuardado, rangoDePeriodo } from './filtrosDespacho';
+import { MAX_IDS_EXPORT, describirFiltrosPanel, idsParaExportar, pasaFiltroCanal } from './exportePanel';
+import { descargarArchivo } from '@/utils/descargarArchivo';
 import { pideConfirmarLlegada } from './llegadaAgencia';
 
 const ETIQUETA_ESTADO: Record<string, string> = {
@@ -83,6 +85,8 @@ export interface VentaPanelItem {
     // Conversión informal → formal
     esConvertida: boolean;
     convertidaEn: string | null;
+    /** Pedido con líneas en preventa que sigue abierto: { lineas, pendientes }. */
+    preventa?: { lineas: number; pendientes: number } | null;
     origenReferencia: string | null;
     // Courier / Shalom
     courier: string;
@@ -172,6 +176,8 @@ export function usePanelVentasViewModel() {
     // Courier (SHALOM_PRO, PROPIOS…) y estado de entrega: filtros en el navegador.
     const [filtroCourier, setFiltroCourier] = useState('');
     const [filtroEstado, setFiltroEstado] = useState('');
+    // Canal de venta (WhatsApp, TikTok…): también en el navegador, el dato ya llega en la fila.
+    const [filtroCanal, setFiltroCanal] = useState('');
     const [filtroRepartidorId, setFiltroRepartidorId] = useState<number | null | undefined>(() => {
         const id = Number(searchParams.get('repartidorId'));
         return Number.isFinite(id) && id > 0 ? id : undefined;
@@ -259,6 +265,7 @@ export function usePanelVentasViewModel() {
 
         if (filtroCourier) base = base.filter((i) => i.estadoDespacho !== 'NO_APLICA' && i.courier === filtroCourier);
         if (filtroEstado) base = base.filter((i) => i.estadoDespacho === filtroEstado);
+        if (filtroCanal) base = base.filter((i) => pasaFiltroCanal(i.canalVenta, filtroCanal));
 
         if (filtroRepartidorId !== undefined) {
             base = base.filter((i) =>
@@ -284,7 +291,7 @@ export function usePanelVentasViewModel() {
         }
 
         return base;
-    }, [items, tab, busqueda, filtroSerie, filtroDni, filtroProducto, filtroRepartidorId, filtroCourier, filtroEstado]);
+    }, [items, tab, busqueda, filtroSerie, filtroDni, filtroProducto, filtroRepartidorId, filtroCourier, filtroEstado, filtroCanal]);
 
     // El aviso al cliente se revisa y edita antes de salir: al cambiar el estado
     // se abre el mensaje armado en vez de mandarlo solo.
@@ -495,44 +502,71 @@ export function usePanelVentasViewModel() {
     const totalVentas = useMemo(() => ventasFinales.reduce((s, i) => s + (i.total ?? 0), 0), [ventasFinales]);
     const totalPorCobrar = useMemo(() => ventasFinales.reduce((s, i) => s + (i.saldo ?? 0), 0), [ventasFinales]);
 
-    // Exporta el rango visible del panel en PDF o Excel (resumen para cierre de mes)
+    // Exporta en PDF o Excel EXACTAMENTE las filas que se ven: pestaña,
+    // búsqueda y filtros de pantalla incluidos (ver exportePanel.ts). Antes solo
+    // viajaban fechas, sede y vendedor, y el archivo no calzaba con la tabla.
     const [exportando, setExportando] = useState<'pdf' | 'excel' | null>(null);
     const exportarResumen = useCallback(async (formato: 'pdf' | 'excel', columnas?: string) => {
+        const { ids, sinComprobante } = idsParaExportar(filtrados);
+        if (!ids.length) {
+            alert('No hay ventas para exportar con los filtros elegidos', 'warning');
+            return;
+        }
+        if (ids.length > MAX_IDS_EXPORT) {
+            alert(`Son ${ids.length} ventas: el exporte admite hasta ${MAX_IDS_EXPORT}. Acota el rango o los filtros.`, 'warning');
+            return;
+        }
         setExportando(formato);
         try {
             const hasta = fechaFin && fechaFin > fecha ? fechaFin : fecha;
-            const params = new URLSearchParams({
-                tipoComprobante: 'TODOS',
-                fechaInicio: fecha,
-                fechaFin: hasta,
-                formato,
-            });
-            if (esPrincipalAdmin) {
-                if (sedeVista) params.set('sedeId', String(sedeVista));
-            } else if (sedeActiva?.id) {
-                params.set('sedeId', String(sedeActiva.id));
+            const sedeId = esPrincipalAdmin ? sedeVista : sedeActiva?.id;
+            const error = await descargarArchivo(
+                '/comprobante/exportar-resumen',
+                `ventas_${fecha}_a_${hasta}.${formato === 'pdf' ? 'pdf' : 'xlsx'}`,
+                {
+                    cuerpo: {
+                        tipoComprobante: 'TODOS',
+                        ids,
+                        formato,
+                        // Con "Todas" o "Sale el" el rango de emisión no describe el recorte.
+                        ...(verTodas || fechaEnvio ? {} : { fechaInicio: fecha, fechaFin: hasta }),
+                        ...(sedeId ? { sedeId } : {}),
+                        ...(canFilterByUsuario && filtroUsuarioId ? { usuarioId: filtroUsuarioId } : {}),
+                        // Columnas visibles elegidas por el usuario (para que el Excel coincida con la tabla).
+                        ...(columnas ? { columnas } : {}),
+                        descripcionFiltros: describirFiltrosPanel({
+                            tab,
+                            busqueda,
+                            fechaEnvio,
+                            courier: filtroCourier,
+                            estado: ETIQUETA_ESTADO[filtroEstado] ?? filtroEstado,
+                            repartidor:
+                                filtroRepartidorId === undefined
+                                    ? undefined
+                                    : filtroRepartidorId === null
+                                        ? 'Sin asignar'
+                                        : repartidoresOpciones.find((r) => r.id === filtroRepartidorId)?.nombre,
+                            producto: filtroProducto,
+                            serie: filtroSerie,
+                            dni: filtroDni,
+                            canal: filtroCanal,
+                        }),
+                    },
+                },
+            );
+            if (error) {
+                alert(error === 'No se pudo descargar el archivo' ? 'No se pudo exportar las ventas que se ven' : error, 'error');
+            } else if (sinComprobante > 0) {
+                alert(
+                    `Exportado. ${sinComprobante} pedido${sinComprobante !== 1 ? 's' : ''} de la tienda sin comprobante no ${sinComprobante !== 1 ? 'van' : 'va'} en el archivo.`,
+                    'warning',
+                );
             }
-            if (canFilterByUsuario && filtroUsuarioId) params.set('usuarioId', String(filtroUsuarioId));
-            // Columnas visibles elegidas por el usuario (para que el Excel coincida con la tabla).
-            if (columnas) params.set('columnas', columnas);
-            const resp = await apiClient.get(`/comprobante/exportar-resumen?${params.toString()}`, {
-                responseType: 'blob',
-                timeout: 60_000,
-            });
-            const url = window.URL.createObjectURL(new Blob([resp.data as any]));
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `ventas_${fecha}_a_${hasta}.${formato === 'pdf' ? 'pdf' : 'xlsx'}`;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            window.URL.revokeObjectURL(url);
-        } catch {
-            alert('No se pudo exportar: verifica que existan ventas en el rango seleccionado', 'error');
         } finally {
             setExportando(null);
         }
-    }, [fecha, fechaFin, fechaEnvio, sedeActiva?.id, esPrincipalAdmin, sedeVista, filtroUsuarioId, canFilterByUsuario, alert]);
+    }, [filtrados, fecha, fechaFin, fechaEnvio, verTodas, sedeActiva?.id, esPrincipalAdmin, sedeVista, filtroUsuarioId, canFilterByUsuario,
+        tab, busqueda, filtroCourier, filtroEstado, filtroRepartidorId, repartidoresOpciones, filtroProducto, filtroSerie, filtroDni, filtroCanal, alert]);
 
     // ── Reparto propio / motorizado: resumen del rango (misma sede/fechas del
     // panel) y descarga del Excel con la plantilla de carga masiva del courier.
@@ -666,6 +700,7 @@ export function usePanelVentasViewModel() {
         filtroRepartidorId, setFiltroRepartidorId,
         filtroCourier, setFiltroCourier,
         filtroEstado, setFiltroEstado,
+        filtroCanal, setFiltroCanal,
         filtroUsuarioId, setFiltroUsuarioId,
         canFilterByUsuario,
         esPrincipalAdmin,

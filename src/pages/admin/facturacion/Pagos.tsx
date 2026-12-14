@@ -14,6 +14,7 @@ import { useAuthStore } from '@/zustand/auth';
 import InputPro from '@/components/InputPro';
 import { usePaymentFlow } from '@/hooks/usePaymentFlow';
 import { NavLink } from 'react-router-dom';
+import BotonExportar from '@/components/BotonExportar';
 
 const ACCENT = 'var(--accent, #7551FF)';
 
@@ -180,6 +181,13 @@ const Pagos = () => {
             <p className="text-sm text-slate-400 mt-0.5">Administra cobros y cuentas pendientes</p>
           </div>
         </div>
+        {/* Excel / PDF del historial con los filtros puestos (rango, medio de pago, búsqueda). */}
+        <BotonExportar
+          endpoint="/pago/exportar"
+          nombre={`pagos_${fechaInicio}_a_${fechaFin}`}
+          testId="btn-exportar-pagos"
+          params={() => ({ search: debounce, fechaInicio, fechaFin, medioPago })}
+        />
       </div>
 
       {/* Tabs Navigation */}

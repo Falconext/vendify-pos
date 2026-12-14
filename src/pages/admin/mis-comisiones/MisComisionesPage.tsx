@@ -9,6 +9,8 @@ import { useAuthStore } from '@/zustand/auth';
 import ComisionesView from '@/features/admin/finanzas/comisiones/ComisionesView';
 import KpiHero from '@/components/ui/KpiHero';
 import { dentroDelRangoLima } from '@/utils/fechaLima';
+import BotonExportar from '@/components/BotonExportar';
+import { nombreExporteMisComisiones, paramsExporteMisComisiones } from './exporteMisComisiones';
 
 interface Comision {
     id: number;
@@ -310,6 +312,14 @@ export default function MisComisionesPage() {
                                 portal
                             />
                         </div>
+                        {/* Excel / PDF de lo que se ve: el mes, o el recorte de fechas elegido. */}
+                        <BotonExportar
+                            endpoint="/comisiones/mis-comisiones/exportar"
+                            nombre={nombreExporteMisComisiones(paramsExporteMisComisiones({ mes, anio, desde, hasta }))}
+                            testId="btn-exportar-mis-comisiones"
+                            disabled={!comisionesFiltradas.length}
+                            params={() => paramsExporteMisComisiones({ mes, anio, desde, hasta })}
+                        />
                         {hayFiltros && (
                             <button
                                 onClick={() => applyPreset('mes')}

@@ -1,3 +1,4 @@
+import { esLineaPreventa, etiquetaPreventa, unidadesEnPreventa } from '../preventa';
 import { AvisoEditandoCotizacion, AvisoEditandoNota } from './EdicionNotaAvisos';
 import { Icon } from "@iconify/react";
 import { useState } from "react";
@@ -33,7 +34,7 @@ const QtyInput = ({ item, index, vm }: { item: any; index: number; vm: any }) =>
                 return;
             }
             // Sobreventa activa: se permite, pero con advertencia visible.
-            useAlertStore.getState().alert(`Ojo: estás vendiendo por encima del stock (${item.stock} disponibles de ${String(item.descripcion || 'este producto').toUpperCase()})`, "warning");
+            if (vm.avisarSobreventa) useAlertStore.getState().alert(`Ojo: estás vendiendo por encima del stock (${item.stock} disponibles de ${String(item.descripcion || 'este producto').toUpperCase()})`, "warning");
         }
         setLocalValue(String(Math.round(parsed * 10000) / 10000));
         vm.updateProductInvoice(index, vm.calculateLineItem(item, unidades));
@@ -137,7 +138,7 @@ export const POSCartLayout = ({ vm }: { vm: any }) => {
                 useAlertStore.getState().alert(`Solo hay ${item.stock} disponibles de ${String(item.descripcion || 'este producto').toUpperCase()}`, "warning");
                 return;
             }
-            useAlertStore.getState().alert(`Ojo: estás vendiendo por encima del stock (${item.stock} disponibles de ${String(item.descripcion || 'este producto').toUpperCase()})`, "warning");
+            if (vm.avisarSobreventa) useAlertStore.getState().alert(`Ojo: estás vendiendo por encima del stock (${item.stock} disponibles de ${String(item.descripcion || 'este producto').toUpperCase()})`, "warning");
         }
         vm.updateProductInvoice(index, vm.calculateLineItem(item, v));
     };
@@ -208,6 +209,16 @@ export const POSCartLayout = ({ vm }: { vm: any }) => {
                                     )}
                                     {esServicio(item) && (
                                         <span className="bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300 px-1.5 py-0.5 rounded-full font-semibold text-[10px]">Servicio</span>
+                                    )}
+                                    {/* Preventa (nota de pedido): la línea no alcanza con el stock. */}
+                                    {esLineaPreventa(item, Boolean(vm.preventaActiva)) && (
+                                        <span
+                                            data-testid="etiqueta-preventa"
+                                            className="bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 px-1.5 py-0.5 rounded-full font-bold text-[10px] uppercase tracking-wide"
+                                            title="Sin stock suficiente: se aparta cuando ingrese la mercadería"
+                                        >
+                                            Preventa{unidadesEnPreventa(item) > 0 ? ` · ${etiquetaPreventa(item)}` : ''}
+                                        </span>
                                     )}
                                     {item.esItemLibre && (
                                         <span className="bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 px-1.5 py-0.5 rounded-full font-semibold text-[10px]">Ítem libre</span>
@@ -301,7 +312,7 @@ export const POSCartLayout = ({ vm }: { vm: any }) => {
                                                         useAlertStore.getState().alert(`Solo hay ${item.stock} disponibles de ${String(item.descripcion || 'este producto').toUpperCase()}`, "warning");
                                                         return;
                                                     }
-                                                    useAlertStore.getState().alert(`Ojo: estás vendiendo por encima del stock (${item.stock} disponibles de ${String(item.descripcion || 'este producto').toUpperCase()})`, "warning");
+                                                    if (vm.avisarSobreventa) useAlertStore.getState().alert(`Ojo: estás vendiendo por encima del stock (${item.stock} disponibles de ${String(item.descripcion || 'este producto').toUpperCase()})`, "warning");
                                                 }
                                                 vm.updateProductInvoice(index, vm.calculateLineItem(item, newQty));
                                             }}

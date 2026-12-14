@@ -1,3 +1,4 @@
+import { apartadoDeCatalogo, textoLibrePreventa } from '../preventa';
 import { accionDeTecla } from '../atajosPos';
 import { totalPestanaTodos } from '../catalogoPestanas';
 import { Icon } from "@iconify/react";
@@ -515,6 +516,12 @@ export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?
                                         {item.__catalogType !== 'COMBO' && item.codigo ? <span className="font-mono text-gray-500 dark:text-gray-400">{String(item.codigo).toUpperCase()} · </span> : null}
                                         {stockTxt}{item.__catalogType === 'COMBO' ? ' · KIT' : ''}
                                     </p>
+                                    {/* Preventas: parte del stock ya está apartada para otros pedidos. */}
+                                    {item.__catalogType !== 'COMBO' && !esServicio(item) && textoLibrePreventa(apartadoDeCatalogo(item)) && (
+                                        <p data-testid={`libre-preventa-${item.id}`} className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                            {textoLibrePreventa(apartadoDeCatalogo(item))}
+                                        </p>
+                                    )}
                                     {dispo && dispo.tono !== 'ok' && (
                                         <p
                                             data-testid={`dispo-${item.id}`}
@@ -661,6 +668,12 @@ export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?
                                         })()}
                                     </p>
                                     <div className="text-[10px] leading-tight font-medium space-y-0.5">
+                                        {/* Preventas: parte del stock ya está apartada para otros pedidos. */}
+                                        {item.__catalogType !== 'COMBO' && !esServicio(item) && textoLibrePreventa(apartadoDeCatalogo(item)) && (
+                                            <p data-testid={`libre-preventa-${item.id}`} className="font-semibold text-amber-600 dark:text-amber-400">
+                                                {textoLibrePreventa(apartadoDeCatalogo(item))}
+                                            </p>
+                                        )}
                                         {(() => {
                                             const variantesActivas = Array.isArray(item?.variantes)
                                                 ? item.variantes.filter((v: any) => String(v?.estado || 'ACTIVO').toUpperCase() === 'ACTIVO')

@@ -54,6 +54,7 @@ import CouriersView from './features/admin/despacho/couriers/CouriersView'
 import RepartidoresView from './pages/admin/repartidores/RepartidoresView'
 import PanelJefeReparto from './pages/admin/reparto/PanelJefeReparto'
 import MisEntregasPage from './pages/admin/reparto/MisEntregasPage'
+import PreventasPage from './pages/admin/preventas/PreventasPage'
 import CombosTienda from './pages/admin/tienda/Combos'
 import CuponesTienda from './pages/admin/tienda/Cupones'
 import ModificadoresTienda from './pages/admin/tienda/Modificadores'
@@ -68,6 +69,8 @@ import LibroReclamacionesTienda from './pages/tienda/LibroReclamaciones'
 import BlogRouter from './pages/tienda/BlogRouter'
 import TiendaLogin from './pages/TiendaLogin'
 import DatosEnvioClientePage from './pages/datos-envio/DatosEnvioClientePage'
+import EncuestaPublicaPage from './pages/encuesta/EncuestaPublicaPage'
+import EncuestasPage from './pages/admin/encuestas/EncuestasPage'
 import TiendaHome from './pages/TiendaHome'
 
 import CatalogoGlobal from './pages/admin/sistema/CatalogoGlobal'
@@ -137,6 +140,8 @@ function App() {
         {/* Login específico para tienda (mismo backend, layout invertido) */}
         {/* El cliente llena sus datos de envío desde un enlace, sin cuenta. */}
         <Route path="/datos-envio/:token" element={<DatosEnvioClientePage />} />
+        {/* Encuesta de satisfacción de una venta: el cliente la abre desde su WhatsApp. */}
+        <Route path="/encuesta/:token" element={<EncuestaPublicaPage />} />
         <Route path="/tienda/login" element={<TiendaLogin />} />
         {/* <Route
           path="/dashboard"
@@ -250,6 +255,10 @@ function App() {
           <Route path="tienda/reviews" element={<ReviewsTienda />} />
           <Route path="tienda/blog" element={<BlogTienda />} />
           <Route path="ventas" element={<SinPanelesRoute><PanelVentasView /></SinPanelesRoute>} />
+          {/* Preventas en notas de pedido: pendientes, listas y por producto. */}
+          <Route path="ventas/preventas" element={<PreventasPage />} />
+          {/* Encuestas de satisfacción: resultados por asesor (solo administración). */}
+          <Route path="ventas/encuestas" element={<EncuestasPage />} />
           <Route path="ventas/couriers" element={<SinPanelesRoute><CouriersView /></SinPanelesRoute>} />
           <Route path="despacho/config" element={<DespachoConfigPage />} />
           <Route path="repartidores" element={<RepartidoresView />} />

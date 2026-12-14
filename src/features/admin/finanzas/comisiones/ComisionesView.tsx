@@ -5,6 +5,7 @@ import useAlertStore from '@/zustand/alert';
 import ModalConfirm from '@/components/ModalConfirm';
 import { usePeriodo } from '../shared/usePeriodo';
 import { PeriodoSelector, PeriodoTitulo } from '../shared/PeriodoSelector';
+import BotonExportar from '@/components/BotonExportar';
 
 interface ComisionDetalle {
     id: number;
@@ -180,6 +181,18 @@ export default function ComisionesView() {
                     <Icon icon="solar:file-download-bold-duotone" />
                     Exportar CSV
                 </button>
+                {/* Excel / PDF (resumen por vendedor + detalle) del período y del vendedor filtrado. */}
+                <BotonExportar
+                    endpoint="/comisiones/exportar-archivo"
+                    nombre={`comisiones_${periodo.rango.fechaInicio}_a_${periodo.rango.fechaFin}`}
+                    testId="btn-exportar-comisiones"
+                    etiqueta="Excel / PDF"
+                    disabled={!vendedoresFiltrados.length}
+                    params={() => ({
+                        ...Object.fromEntries(new URLSearchParams(periodo.queryParams())),
+                        vendedorId: filtroVendedor,
+                    })}
+                />
                 </div>
             </div>
 

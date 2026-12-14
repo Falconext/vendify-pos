@@ -10,6 +10,7 @@ import {
     formatFechaHora,
 } from './ClientesModel';
 import { useClientesViewModel } from './useClientesViewModel';
+import BotonExportar from '@/components/BotonExportar';
 
 function Skeleton() {
     return (
@@ -320,6 +321,14 @@ export default function ClientesView({ sedeId }: { sedeId?: number | null }) {
                         </>
                     )}
                     <button onClick={vm.refreshData} className="w-10 h-10 flex items-center justify-center rounded-xl bg-gray-900 text-white hover:bg-gray-800"><Icon icon="solar:refresh-bold" /></button>
+                    {/* Excel / PDF de clientes y ciudades con el periodo, la sede y el buscador puestos. */}
+                    <BotonExportar
+                        endpoint="/analisis-financiero/clientes/exportar"
+                        nombre="clientes"
+                        testId="btn-exportar-clientes"
+                        disabled={!data}
+                        params={vm.paramsExporte}
+                    />
                 </div>
             </div>
 

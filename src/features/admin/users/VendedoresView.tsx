@@ -4,6 +4,7 @@ import { Calendar } from '@/components/Date';
 import { useVendedoresViewModel } from './useVendedoresViewModel';
 import { VendedorDetalleDrawer } from './components/VendedorDetalleDrawer';
 import { MEDALLAS } from './VendedoresModel';
+import BotonExportar from '@/components/BotonExportar';
 
 const ACCENT = 'var(--accent, #7551FF)';
 
@@ -72,6 +73,18 @@ export default function VendedoresView() {
             {/* Card de filtros */}
             <div className="bg-white rounded-3xl shadow-[0_2px_20px_rgba(15,23,42,0.05)] p-4 mb-5">
                 <div className="flex flex-wrap gap-3 items-end">
+                    {/* Excel / PDF del ranking con el rango, la sede y el buscador puestos. */}
+                    <BotonExportar
+                        endpoint="/usuario/ranking-vendedores/exportar"
+                        nombre={`ranking_vendedores_${vm.fechaInicio}_a_${vm.fechaFin}`}
+                        testId="btn-exportar-ranking"
+                        params={() => ({
+                            fechaInicio: vm.fechaInicio,
+                            fechaFin: vm.fechaFin,
+                            sedeId: vm.selectedSedeId,
+                            buscar: vm.vendedorSearch.trim(),
+                        })}
+                    />
 
                     {/* Fechas */}
                     <div className="flex items-end gap-2 flex-wrap">

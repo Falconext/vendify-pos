@@ -773,6 +773,8 @@ export const FacturacionNuevoView = () => {
                 onClose={() => vm.setVarianteModalProduct(null)}
                 product={vm.varianteModalProduct}
                 onSelect={vm.handleSelectVariante}
+                // Venta sin stock o preventa: la variante agotada se puede elegir igual.
+                permitirSinStock={Boolean(vm.permitirVentaSinStock)}
             />
             <ModalConfiguracionCotizacion
                 isOpen={vm.isQuotationConfigModalOpen}

@@ -1,3 +1,4 @@
+import { CLASE_ETIQUETA_PREVENTA, etiquetaPreventaDePedido } from '@/pages/admin/preventas/preventasModelo';
 import { ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 import Input from "@/components/Input";
 import DataTable from "@/components/Datatable";
@@ -15,6 +16,8 @@ import { useAuthStore } from "@/zustand/auth";
 import QRCode from 'qrcode'
 import { Calendar } from "@/components/Date";
 import Select from "@/components/Select";
+import { TIPOS_NOTA_OPCIONES, nombreExporteInformales, paramsInformales, type TipoNotaFiltro } from "./filtrosListado";
+import { descargarArchivo } from "@/utils/descargarArchivo";
 import ModalConfirm from "@/components/ModalConfirm";
 import { useDebounce } from "@/hooks/useDebounce";
 import ModalPagoParcial from "@/components/ModalPagoParcial";
@@ -138,6 +141,9 @@ const ComprobantesInformales = () => {
     const [stateInvoice, setStateInvoice] = useState<string>("TODOS");
     // Estado de fabricación de las órdenes de trabajo (TODOS = sin filtro).
     const [estadoFabricacion, setEstadoFabricacion] = useState<string>("TODOS");
+    // Nota de venta / nota de pedido, y el filtro rápido "Pedidos sin convertir".
+    const [tipoNota, setTipoNota] = useState<TipoNotaFiltro>("TODOS");
+    const [soloSinConvertir, setSoloSinConvertir] = useState(false);
     const [selectedSedeId, setSelectedSedeId] = useState<number | null>(null);
     const [selectedUsuarioId, setSelectedUsuarioId] = useState<number | null>(null);
     const [isOpenModalImportarNV, setIsOpenModalImportarNV] = useState(false);
@@ -305,6 +311,7 @@ const ComprobantesInformales = () => {
         // el "Pendiente" y el saldo que quedaron en la nota no aplican (IRBA, NV01-13).
         const convertidaCompleta = Boolean(item?.convertidoA) && !item?.porConvertir && item.estadoEnvioSunat !== 'ANULADO';
         const despachoCompleto = item.comprobante === 'NOTA DE VENTA' && hasDespachoCompleto(item);
+        const preventaPedido = etiquetaPreventaDePedido((item as any).preventa);
         const despachoFecha = item.envioDespacho?.creadoEn
             ? moment(item.envioDespacho.creadoEn).format('YYYY-MM-DD')
             : moment(item.fechaEmision).format('YYYY-MM-DD');
@@ -334,7 +341,17 @@ const ComprobantesInformales = () => {
             correlativo: item.correlativo,
             comprobante: item.comprobante,
             comprobanteBadge: (
-                <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{item.comprobante}</span>
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{item.comprobante}</span>
+                    {/* Preventa (nota de pedido con productos sin stock): "Preventa" mientras
+                        espera mercadería y "Preventa lista" cuando ya tiene todo apartado. */}
+                    {preventaPedido && (
+                        <span data-testid={`etiqueta-preventa-${item.id}`} title={preventaPedido.titulo}
+                              className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-bold ${CLASE_ETIQUETA_PREVENTA(preventaPedido.lista)}`}>
+                            {preventaPedido.texto}
+                        </span>
+                    )}
+                </span>
             ),
             documentoAfiliado: item?.numDocAfectado || item.numeroOrdenTrabajo || (convertidaCompleta ? `→ ${item.convertidoA}` : undefined),
             document: item?.cliente?.nroDoc,
@@ -532,42 +549,28 @@ const ComprobantesInformales = () => {
         paymentFlow.closeReceipt();
 
         // Recargar tabla
-        setTimeout(() => {
-            getAllInvoices({
-                tipoComprobante: "INFORMAL",
-                page: currentPage,
-                limit: itemsPerPage,
-                search: debounce,
-                fechaInicio: fechaInicio,
-                fechaFin: fechaFin,
-                estadoPago: stateInvoice !== "TODOS" ? stateInvoice : "",
-                ...(canFilterByUsuario && selectedUsuarioId ? { usuarioId: selectedUsuarioId } : {}),
-                ...(effectiveSedeId ? { sedeId: effectiveSedeId } : {})
-            });
-        }, 300);
+        setTimeout(() => recargarLista(), 300);
     }
 
     // Recarga la tabla con los filtros actuales. Reutilizable desde el efecto de
     // filtros y desde callbacks (p. ej. tras editar el vendedor de campo en el detalle).
+    // Los filtros de pantalla, una sola vez: los usan la lista y el exporte
+    // (filtrosListado.ts), así el archivo sale con lo mismo que se ve.
+    const filtrosActuales = useCallback(() => paramsInformales({
+        search: debounce,
+        fechaInicio,
+        fechaFin,
+        estadoPago: stateInvoice,
+        estadoOT: estadoFabricacion,
+        tipoDoc: tipoNota,
+        sinConvertir: soloSinConvertir,
+        sedeId: effectiveSedeId,
+        usuarioId: canFilterByUsuario ? selectedUsuarioId : null,
+    }), [debounce, fechaInicio, fechaFin, stateInvoice, estadoFabricacion, tipoNota, soloSinConvertir, effectiveSedeId, selectedUsuarioId, canFilterByUsuario]);
+
     const recargarLista = useCallback(() => {
-        const params: any = {
-            tipoComprobante: "INFORMAL",
-            page: currentPage,
-            limit: itemsPerPage,
-            search: debounce,
-            fechaInicio: fechaInicio,
-            fechaFin: fechaFin,
-            ...(canFilterByUsuario && selectedUsuarioId ? { usuarioId: selectedUsuarioId } : {}),
-            ...(effectiveSedeId ? { sedeId: effectiveSedeId } : {}),
-        };
-        if (stateInvoice !== "TODOS") {
-            params.estadoPago = stateInvoice;
-        }
-        if (estadoFabricacion !== "TODOS") {
-            params.estadoOT = estadoFabricacion;
-        }
-        getAllInvoices(params);
-    }, [debounce, currentPage, itemsPerPage, fechaInicio, fechaFin, stateInvoice, estadoFabricacion, effectiveSedeId, selectedUsuarioId, canFilterByUsuario, getAllInvoices]);
+        getAllInvoices({ ...filtrosActuales(), page: currentPage, limit: itemsPerPage });
+    }, [filtrosActuales, currentPage, itemsPerPage, getAllInvoices]);
 
     useEffect(() => {
         recargarLista();
@@ -603,29 +606,20 @@ const ComprobantesInformales = () => {
         if (exportando) return;
         setExportando(formato);
         try {
-            const params = new URLSearchParams({
-                tipoComprobante: 'INFORMAL',
-                fechaInicio,
-                fechaFin,
-                formato,
-            });
-            if (stateInvoice !== 'TODOS') params.set('estadoPago', stateInvoice);
-            if (effectiveSedeId) params.set('sedeId', String(effectiveSedeId));
-            if (canFilterByUsuario && selectedUsuarioId) params.set('usuarioId', String(selectedUsuarioId));
-
-            const resp = await apiClient.get(`/comprobante/exportar-resumen?${params.toString()}`, {
-                responseType: 'blob',
-            });
-            const url = window.URL.createObjectURL(new Blob([resp.data]));
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `notas_de_venta_${fechaInicio}_a_${fechaFin}.${formato === 'pdf' ? 'pdf' : 'xlsx'}`;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            window.URL.revokeObjectURL(url);
-        } catch (e: any) {
-            useAlertStore.getState().alert('No se pudo exportar: verifica que existan ventas en el rango seleccionado', 'error');
+            // Mismos filtros que la lista: búsqueda, tipo (NV/NP), sin convertir, estado, sede y vendedor.
+            const error = await descargarArchivo(
+                '/comprobante/exportar-resumen',
+                `${nombreExporteInformales({ tipoDoc: tipoNota, sinConvertir: soloSinConvertir, fechaInicio, fechaFin })}.${formato === 'pdf' ? 'pdf' : 'xlsx'}`,
+                { params: { ...filtrosActuales(), formato } },
+            );
+            if (error) {
+                useAlertStore.getState().alert(
+                    error === 'No se pudo descargar el archivo'
+                        ? 'No se pudo exportar: verifica que existan ventas en el rango seleccionado'
+                        : error,
+                    'error',
+                );
+            }
         } finally {
             setExportando(null);
         }
@@ -1008,6 +1002,19 @@ const ComprobantesInformales = () => {
                             <div className="w-full sm:w-56">
                                 <Select onChange={handleSelectState} withLabel={false} label="" name="" options={estadosInvoice} defaultValue={estadoLabelActual} value={estadoLabelActual} error="" />
                             </div>
+                            <div className="w-full sm:w-48">
+                                <Select
+                                    onChange={(id: any) => { setcurrentPage(1); setTipoNota((id || 'TODOS') as TipoNotaFiltro); }}
+                                    withLabel={false}
+                                    label=""
+                                    name="tipoNota"
+                                    options={TIPOS_NOTA_OPCIONES}
+                                    defaultValue={soloSinConvertir ? 'Notas de pedido' : TIPOS_NOTA_OPCIONES.find((o) => o.id === tipoNota)?.value}
+                                    value={soloSinConvertir ? 'Notas de pedido' : TIPOS_NOTA_OPCIONES.find((o) => o.id === tipoNota)?.value}
+                                    disabled={soloSinConvertir}
+                                    error=""
+                                />
+                            </div>
                             {hayOT && (
                                 <div className="w-full sm:w-52">
                                     <Select
@@ -1057,6 +1064,20 @@ const ComprobantesInformales = () => {
                             <div className="w-full sm:w-48">
                                 <Select onChange={handleSelectPrint} withLabel={false} label="" name="" defaultValue={printSize} options={print} error="" />
                             </div>
+                            {/* Filtro rápido: pedidos que todavía no pasaron a nota de venta ni a boleta/factura. */}
+                            <button
+                                type="button"
+                                onClick={() => { setcurrentPage(1); setSoloSinConvertir((v) => !v); }}
+                                aria-pressed={soloSinConvertir}
+                                data-testid="filtro-pedidos-sin-convertir"
+                                title="Solo notas de pedido vigentes que aún no se convirtieron en nota de venta, boleta o factura"
+                                className={`inline-flex h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors ${soloSinConvertir
+                                    ? 'border-amber-500 bg-amber-500 text-white'
+                                    : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-300 dark:hover:bg-slate-700'}`}
+                            >
+                                <Icon icon="solar:clipboard-list-bold-duotone" className="text-sm" />
+                                Pedidos sin convertir
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -1499,22 +1520,7 @@ const ComprobantesInformales = () => {
             <ModalImportarNotaVentaLote
                 isOpen={isOpenModalImportarNV}
                 onClose={() => setIsOpenModalImportarNV(false)}
-                onSuccess={() => {
-                    const params: any = {
-                        tipoComprobante: "INFORMAL",
-                        page: currentPage,
-                        limit: itemsPerPage,
-                        search: debounce,
-                        fechaInicio: fechaInicio,
-                        fechaFin: fechaFin,
-                        ...(canFilterByUsuario && selectedUsuarioId ? { usuarioId: selectedUsuarioId } : {}),
-                        ...(effectiveSedeId ? { sedeId: effectiveSedeId } : {}),
-                    };
-                    if (stateInvoice !== "TODOS") {
-                        params.estadoPago = stateInvoice;
-                    }
-                    getAllInvoices(params);
-                }}
+                onSuccess={() => recargarLista()}
             />
 
             <ModalConfigCotizacion
