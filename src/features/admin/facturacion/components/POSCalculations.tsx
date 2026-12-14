@@ -1059,13 +1059,14 @@ const simboloPreview = vm.monedaSimbolo || 'S/';
                                 )}
                                 {vm.cpeRequeridoPorMedioPago && <CpeRequeridoCard vm={vm} />}
                                 {facturaSinRuc && <FacturaSinRucCard vm={vm} />}
+                                {/* Debajo del método de pago, para no quitarle sitio a la vista previa */}
+                                {vm.formValues?.comprobante !== 'COTIZACION' && (
+                                    <CanalVentaPicker value={vm.canalVenta} onChange={vm.setCanalVenta} className="mt-5 border-t border-gray-100 pt-4 dark:border-white/10" />
+                                )}
                             </div>{/* /IZQUIERDA métodos de pago */}
 
                             {/* DERECHA: preview del comprobante — mismo formato que el ticket impreso */}
                             <div className="p-5 bg-gray-50 dark:bg-[#0b1030]">
-                                {vm.formValues?.comprobante !== 'COTIZACION' && (
-                                    <CanalVentaPicker value={vm.canalVenta} onChange={vm.setCanalVenta} className="mx-auto mb-4 max-w-[420px]" />
-                                )}
                                 {vm.formValues?.medioPago === 'Crédito' && (
                                     <div className="mx-auto mb-3 flex max-w-[300px] items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
                                         <Icon icon="solar:hand-money-bold-duotone" width={16} />
@@ -1077,6 +1078,9 @@ const simboloPreview = vm.monedaSimbolo || 'S/';
                                 )}
                                 {vm.formValues?.medioPago === 'Crédito' && facturaSinRuc && (
                                     <div className="mx-auto mb-3 max-w-[300px]"><FacturaSinRucCard vm={vm} /></div>
+                                )}
+                                {vm.formValues?.medioPago === 'Crédito' && vm.formValues?.comprobante !== 'COTIZACION' && (
+                                    <CanalVentaPicker value={vm.canalVenta} onChange={vm.setCanalVenta} className="mx-auto mb-4 max-w-[420px]" />
                                 )}
                                 <div className="mb-3 flex items-center justify-between gap-2">
                                     <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Vista previa del comprobante</h4>
