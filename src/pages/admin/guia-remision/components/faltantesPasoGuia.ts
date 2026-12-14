@@ -5,6 +5,7 @@
  * distrito) y no sabía por qué no avanzaba.
  */
 import { faltaDatoDelConductor } from "./datosConductor";
+import { MENSAJE_PLACA_INVALIDA, normalizarPlaca, PLACA_VALIDA } from "./placaGuia";
 
 export interface DatosPasoGuia {
     serie?: string | null;
@@ -100,6 +101,9 @@ export function faltantesPaso3(g: DatosPasoGuia, existeUbigeo: ExisteUbigeo): st
         // aviso del paso ya lo decía, pero "Siguiente" igual los exigía.
         const c = faltaDatoDelConductor(g);
         if (c) f.push(c);
+        // Con espacio o guion se limpia; si ni así tiene 6 a 8, SUNAT da 2567.
+        const placa = normalizarPlaca(g.vehiculoPlaca);
+        if (placa && !PLACA_VALIDA.test(placa)) f.push(`${MENSAJE_PLACA_INVALIDA}.`);
     }
     return f;
 }

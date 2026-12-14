@@ -26,6 +26,8 @@ import { EditarDespachoModal } from "@/pages/admin/despacho/EditarDespachoModal"
 import { mensajeErrorShalom, shalomService } from "@/services/shalom.service";
 import { faltaDatoDelConductor, limpiarLicencia } from "./datosConductor";
 import { faltantesGuiaSunat } from "./reglasSunatGuia";
+import { errorPlacaGuia, MENSAJE_PLACA_INVALIDA, normalizarPlaca, PLACA_VALIDA } from "./placaGuia";
+import CampoPlaca from "./CampoPlaca";
 import { avisoFaltantes, faltantesPaso1, faltantesPaso2, faltantesPaso3 } from "./faltantesPasoGuia";
 import { bultosSugeridos, codigoUnidad, pesoEnUnidad, pesoSugeridoKg, UNIDADES_BIEN } from "./pesoGuia";
 import { datosDestinatario, MIN_BUSQUEDA_CLIENTE, sirveComoDestinatario, type ClienteBuscado } from "./clienteGuia";
@@ -1072,9 +1074,8 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                 return;
             }
 
-            const placaNormalizada = (formValues.vehiculoPlaca || '').trim();
-            if (placaNormalizada.length < 6) {
-                useAlertStore.getState().alert("La placa del vehículo debe tener al menos 6 caracteres.", "warning");
+            if (!PLACA_VALIDA.test(normalizarPlaca(formValues.vehiculoPlaca))) {
+                useAlertStore.getState().alert(MENSAJE_PLACA_INVALIDA, "warning");
                 return;
             }
 
@@ -1148,6 +1149,13 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
             useAlertStore.getState().alert(`Antes de enviar a SUNAT falta: ${faltantes.join('; ')}.`, "warning");
             return;
         }
+        // Placa con formato SUNAT (6 a 8 letras y números), igual que el
+        // backend: con "F1P 946" SUNAT rechazaba la guía (2567).
+        const errorPlaca = errorPlacaGuia({ ...formValues, ...banderas });
+        if (errorPlaca) {
+            useAlertStore.getState().alert(errorPlaca, "warning");
+            return;
+        }
 
         if (!formValues.partidaUbigeo || !formValues.partidaDireccion || !formValues.llegadaUbigeo || !formValues.llegadaDireccion) {
             useAlertStore.getState().alert("Complete los datos de partida y llegada (ubigeo y dirección)", "warning");
@@ -1160,7 +1168,7 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
             const peso = Number(formValues.pesoTotal);
             const finalPesoTotal = peso > 0 ? peso : 1;
 
-            const placaNormalizada = (formValues.vehiculoPlaca || '').trim().toUpperCase();
+            const placaNormalizada = normalizarPlaca(formValues.vehiculoPlaca);
             const numeroTucNormalizado = (formValues.vehiculoAutorizacion || '').trim().toUpperCase();
             const licenciaNormalizada = limpiarLicencia(formValues.conductorLicencia);
 
@@ -1175,7 +1183,10 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                         : Number(formValues.correlativo),
                 pesoTotal: finalPesoTotal,
                 conductorLicencia: licenciaNormalizada || formValues.conductorLicencia,
-                vehiculoPlaca: placaNormalizada || formValues.vehiculoPlaca,
+                vehiculoPlaca: placaNormalizada,
+                vehiculosSecundarios: (formValues.vehiculosSecundarios || [])
+                    .map((v: any) => ({ ...v, placa: normalizarPlaca(v?.placa) }))
+                    .filter((v: any) => v.placa),
                 vehiculoAutorizacion: numeroTucNormalizado || formValues.vehiculoAutorizacion,
                 // El código que trae la sede (o el que escribió el usuario) se respeta.
                 partidaCodigoEstablecimiento: isTrasladoMismaEmpresa ? (String(formValues.partidaCodigoEstablecimiento || '').trim() || '0700') : formValues.partidaCodigoEstablecimiento,
@@ -1972,7 +1983,8 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                             </div>
                                         )}
                                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                            <InputPro autocomplete="off" label="Placa Vehículo" name="vehiculoPlaca" value={formValues.vehiculoPlaca || ""} onChange={handleChange} isLabel />
+                                            <CampoPlaca label="Placa Vehículo" name="vehiculoPlaca" value={formValues.vehiculoPlaca}
+                                                onChange={(placa) => setFormValues((prev: any) => ({ ...prev, vehiculoPlaca: placa }))} />
                                             <InputPro autocomplete="off" label="TUC / Autorización" name="vehiculoAutorizacion" value={formValues.vehiculoAutorizacion || ""} onChange={handleChange} isLabel />
                                             <InputPro autocomplete="off" label="DNI Conductor" name="conductorNumDoc" value={formValues.conductorNumDoc || ""} onChange={handleChange} isLabel />
                                             <InputPro autocomplete="off" label="Nombres Conductor" name="conductorNombre" value={formValues.conductorNombre || ""} onChange={handleChange} isLabel />
@@ -1989,9 +2001,9 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                         <div className="mt-4 p-3 rounded-xl border border-gray-100 dark:border-slate-800">
                                             <h5 className="text-xs font-bold text-gray-600 dark:text-gray-400 mb-2">VEHÍCULOS SECUNDARIOS</h5>
                                             {(formValues.vehiculosSecundarios || []).map((v: any, i: number) => (
-                                                <div key={i} className="grid grid-cols-[1fr_1fr_40px] gap-2 mb-2">
-                                                    <input value={v.placa || ''} onChange={(e) => setListaItem('vehiculosSecundarios', i, 'placa', e.target.value.toUpperCase())}
-                                                        placeholder="Placa" className="h-10 px-3 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
+                                                <div key={i} className="grid grid-cols-[1fr_1fr_40px] items-start gap-2 mb-2">
+                                                    <CampoPlaca value={v.placa} name={`placaSecundaria${i}`} onChange={(placa) => setListaItem('vehiculosSecundarios', i, 'placa', placa)}
+                                                        placeholder="Placa" className="w-full h-10 px-3 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
                                                     <input value={v.tuce || ''} onChange={(e) => setListaItem('vehiculosSecundarios', i, 'tuce', e.target.value.toUpperCase())}
                                                         placeholder="TUCE (opcional)" className="h-10 px-3 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm" />
                                                     <button type="button" onClick={() => quitarDeLista('vehiculosSecundarios', i)} title="Quitar"

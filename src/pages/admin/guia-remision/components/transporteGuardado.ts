@@ -1,5 +1,6 @@
 import type { IConductorGuardado, IVehiculoGuardado } from "@/zustand/guia-remision";
 import { limpiarLicencia } from "./datosConductor";
+import { normalizarPlaca } from "./placaGuia";
 
 /**
  * Vehículos y conductores ya usados (o registrados en Logística) para la guía
@@ -54,7 +55,7 @@ export function datosDeConductor(c: IConductorGuardado): Form {
 export function aplicarVehiculo(form: Form, v: IVehiculoGuardado, conductores: IConductorGuardado[] = []): Form {
     const next: Form = {
         ...form,
-        vehiculoPlaca: v.placa,
+        vehiculoPlaca: normalizarPlaca(v.placa),
         vehiculoAutorizacion: v.autorizacion || "",
         vehiculoNroAutorizacion: v.nroAutorizacion || "",
         vehiculoEntidadEmisora: v.entidadEmisora || "",
