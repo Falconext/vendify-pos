@@ -324,7 +324,8 @@ export default function ModalDetalleComprobante({ comprobanteId, isOpen, onClose
                 <ComprobantePrintPage
                     company={auth}
                     componentRef={componentRef}
-                    formValues={comprobante}
+                    // El envío viaja aparte en este modal: lo necesita para "Saldo contraentrega".
+                    formValues={{ ...comprobante, envioDespacho: comprobante?.envioDespacho ?? envio }}
                     size={printSize}
                     serie={comprobante.serie}
                     correlative={comprobante.correlativo}

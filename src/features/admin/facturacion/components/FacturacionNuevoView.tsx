@@ -250,6 +250,9 @@ export const FacturacionNuevoView = () => {
                 })()
                 : undefined),
         s3PdfUrl: vm.dataReceipt?.s3PdfUrl ?? vm.formValues?.s3PdfUrl ?? null,
+        // Envío de la venta: con contraentrega, el saldo se imprime como "Saldo
+        // contraentrega" y no como crédito (utils/saldoContraentrega).
+        envioDespacho: vm.envioActivo ? { ...((vm.formValues as any)?.envioDespacho || {}), ...vm.envioData } : (vm.formValues as any)?.envioDespacho,
         formaPagoTipo: isCreditSale ? 'Credito' : 'Contado',
         fechaVencimientoCredito: vm.fechaVencimientoCredito,
         cuotas: printCuotas,

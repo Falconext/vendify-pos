@@ -9,6 +9,7 @@ import { direccionSedeParaImprimir } from '@/utils/direccionSede';
 import { imprimeDetalleAdicional, lineasDetalleAdicional } from '@/utils/detalleAdicional';
 import { useQrSunat } from '@/utils/qrSunat';
 import { lineasPagoMixto } from '@/utils/pagoMixto';
+import { esEnvioContraentrega } from '@/utils/saldoContraentrega';
 
 // Factor para pasar de precio (con IGV) a valor (sin IGV) en una línea. Se saca de
 // la propia línea cuando ya está persistida, así respeta la afectación real de cada
@@ -273,6 +274,14 @@ console.log(formValues)
     // Al contado con saldo (adelanto, o nota editada sin cobrar): lo pagado es lo
     // que entró, no el total. Sin esto la nota salía como pagada completa.
     const saldoContado = !isCreditPayment && hasSaldo ? round2(Math.max(0, parseAmount(saldoRaw, 0))) : 0;
+    // Nota de venta con envío contraentrega y saldo: el cliente lo paga al
+    // recibir, no es un crédito. Se dice así en lo que él ve (utils/saldoContraentrega).
+    const contraentrega =
+        receipt === 'NOTA DE VENTA' &&
+        esEnvioContraentrega(formValues?.envioDespacho) &&
+        (isCreditPayment ? saldoCredito : saldoContado) > 0.009;
+    const condicionVisible = contraentrega ? 'CONTRAENTREGA' : paymentConditionLabel;
+    const etiquetaSaldo = contraentrega ? 'SALDO CONTRAENTREGA:' : 'SALDO PENDIENTE:';
     const displayPagado = isCreditPayment
         ? pagoInicialCredito
         : saldoContado > 0
@@ -495,7 +504,7 @@ console.log(formValues)
                         <hr className="my-1 border-dashed border-[#222]" />
                         <p className={`text-[16px] flex justify-between gap-3`}>
                             <span>CONDICIÓN DE PAGO:</span>
-                            <span className="text-right">{paymentConditionLabel}</span>
+                            <span className="text-right">{condicionVisible}</span>
                         </p>
                         {isCreditPayment && pagoInicialCredito > 0 && (
                             <p className={`text-[16px] flex justify-between gap-3`}>
@@ -505,11 +514,11 @@ console.log(formValues)
                         )}
                         {isCreditPayment && (
                             <p className={`text-[16px] flex justify-between gap-3`}>
-                                <span>SALDO PENDIENTE:</span>
+                                <span>{etiquetaSaldo}</span>
                                 <span className="text-right">{monedaSimbolo} {saldoCredito.toFixed(2)}</span>
                             </p>
                         )}
-                        {hasCreditInstallments && (
+                        {hasCreditInstallments && !contraentrega && (
                             <div className="mt-1 mb-1">
                                 <p className="text-[15px]">CUOTAS:</p>
                                 {cuotasCredito.map((cuota: any, idx: number) => (
@@ -549,8 +558,10 @@ console.log(formValues)
                                     <span>MEDIO DE PAGO:</span>
                                     <span className="text-right">
                                         {isCreditPayment && pagoInicialCredito > 0
-                                            ? `${pagoInicialMetodo} S/ ${pagoInicialCredito.toFixed(2)}`
-                                            : paymentMethodLabel}
+                                            ? `${pagoInicialMetodo} ${monedaSimbolo} ${pagoInicialCredito.toFixed(2)}`
+                                            : contraentrega && isCreditPayment
+                                                ? 'CONTRAENTREGA'
+                                                : paymentMethodLabel}
                                     </span>
                                 </p>
                                 {formatPaymentExtra(singlePaymentDetail).map((line) => (
@@ -582,7 +593,7 @@ console.log(formValues)
                         </p>
                         {saldoContado > 0 && (
                             <p className={`text-[16px] flex justify-between`} data-testid="ticket-saldo">
-                                <span>SALDO PENDIENTE:</span>
+                                <span>{etiquetaSaldo}</span>
                                 <span>{monedaSimbolo} {saldoContado.toFixed(2)}</span>
                             </p>
                         )}
@@ -714,16 +725,16 @@ console.log(formValues)
 
                                             {receipt === "NOTA DE VENTA" && (<>
                                                 <span className="font-bold">FORMA PAGO:</span>
-                                                <span>{paymentConditionLabel}</span>
+                                                <span>{condicionVisible}</span>
 
                                                 {isCreditPayment ? (<>
                                                     {pagoInicialCredito > 0 && (<>
                                                         <span className="font-bold">ADELANTO:</span>
                                                         <span>{pagoInicialMetodo} {monedaSimbolo} {pagoInicialCredito.toFixed(2)}</span>
                                                     </>)}
-                                                    <span className="font-bold">SALDO PENDIENTE:</span>
+                                                    <span className="font-bold">{etiquetaSaldo}</span>
                                                     <span>{monedaSimbolo} {saldoCredito.toFixed(2)}</span>
-                                                    {formValues?.fechaVencimientoCredito && (<>
+                                                    {formValues?.fechaVencimientoCredito && !contraentrega && (<>
                                                         <span className="font-bold">VENCIMIENTO:</span>
                                                         <span>{moment(formValues.fechaVencimientoCredito).format('DD/MM/YYYY')}</span>
                                                     </>)}
@@ -735,7 +746,7 @@ console.log(formValues)
                                                             <span className="font-bold">ADELANTO:</span>
                                                             <span>{monedaSimbolo} {displayPagado.toFixed(2)}</span>
                                                         </>)}
-                                                        <span className="font-bold">SALDO PENDIENTE:</span>
+                                                        <span className="font-bold">{etiquetaSaldo}</span>
                                                         <span>{monedaSimbolo} {saldoContado.toFixed(2)}</span>
                                                     </>)}
                                                 </>)}
@@ -745,7 +756,7 @@ console.log(formValues)
                                     )}
                                 </div>
                                 )}
-                                {receipt === "NOTA DE VENTA" && hasCreditInstallments && cuotasCredito.length > 1 && (
+                                {receipt === "NOTA DE VENTA" && hasCreditInstallments && cuotasCredito.length > 1 && !contraentrega && (
                                     <div className="mb-4 border border-gray-300 rounded-md p-2">
                                         <div className="text-xs font-bold mb-1">CUOTAS:</div>
                                         <div className="grid grid-cols-2 gap-2">
