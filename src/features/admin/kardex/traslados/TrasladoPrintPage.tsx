@@ -57,7 +57,7 @@ const TrasladoPrintPage: React.FC<TrasladoPrintPageProps> = ({
                             <p className="text-xs uppercase mt-1">
                                 {company?.empresa?.direccion}<br />
                                 RAZON SOCIAL: {company?.empresa?.razonSocial}<br />
-                                CELULAR: {company?.celular || company?.empresa?.telefono}<br />
+                                CELULAR: {(company?.empresa as any)?.contactoPrincipal?.celular || company?.empresa?.telefono}<br />
                             </p>
                         </div>
                         <div className="border-2 border-black px-6 pt-5 pb-4 text-center ml-4 rounded-xl shrink-0 w-64">

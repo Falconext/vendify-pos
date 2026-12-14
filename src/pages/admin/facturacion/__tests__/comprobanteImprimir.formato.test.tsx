@@ -22,6 +22,8 @@ const empresaBase = {
   cuentasBancarias: [{ banco: 'BCP', moneda: 'PEN', numeroCuenta: '191-123', cci: '002-191-123' }],
   yapeQrUrl: 'data:image/png;base64,AAA',
   yapeNumero: '999999999',
+  // El correo de la cabecera es el del negocio (contacto principal), no el de quien emite.
+  contactoPrincipal: { email: 'import@demenver.com' },
 };
 
 const renderFactura = (formato: Record<string, { visible?: boolean; size?: number }>, tipoDoc: '01' | '03' = '01') => {

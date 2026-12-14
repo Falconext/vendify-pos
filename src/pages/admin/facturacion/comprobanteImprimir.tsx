@@ -306,13 +306,17 @@ console.log(formValues)
     // Cobranza en campo: prioriza el vendedor de campo atribuido. Soporta tanto el
     // row plano del panel (formValues.vendedor) como el comprobante crudo del detalle.
     const vendedorNombre = (formValues?.vendedorCampoNombre || formValues?.vendedor || formValues?.usuario?.nombre || company?.nombre || 'ADMIN').toString().toUpperCase();
+    // Contacto de la cabecera: SIEMPRE el del negocio (credenciales principales /
+    // ADMIN_EMPRESA, que el backend expone en empresa.contactoPrincipal), no el del
+    // usuario que está emitiendo: sin ese dato queda vacío, nunca el correo o el
+    // celular personal de la vendedora.
+    const contactoPrincipal = (company?.empresa as any)?.contactoPrincipal;
     const empresaNumero = (
         company?.empresa?.celular ||
         company?.empresa?.telefono ||
-        company?.celular ||
-        company?.telefono ||
         ''
     ).toString().trim();
+    const empresaEmail = (contactoPrincipal?.email || '').toString().trim();
 
     console.log(formValues)
 
@@ -357,7 +361,7 @@ console.log(formValues)
                             {fc('direccion').visible && sedeDireccion && <span style={{ fontSize: tpx('direccion') }}>SEDE: {sedeDireccion}<br /></span>}
                             {fc('rubro').visible && company?.empresa?.rubro?.nombre && <span style={{ fontSize: tpx('rubro') }}>RUBRO: {company?.empresa?.rubro?.nombre?.toUpperCase()}<br /></span>}
                             {fc('celular').visible && empresaNumero && <span style={{ fontSize: tpx('celular') }}>CELULAR: {empresaNumero}<br /></span>}
-                            {fc('email').visible && company?.email && <span style={{ fontSize: tpx('email') }}>EMAIL: {company?.email}<br /></span>}
+                            {fc('email').visible && empresaEmail && <span style={{ fontSize: tpx('email') }}>EMAIL: {empresaEmail}<br /></span>}
                             {fc('web').visible && (company?.empresa as any)?.paginaWeb && <span style={{ fontSize: tpx('web') }}>WEB: {(company?.empresa as any).paginaWeb}<br /></span>}
                             <span className="">RUC: {company?.empresa?.ruc}</span>
                         </p>
@@ -644,7 +648,7 @@ console.log(formValues)
                                             {fc('rubro').visible && <div style={{ fontSize: px('rubro') }}>{company?.empresa?.rubro?.nombre?.toUpperCase()}</div>}
                                             {fc('nombreComercial').visible && company?.empresa?.nombreComercial && <div style={{ fontSize: px('nombreComercial') }}>{company?.empresa?.nombreComercial}</div>}
                                             {fc('celular').visible && empresaNumero && <div style={{ fontSize: px('celular') }}>CELULAR: {empresaNumero}</div>}
-                                            {fc('email').visible && company?.email && <div style={{ fontSize: px('email') }}>EMAIL: {company?.email}</div>}
+                                            {fc('email').visible && empresaEmail && <div style={{ fontSize: px('email') }}>EMAIL: {empresaEmail}</div>}
                                             {fc('web').visible && (company?.empresa as any)?.paginaWeb && <div style={{ fontSize: px('web') }}>WEB: {(company?.empresa as any).paginaWeb}</div>}
                                         </div>
                                     </div>
@@ -1031,7 +1035,7 @@ console.log(formValues)
                                             {fc('rubro').visible && company?.empresa?.rubro?.nombre && <div style={{ fontSize: px('rubro') }}>{company?.empresa?.rubro?.nombre?.toUpperCase()}</div>}
                                             {fc('nombreComercial').visible && company?.empresa?.nombreComercial && <div style={{ fontSize: px('nombreComercial') }}>{company?.empresa?.nombreComercial}</div>}
                                             {fc('celular').visible && empresaNumero && <div style={{ fontSize: px('celular') }}>CELULAR: {empresaNumero}</div>}
-                                            {fc('email').visible && company?.email && <div style={{ fontSize: px('email') }}>EMAIL: {company?.email}</div>}
+                                            {fc('email').visible && empresaEmail && <div style={{ fontSize: px('email') }}>EMAIL: {empresaEmail}</div>}
                                             {fc('web').visible && (company?.empresa as any)?.paginaWeb && <div style={{ fontSize: px('web') }}>WEB: {(company?.empresa as any).paginaWeb}</div>}
                                         </div>
                                     </div>
