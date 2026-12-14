@@ -209,7 +209,7 @@ export const FacturacionNuevoView = () => {
         .toUpperCase() === 'CREDITO';
     const printMedioPago = isCreditSale
         ? 'Crédito'
-        : (vm.formValues?.comprobante === "NOTA DE PEDIDO" ? "" : (vm.isMixedPayment ? 'MIXTO' : vm.paymentMethod));
+        : (vm.isMixedPayment ? 'MIXTO' : vm.paymentMethod);
     // Pago inicial (adelanto) de una venta a crédito: mixto = suma de líneas; simple = campo adelanto.
     const printInicialCredito = isCreditSale
         ? Math.min(
@@ -284,6 +284,11 @@ export const FacturacionNuevoView = () => {
         mtoImpVenta: vm.totalAdjusted,
         // Editando sin cobrar: el ticket muestra lo pagado de verdad y el saldo.
         ...(vm.sinCobrarAhora ? { saldo: vm.montoACobrar } : {}),
+        // Nota de pedido con adelanto: el ticket dice ADELANTO y SALDO PENDIENTE
+        // (antes salía CONTADO, EFECTIVO y PAGADO el total).
+        ...(Number(vm.adelantoNotaContado) > 0 && !vm.sinCobrarAhora
+            ? { saldo: Math.round((vm.totalAdjusted - Number(vm.adelantoNotaContado)) * 100) / 100 }
+            : {}),
         mtoDescuentoGlobal: vm.finalDiscount,
         totalDescuentos: vm.finalDiscount,
         subTotal: vm.opGravadaAdjusted,

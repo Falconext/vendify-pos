@@ -2546,8 +2546,15 @@ export const useFacturacionViewModel = () => {
     // (`faltanteEfectivo`). Si se cobra de menos, antes se registraba como pagada
     // completa. Para mixto, el propio panel de líneas ya muestra "Falta S/ ...".
     const sinCobrarAhora = notaTeniaSaldo && noCobrarAhora && !esCreditoNV;
+    // Nota de pedido / OT al contado con adelanto (PUNTO FERRETERO 03-12): ahora
+    // se cobra SOLO el adelanto; el resto queda de saldo. Antes el cobro se medía
+    // contra el total: en efectivo pedía el total y el ticket salía "pagado".
+    // Editando una nota ya cobrada manda el saldo (pagoPrevio), no el adelanto.
+    const adelantoNotaContado = esInformal && (formValues.tipoDoc === "NP" || formValues.tipoDoc === "OT") && !esCreditoNV && pagoPrevio <= 0 && Number(adelanto) > 0
+        ? Math.min(Number(adelanto), totalAdjusted)
+        : 0;
     const cobro = calcularCobro({
-        total: totalAdjusted,
+        total: adelantoNotaContado > 0 ? adelantoNotaContado : totalAdjusted,
         pagoPrevio,
         esMixto: isMixedPayment,
         esEfectivo: isCashPayment,
@@ -3648,7 +3655,7 @@ export const useFacturacionViewModel = () => {
         totalAdjusted, totalCredito, total, productDiscount, hasDiscount,
         opGravadaAdjusted, igvAdjusted, opExoneradaAdjusted, opInafectaAdjusted, finalDiscount, totalInWords,
         montoRecibido, vueltoCalculado, faltanteEfectivo, isCashPayment,
-        pagoPrevio, montoACobrar, montoADevolver, pagoEdicion,
+        pagoPrevio, montoACobrar, montoADevolver, pagoEdicion, adelantoNotaContado,
         notaTeniaSaldo, noCobrarAhora, setNoCobrarAhora, sinCobrarAhora,
 
         // References & Inputs

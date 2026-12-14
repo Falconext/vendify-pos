@@ -261,7 +261,9 @@ export const POSCalculations = ({ vm, printFn, handleOpenNewTab, printFormValues
     // contra este monto; sin pago previo es el total, como siempre.
     const pagoPrevio: number = Number(vm.pagoPrevio ?? 0);
     const enModoSaldo = pagoPrevio > 0;
-    const cobroObjetivo: number = enModoSaldo ? Number(vm.montoACobrar ?? 0) : total;
+    // Nota de pedido con adelanto: se cobra el adelanto, no el total.
+    const adelantoNota: number = Number(vm.adelantoNotaContado ?? 0);
+    const cobroObjetivo: number = enModoSaldo ? Number(vm.montoACobrar ?? 0) : (adelantoNota > 0 ? adelantoNota : total);
     const aDevolver: number = enModoSaldo ? Number(vm.montoADevolver ?? 0) : 0;
     const sinCobroPendiente = enModoSaldo && cobroObjetivo <= 0;
     const [corrigiendoPago, setCorrigiendoPago] = useState(false);
@@ -332,7 +334,8 @@ export const POSCalculations = ({ vm, printFn, handleOpenNewTab, printFormValues
         });
     };
 
-    const needsReference = (method?: string) => ['TRANSFERENCIA', 'TARJETA'].includes(String(method || '').toUpperCase());
+    // Yape y Plin también: el N° de operación es lo que se busca al conciliar.
+    const needsReference = (method?: string) => ['TRANSFERENCIA', 'TARJETA', 'YAPE', 'PLIN'].includes(String(method || '').toUpperCase());
     const needsBankAccount = (method?: string) => String(method || '').toUpperCase() === 'TRANSFERENCIA';
     // Últimos 4 DÍGITOS de la cuenta: con formatos con guiones (BCP "191-1234567-0-29")
     // `slice(-4)` devolvía "0-29" y así salía impreso en el ticket.
@@ -838,6 +841,11 @@ const simboloPreview = vm.monedaSimbolo || 'S/';
                                     </div>
                                 )}
                                 <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Método de pago</h4>
+                                {adelantoNota > 0 && !enModoSaldo && (
+                                    <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200" data-testid="cobro-adelanto-nota">
+                                        Cobras ahora el adelanto: S/ {adelantoNota.toFixed(2)} · Saldo pendiente: S/ {Math.max(0, total - adelantoNota).toFixed(2)}
+                                    </div>
+                                )}
                                 {vm.formValues?.medioPago === 'Crédito' ? (
                                     <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-4 text-sm text-amber-700 dark:text-amber-300">
                                         {creditoMensaje}
