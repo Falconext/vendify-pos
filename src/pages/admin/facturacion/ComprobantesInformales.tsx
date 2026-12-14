@@ -29,6 +29,7 @@ import { useSedesStore } from "@/zustand/sedes";
 import { useNavigate } from "react-router-dom";
 import { useUsersStore } from "@/zustand/users";
 import TableActionMenu from "@/components/TableActionMenu";
+import ModalEtiquetasPedido from "@/features/admin/etiquetas/ModalEtiquetasPedido";
 import HeaderMoreMenu from "@/components/HeaderMoreMenu";
 import { buildComprobantePrintPageStyle } from "@/utils/printStyles";
 import ModalDetalleComprobante from "./ModalDetalleComprobante";
@@ -123,6 +124,7 @@ const ComprobantesInformales = () => {
 
     const [currentPage, setcurrentPage] = useState(1);
     const [itemsPerPage, setitemsPerPage] = useState(50);
+    const [etiquetasId, setEtiquetasId] = useState<number | null>(null);
     const [searchClient, setSearchClient] = useState<string>("");
     const [formValues, setFormValues] = useState<any>({});
     const [isOpenModal, setIsOpenModal] = useState(false);
@@ -1181,6 +1183,8 @@ const ComprobantesInformales = () => {
                 )}
             </div>
 
+            <ModalEtiquetasPedido comprobanteId={etiquetasId} onClose={() => setEtiquetasId(null)} />
+
             {isOpenModalConfirm && <ModalConfirm confirmSubmit={confirmCancelInvoice} information="¿Estás seguro que deseas anular este comprobante?" isOpenModal setIsOpenModal={() => setIsOpenModalConfirm(false)} title="Anular comprobante" />}
             {isOpenModalDelete && <ModalConfirm confirmSubmit={confirmDeleteInvoice} confirmLoading={deletingInvoice} confirmText="Eliminar" information={`¿Eliminar la nota de venta ${formValues?.serie ?? ''}-${formValues?.correlativo ?? ''}? Se borrará de forma permanente y su correlativo quedará disponible para volver a usarse. Esta acción no se puede deshacer.`} isOpenModal setIsOpenModal={() => setIsOpenModalDelete(false)} title="Eliminar nota de venta" />}
 
@@ -1306,6 +1310,11 @@ const ComprobantesInformales = () => {
                                 className={`w-full flex items-center gap-2 px-3 py-2 text-xs hover:bg-slate-50 dark:hover:bg-slate-800 ${row.s3PdfUrl ? 'text-slate-600 dark:text-slate-300' : 'text-slate-300 dark:text-slate-600 cursor-not-allowed'}`}>
                                 <Icon icon="mdi:file-pdf-box" width={16} height={16} />
                                 <span>Ver PDF</span>
+                            </button>
+                            <button type="button" onClick={() => { setEtiquetasId(row.id); handleCloseMenu(); }}
+                                className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700">
+                                <Icon icon="solar:tag-bold-duotone" width={16} height={16} />
+                                <span>Imprimir etiquetas</span>
                             </button>
                             <button type="button" onClick={() => { handleAbrirModal(row, 'email'); handleCloseMenu(); }}
                                 className="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">

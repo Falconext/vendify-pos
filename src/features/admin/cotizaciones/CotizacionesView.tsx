@@ -14,6 +14,7 @@ import ModalPaymentUnified from "@/components/ModalPaymentUnified";
 import PaymentReceipt from "@/components/PaymentReceipt";
 import Modal from "@/components/Modal";
 import TableActionMenu from "@/components/TableActionMenu";
+import ModalEtiquetasPedido from "@/features/admin/etiquetas/ModalEtiquetasPedido";
 import HeaderMoreMenu from "@/components/HeaderMoreMenu";
 
 import { useCotizacionesViewModel } from "./useCotizacionesViewModel";
@@ -25,6 +26,7 @@ const ACCENT = 'var(--accent, #7551FF)';
 export default function CotizacionesView() {
     const vm = useCotizacionesViewModel();
     const [configFormatoOpen, setConfigFormatoOpen] = useState(false);
+    const [etiquetasId, setEtiquetasId] = useState<number | null>(null);
     const navigate = useNavigate();
 
     const productsTable = vm.invoices?.map((item: IInvoices) => {
@@ -437,6 +439,18 @@ export default function CotizacionesView() {
                             <button
                                 type="button"
                                 onClick={() => {
+                                    setEtiquetasId(rowData.id);
+                                    vm.setOpenAccionesId(null);
+                                    vm.setAnchorEl(null);
+                                }}
+                                className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700"
+                            >
+                                <Icon icon="solar:tag-bold-duotone" width={16} height={16} />
+                                <span>Imprimir etiquetas</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
                                     vm.handleEditCotizacion(rowData);
                                     vm.setOpenAccionesId(null);
                                     vm.setAnchorEl(null);
@@ -549,6 +563,8 @@ export default function CotizacionesView() {
                 })()}
             </TableActionMenu>
             </div>
+
+            <ModalEtiquetasPedido comprobanteId={etiquetasId} onClose={() => setEtiquetasId(null)} />
 
             <ModalConfigCotizacion
                 isOpen={configFormatoOpen}
