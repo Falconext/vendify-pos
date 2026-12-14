@@ -237,6 +237,16 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
         unidadMedida: "NIU"
     });
     const [selectedProductValue, setSelectedProductValue] = useState<string>("");
+    // Ítem libre: lo que no está en el inventario (un servicio, un equipo del
+    // cliente que se traslada). Pedido 24-11: solo se podía elegir del catálogo.
+    const [modoLibre, setModoLibre] = useState(false);
+    // Un traslado entre sedes mueve stock: ahí todo ítem sale del catálogo.
+    useEffect(() => {
+        if (mueveStock && modoLibre) {
+            setModoLibre(false);
+            setNewItem({ cantidad: 1, unidadMedida: "NIU" });
+        }
+    }, [mueveStock, modoLibre]);
     const [isComprobanteModalOpen, setIsComprobanteModalOpen] = useState(false);
     // Referencia del comprobante importado (p.ej. "F001-00000333") para feedback visual
     const [importedRef, setImportedRef] = useState<string | null>(null);
@@ -831,17 +841,32 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
     };
 
     const addItem = () => {
-        if (!newItem.descripcion || !newItem.cantidad) {
-            useAlertStore.getState().alert("Complete los datos del producto", "warning");
+        const descripcion = String(newItem.descripcion || "").trim();
+        if (!descripcion || !(Number(newItem.cantidad) > 0)) {
+            useAlertStore.getState().alert(
+                modoLibre ? "Escribe la descripción y la cantidad del ítem" : "Complete los datos del producto",
+                "warning",
+            );
             return;
         }
 
+        const item: IDetalleGuiaRemision = modoLibre
+            ? {
+                  // Sin producto: no mueve stock. El código lo pide SUNAT; si no
+                  // escriben uno, S/C-n como en el resto del sistema.
+                  codigoProducto: String(newItem.codigoProducto || "").trim() || `S/C-${formValues.detalles.length + 1}`,
+                  descripcion: descripcion.toUpperCase(),
+                  cantidad: Number(newItem.cantidad),
+                  unidadMedida: newItem.unidadMedida || "NIU",
+              }
+            : (newItem as IDetalleGuiaRemision);
+
         setFormValues(prev => ({
             ...prev,
-            detalles: [...prev.detalles, newItem as IDetalleGuiaRemision]
+            detalles: [...prev.detalles, item]
         }));
 
-        setNewItem({ cantidad: 1, unidadMedida: "NIU" });
+        setNewItem({ cantidad: 1, unidadMedida: modoLibre ? newItem.unidadMedida || "NIU" : "NIU" });
         setSelectedProductValue("");
     };
 
@@ -956,7 +981,14 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
         if (isSubmitting) return;
 
         if (formValues.detalles.length === 0) {
-            useAlertStore.getState().alert("Debe agregar al menos un ítem", "warning");
+            // Eligió el producto y la cantidad pero no pulsó "Agregar" (24-11).
+            const pendiente = String(newItem.descripcion || "").trim();
+            useAlertStore.getState().alert(
+                pendiente
+                    ? `"${pendiente}" está elegido pero no agregado: pulsa "Agregar" para incluirlo en la guía.`
+                    : "Debe agregar al menos un ítem",
+                "warning",
+            );
             return;
         }
 
@@ -1955,15 +1987,66 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                 </div>
 
                                 <div className="p-4 rounded-xl border border-gray-100 dark:border-transparent bg-white dark:bg-[#111827]">
+                                    {!mueveStock && (
+                                        <div className="mb-2 inline-flex rounded-lg bg-gray-100 p-0.5 dark:bg-slate-800" role="tablist" data-testid="gre-modo-item">
+                                            {([[false, 'Del inventario', 'solar:box-bold-duotone'], [true, 'Ítem libre', 'solar:pen-new-square-bold-duotone']] as const).map(([libre, label, icono]) => (
+                                                <button
+                                                    key={label}
+                                                    type="button"
+                                                    role="tab"
+                                                    aria-selected={modoLibre === libre}
+                                                    onClick={() => {
+                                                        setModoLibre(libre);
+                                                        setNewItem({ cantidad: 1, unidadMedida: "NIU" });
+                                                        setSelectedProductValue("");
+                                                    }}
+                                                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition ${
+                                                        modoLibre === libre
+                                                            ? 'bg-white text-gray-900 shadow-sm dark:bg-slate-700 dark:text-white'
+                                                            : 'text-gray-500 hover:text-gray-800 dark:text-gray-400'
+                                                    }`}
+                                                    data-testid={libre ? 'gre-item-libre' : 'gre-item-inventario'}
+                                                >
+                                                    <Icon icon={icono} className="text-sm" />
+                                                    {label}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                    {modoLibre && (
+                                        <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">
+                                            Para lo que no está en tu inventario (un servicio, un equipo del cliente). No mueve stock.
+                                        </p>
+                                    )}
                                     <div className="grid grid-cols-12 gap-3 mb-4 items-end p-3 rounded-xl border border-gray-100 dark:border-transparent bg-gray-50 dark:bg-slate-800/30">
+                                        {modoLibre ? (
+                                            <div className="col-span-12 md:col-span-6">
+                                                <InputPro autocomplete="off" label="Descripción" name="newItem.descripcionLibre" value={newItem.descripcion || ""} onChange={(e) => setNewItem({ ...newItem, descripcion: e.target.value })} isLabel placeholder="Ej. Servicio de instalación de variador" />
+                                            </div>
+                                        ) : (
                                         <div className="col-span-12 md:col-span-6">
                                             <Select label="Producto" name="producto" value={selectedProductValue} options={productOptions} onChange={handleProductChange} isSearch handleGetData={handleProductSearch} withLabel error={null} placeholder="Buscar producto..." />
                                         </div>
+                                        )}
                                         <div className="col-span-6 md:col-span-2">
                                             <InputPro autocomplete="off" type="number" label="Cantidad" name="newItem.cantidad" value={newItem.cantidad} onChange={(e) => setNewItem({ ...newItem, cantidad: Number(e.target.value) })} isLabel />
                                         </div>
                                         <div className="col-span-4 md:col-span-2">
+                                            {modoLibre ? (
+                                                <label className="block">
+                                                    <span className="mb-1 block text-xs font-semibold text-gray-600 dark:text-gray-300">Unidad</span>
+                                                    <select
+                                                        value={newItem.unidadMedida || "NIU"}
+                                                        onChange={(e) => setNewItem({ ...newItem, unidadMedida: e.target.value })}
+                                                        className="h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-800 outline-none focus:border-blue-400 dark:border-slate-700 dark:bg-slate-800 dark:text-gray-100"
+                                                        data-testid="gre-item-libre-unidad"
+                                                    >
+                                                        {UNIDADES_BIEN.map((u) => <option key={u.codigo} value={u.codigo}>{u.nombre} ({u.codigo})</option>)}
+                                                    </select>
+                                                </label>
+                                            ) : (
                                             <InputPro autocomplete="off" label="Unidad" name="newItem.unidadMedida" value={newItem.unidadMedida || ""} onChange={(e) => setNewItem({ ...newItem, unidadMedida: e.target.value })} isLabel disabled />
+                                            )}
                                         </div>
                                         <div className="col-span-2 md:col-span-2">
                                             <Button type="button" outline color="black" onClick={addItem} className="w-full justify-center">
@@ -1975,7 +2058,7 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                     {formValues.detalles.length === 0 ? (
                                         <div className="flex flex-col items-center justify-center py-10 text-center border border-dashed border-gray-200 dark:border-slate-700 rounded-xl bg-gray-50 dark:bg-slate-800/20">
                                             <Icon icon="solar:box-outline" className="text-4xl text-gray-300 dark:text-slate-600 mb-2" />
-                                            <p className="text-sm text-gray-400 dark:text-slate-500">Aún no hay productos. Usa el buscador para agregar.</p>
+                                            <p className="text-sm text-gray-400 dark:text-slate-500">Aún no hay productos. Usa el buscador o "Ítem libre" para agregar.</p>
                                         </div>
                                     ) : (
                                         <div className="w-full overflow-x-auto border border-gray-100 dark:border-transparent rounded-xl bg-white dark:bg-[#111827]">
