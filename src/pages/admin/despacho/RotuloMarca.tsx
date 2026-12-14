@@ -27,6 +27,11 @@ export function RotuloMarca({
     const l = lineasRotuloMarca(d, cfg);
     const srcLogo = logoSrc(logo);
     const conImagen = cfg.modo === 'fondo' && Boolean(cfg.fondo);
+    const conFranja = !conImagen && Boolean(cfg.pie || cfg.contacto);
+    // FRÁGIL va abajo, sobre la franja (o sobre el pie de su imagen), y no
+    // pegado a los datos (GONBAQUI 14-11).
+    const bajoDestacado = conFranja || conImagen ? '24mm' : '8mm';
+    const finDatos = l.destacado ? (conFranja || conImagen ? '38mm' : '22mm') : '26mm';
     const caja: CSSProperties = {
         ...conFondo,
         position: 'relative',
@@ -56,7 +61,7 @@ export function RotuloMarca({
                     left: '12mm',
                     right: '12mm',
                     top: '30mm',
-                    bottom: '26mm',
+                    bottom: finDatos,
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
@@ -69,12 +74,29 @@ export function RotuloMarca({
                 {l.dni && <div style={{ fontSize: '6mm', fontWeight: 700 }}>DNI {l.dni}</div>}
                 {l.destino && <div style={{ ...lineas(1), fontSize: tamanoDestino(l.destino), fontWeight: 800, lineHeight: 1.1 }} data-testid="rotulo-marca-destino">{l.destino}</div>}
                 {l.destinoDetalle && <div style={{ ...lineas(2), fontSize: '4.2mm', fontWeight: 600 }}>{l.destinoDetalle}</div>}
-                {l.agencia && <div style={{ ...lineas(1), fontSize: '5.2mm', fontWeight: 700 }} data-testid="rotulo-marca-agencia">{l.agencia}</div>}
+                {(l.courier || l.agencia) && (
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3mm', maxWidth: '100%', marginTop: '1mm' }}>
+                        {l.courier && (
+                            <span
+                                style={{ ...lineas(1), flexShrink: 0, maxWidth: '100mm', border: `0.7mm solid ${cfg.colorBarra}`, borderRadius: '2mm', padding: '0.8mm 4mm', fontSize: '6.5mm', fontWeight: 900, letterSpacing: '0.4mm', color: cfg.colorBarra }}
+                                data-testid="rotulo-marca-courier"
+                            >
+                                {l.courier}
+                            </span>
+                        )}
+                        {l.agencia && <span style={{ ...lineas(1), fontSize: '5.2mm', fontWeight: 700 }} data-testid="rotulo-marca-agencia">{l.agencia}</span>}
+                    </div>
+                )}
                 {l.celular && <div style={{ fontSize: '4.6mm', fontWeight: 600 }}>Cel. {l.celular}</div>}
-                {l.destacado && <div style={{ fontSize: '10mm', fontWeight: 900, letterSpacing: '1mm', marginTop: '1mm' }} data-testid="rotulo-marca-destacado">{l.destacado}</div>}
             </div>
 
-            {!conImagen && (cfg.pie || cfg.contacto) && (
+            {l.destacado && (
+                <div style={{ position: 'absolute', left: 0, right: 0, bottom: bajoDestacado, textAlign: 'center', fontSize: '10mm', fontWeight: 900, letterSpacing: '1mm', lineHeight: 1.1 }} data-testid="rotulo-marca-destacado">
+                    {l.destacado}
+                </div>
+            )}
+
+            {conFranja && (
                 <div style={{ ...conFondo, position: 'absolute', left: 0, right: 0, bottom: 0, height: '20mm', background: cfg.colorBarra, color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1mm', padding: '0 8mm', textAlign: 'center' }}>
                     {cfg.pie && <div style={{ ...lineas(1), fontSize: '4.2mm', fontWeight: 800, letterSpacing: '0.4mm' }}>{cfg.pie.toUpperCase()}</div>}
                     {cfg.contacto && <div style={{ ...lineas(1), fontSize: '4.6mm', fontWeight: 700 }}>{cfg.contacto}</div>}

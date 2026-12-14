@@ -58,7 +58,7 @@ export default function ModalRotuloMarca({ onClose }: { onClose: () => void }) {
         }
     };
 
-    const casilla = (clave: 'mostrarDni' | 'mostrarDestino' | 'mostrarAgencia' | 'mostrarCelular', texto: string) => (
+    const casilla = (clave: 'mostrarDni' | 'mostrarDestino' | 'mostrarCourier' | 'mostrarAgencia' | 'mostrarCelular', texto: string) => (
         <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
             <input type="checkbox" checked={cfg[clave]} onChange={(e) => cambiar({ [clave]: e.target.checked } as Partial<RotuloMarcaConfig>)} className="h-4 w-4 rounded" />
             {texto}
@@ -141,7 +141,8 @@ export default function ModalRotuloMarca({ onClose }: { onClose: () => void }) {
                                 <p className="text-sm text-gray-500 dark:text-gray-400">✓ Nombre y apellido (siempre)</p>
                                 {casilla('mostrarDni', 'DNI')}
                                 {casilla('mostrarDestino', 'Destino')}
-                                {casilla('mostrarAgencia', 'Agencia / quién lo lleva (Shalom, inDrive, repartidor)')}
+                                {casilla('mostrarCourier', 'Con quién va (Shalom, Olva, inDrive, repartidor)')}
+                                {casilla('mostrarAgencia', 'Agencia de destino')}
                                 {casilla('mostrarCelular', 'Celular')}
                             </div>
                         </div>

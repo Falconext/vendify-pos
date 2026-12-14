@@ -23,6 +23,8 @@ export interface RotuloMarcaConfig {
     mostrarDni: boolean;
     mostrarDestino: boolean;
     mostrarAgencia: boolean;
+    /** Con qué courier va (Shalom, Olva, inDrive), resaltado junto a la agencia. GONBAQUI 14-11. */
+    mostrarCourier: boolean;
     mostrarCelular: boolean;
     /** Texto destacado al pie de los datos ("FRÁGIL"); vacío = no va. */
     destacado: string;
@@ -37,6 +39,7 @@ export const ROTULO_MARCA_DEFAULT: RotuloMarcaConfig = {
     mostrarDni: true,
     mostrarDestino: true,
     mostrarAgencia: true,
+    mostrarCourier: true,
     mostrarCelular: false,
     destacado: 'FRÁGIL',
 };
@@ -60,7 +63,9 @@ export interface LineasRotuloMarca {
     destino: string;
     /** Departamento - provincia - distrito o dirección, en chico. */
     destinoDetalle: string;
-    /** Quién lo lleva y a qué agencia: "SHALOM PRO · AGENCIA BAMBAMARCA", "INDRIVE". */
+    /** Con qué courier o repartidor va: "SHALOM PRO", "INDRIVE". */
+    courier: string;
+    /** A qué agencia llega: "AGENCIA BAMBAMARCA". */
     agencia: string;
     celular: string;
     destacado: string;
@@ -87,16 +92,17 @@ export function lineasRotuloMarca(d: DatosRotulo, cfg: RotuloMarcaConfig): Linea
         : mayus(d.distrito || ultimoTramo(ubicacion) || d.direccion);
     // En agencia, la ruta completa; en reparto local, la dirección de entrega.
     const destinoDetalle = vaAAgencia ? mayus(ubicacion) : mayus(d.direccion);
-    const lleva = mayus(quienLleva(d));
-    const agencia = vaAAgencia && agenciaNombre
-        ? [lleva, `AGENCIA ${agenciaNombre.replace(/^AGENCIA\s+/, '')}`].filter(Boolean).join(' · ')
-        : lleva;
+    // La ruta "DPTO - PROV - DIST" solo la arma el catálogo de agencias de
+    // Shalom: si no se eligió courier, igual se sabe con quién va.
+    const courier = mayus(quienLleva(d)) || (vaAAgencia && ubicacion ? 'SHALOM' : '');
+    const agencia = vaAAgencia && agenciaNombre ? `AGENCIA ${agenciaNombre.replace(/^AGENCIA\s+/, '')}` : '';
     const dni = documentoReal(d.dniDestinatario);
     return {
         nombre: mayus(d.nombreDestinatario),
         dni: cfg.mostrarDni && dni ? dni : '',
         destino: cfg.mostrarDestino ? destino : '',
         destinoDetalle: cfg.mostrarDestino && destinoDetalle !== destino ? destinoDetalle : '',
+        courier: cfg.mostrarCourier ? courier : '',
         agencia: cfg.mostrarAgencia ? agencia : '',
         celular: cfg.mostrarCelular ? limpio(d.celular) : '',
         destacado: mayus(cfg.destacado),

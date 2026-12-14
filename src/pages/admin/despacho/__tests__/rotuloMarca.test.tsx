@@ -24,7 +24,8 @@ describe('qué lleva el rótulo de marca', () => {
             dni: '10734715',
             destino: 'BAMBAMARCA',
             destinoDetalle: 'CAJAMARCA - HUALGAYOC - BAMBAMARCA',
-            agencia: 'SHALOM PRO · AGENCIA BAMBAMARCA',
+            courier: 'SHALOM PRO',
+            agencia: 'AGENCIA BAMBAMARCA',
             celular: '',
             destacado: 'FRÁGIL',
         });
@@ -34,19 +35,33 @@ describe('qué lleva el rótulo de marca', () => {
         const l = lineasRotuloMarca(indrive, ROTULO_MARCA_DEFAULT);
         expect(l.destino).toBe('SAN MARTÍN DE PORRES');
         expect(l.destinoDetalle).toBe('AV. LOS OLIVOS 123');
-        expect(l.agencia).toBe('INDRIVE');
+        expect(l.courier).toBe('INDRIVE');
+        expect(l.agencia).toBe('');
         expect(l.dni).toBe('');
     });
 
     it('envío "a domicilio" sin dirección pero con agencia: sale la agencia como destino', () => {
         const l = lineasRotuloMarca({ ...shalom, destino: 'LOCAL', ubicacion: '', agenciaNombre: 'MARCONA', distrito: '', direccion: '' }, ROTULO_MARCA_DEFAULT);
         expect(l.destino).toBe('MARCONA');
-        expect(l.agencia).toBe('SHALOM PRO · AGENCIA MARCONA');
+        expect(l.courier).toBe('SHALOM PRO');
+        expect(l.agencia).toBe('AGENCIA MARCONA');
+    });
+
+    it('agencia de Shalom sin courier elegido: igual dice SHALOM (GONBAQUI 14-11)', () => {
+        expect(lineasRotuloMarca({ ...shalom, transportista: null }, ROTULO_MARCA_DEFAULT).courier).toBe('SHALOM');
+    });
+
+    it('config guardada antes del 14-11 (sin mostrarCourier): el courier sale igual', () => {
+        const viejo = rotuloMarcaDesdeEmpresa({ mostrarAgencia: false, mostrarDni: false })!;
+        const l = lineasRotuloMarca(shalom, viejo);
+        expect(l.courier).toBe('SHALOM PRO');
+        expect(l.agencia).toBe('');
     });
 
     it('lo que el empresario apaga no sale; destacado vacío = sin FRÁGIL', () => {
-        const l = lineasRotuloMarca(shalom, { ...ROTULO_MARCA_DEFAULT, mostrarDni: false, mostrarAgencia: false, mostrarCelular: true, destacado: '' });
+        const l = lineasRotuloMarca(shalom, { ...ROTULO_MARCA_DEFAULT, mostrarDni: false, mostrarCourier: false, mostrarAgencia: false, mostrarCelular: true, destacado: '' });
         expect(l.dni).toBe('');
+        expect(l.courier).toBe('');
         expect(l.agencia).toBe('');
         expect(l.celular).toBe('987654321');
         expect(l.destacado).toBe('');
@@ -71,7 +86,8 @@ describe('render', () => {
         render(<RotuloMarca d={shalom} cfg={{ ...ROTULO_MARCA_DEFAULT, pie: 'Cosmética · Hogar', contacto: 'WhatsApp 902 848 858' }} marca="Gonbaqui" />);
         expect(screen.getByTestId('rotulo-marca-nombre').textContent).toBe('SARMIENTO ZAVALA GEOFFREY ANTHONY LUIS');
         expect(screen.getByTestId('rotulo-marca-destino').textContent).toBe('BAMBAMARCA');
-        expect(screen.getByTestId('rotulo-marca-agencia').textContent).toBe('SHALOM PRO · AGENCIA BAMBAMARCA');
+        expect(screen.getByTestId('rotulo-marca-courier').textContent).toBe('SHALOM PRO');
+        expect(screen.getByTestId('rotulo-marca-agencia').textContent).toBe('AGENCIA BAMBAMARCA');
         expect(screen.getByTestId('rotulo-marca-destacado').textContent).toBe('FRÁGIL');
         expect(screen.getByText('COSMÉTICA · HOGAR')).toBeTruthy();
         expect(screen.getByText('GONBAQUI')).toBeTruthy();
