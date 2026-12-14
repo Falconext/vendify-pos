@@ -58,6 +58,7 @@ import { detalleAdicionalParaPayload } from "@/utils/detalleAdicional";
 import { tipoCambioService } from "@/services/tipoCambio.service";
 import { PORCENTAJE_RETENCION, aplicaRetencion, calcularRetencion } from './retencion';
 import { diasEmisionRetroactiva, fechaFueraDePlazo } from './fechaEmisionRetroactiva';
+import { AVISO_OPERACION, exigeNroOperacion, faltaOperacion, sinFechaRetroactiva } from '@/utils/asesorComercial';
 import { esDeOtraSede, mensajeOtraSede, normalizarSedePedido } from '@/features/admin/tienda/sedePedido';
 import { aplicacionEfectiva, lineasDeEnvio } from './aplicacionMontoEnvio';
 import { montoACredito } from './montoACredito';
@@ -424,6 +425,8 @@ export const useFacturacionViewModel = () => {
     const [adelanto, setAdelanto] = useState<number>(0);
     // Método del pago inicial cuando la venta es a crédito con adelanto.
     const [adelantoMetodo, setAdelantoMetodo] = useState<string>('Efectivo');
+    // N° de operación del pago inicial del crédito (con "Exigir N° de operación").
+    const [adelantoReferencia, setAdelantoReferencia] = useState<string>('');
     const [fechaRecojo, setFechaRecojo] = useState<string>('');
     // Nota de Pedido: si el usuario marca esto, la NP descuenta stock al emitirse.
     // Por defecto false → la NP no toca stock hasta convertirse en comprobante formal.
@@ -2830,8 +2833,18 @@ export const useFacturacionViewModel = () => {
         const paymentDetailsFinal = creditoConInicial
             ? (isMixedPayment
                 ? paymentDetails
-                : { mode: 'SIMPLE', method: normalizePaymentMethod(adelantoMetodo), amount: adelantoCreditoCalculado })
+                : { mode: 'SIMPLE', method: normalizePaymentMethod(adelantoMetodo), amount: adelantoCreditoCalculado, referencia: String(adelantoReferencia || '').trim() || undefined })
             : paymentDetails;
+        // Usuarios → "Exigir N° de operación en adelantos": cada cobro que no es en
+        // efectivo lleva su número. El servidor lo exige igual. Al editar se manda
+        // también lo ya cobrado, que no se vuelve a pedir.
+        if (exigeNroOperacion(auth as any) && !pagoEdicion && !isQuotationRoute && (!esPagoCredito || creditoConInicial)) {
+            const pd: any = paymentDetailsFinal;
+            const lineas: any[] = pd?.mode === 'MIXTO' ? (pd.splitPayments ?? []) : [pd];
+            if (lineas.some((l) => faltaOperacion(auth as any, l ?? {}))) {
+                return useAlertStore.getState().alert(AVISO_OPERACION, "error");
+            }
+        }
         // Cuota única (0 o 1 cuota): su monto SIEMPRE es el total a financiar, para que
         // no quede obsoleto al cambiar el pago inicial. Con 2+ cuotas, se respeta el
         // cronograma configurado por el usuario (debe sumar el total a crédito).
@@ -3282,6 +3295,7 @@ export const useFacturacionViewModel = () => {
         clienteDelEnvioRef.current = null;
         setAdelanto(0);
         setAdelantoMetodo('Efectivo');
+        setAdelantoReferencia('');
         setFechaRecojo('');
         setDescontarStockNP(false);
         setDescuentoPctNV(0);
@@ -3344,7 +3358,7 @@ export const useFacturacionViewModel = () => {
         fechaEmisionMinDate: (() => {
             // Misma regla que `fechaEmisionDiasAtras`. Estaba duplicada a mano:
             // si las dos no coinciden, el campo se muestra pero no deja elegir.
-            const diasAtras = diasEmisionRetroactiva((formValues as any)?.tipoDoc);
+            const diasAtras = sinFechaRetroactiva(auth as any) ? 0 : diasEmisionRetroactiva((formValues as any)?.tipoDoc);
             const d = new Date();
             d.setDate(d.getDate() - diasAtras);
             return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -3352,7 +3366,10 @@ export const useFacturacionViewModel = () => {
         fechaEmisionMaxDate: todayStr,
         // La regla vive en `fechaEmisionRetroactiva.ts`: los plazos de factura y
         // boleta son de SUNAT, los informales no tienen plazo y antes caían a 0.
-        fechaEmisionDiasAtras: diasEmisionRetroactiva((formValues as any)?.tipoDoc),
+        // Usuarios → "Sin fechas pasadas": 0 días, el selector no aparece.
+        fechaEmisionDiasAtras: sinFechaRetroactiva(auth as any) ? 0 : diasEmisionRetroactiva((formValues as any)?.tipoDoc),
+        adelantoReferencia, setAdelantoReferencia,
+        pideOperacion: exigeNroOperacion(auth as any),
         selectedClient, setSelectedClient,
         snapshotClient,
         selectedProduct, setSelectProduct,

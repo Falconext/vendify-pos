@@ -15,6 +15,8 @@ jest.mock('@/zustand/extentions', () => ({ useExtentionsStore: () => ({ ubigeos:
     { codigo: '040103', departamento: 'Arequipa', provincia: 'Arequipa', distrito: 'Cayma' },
 ], getUbigeos }) }));
 jest.mock('@/zustand/alert', () => ({ __esModule: true, default: () => ({ alert: jest.fn() }) }));
+// El modal lee las restricciones de asesor del usuario en sesión.
+jest.mock('@/zustand/auth', () => ({ useAuthStore: (sel?: any) => { const st = { auth: { rol: 'ADMIN_EMPRESA' } }; return sel ? sel(st) : st; } }));
 jest.mock('@/zustand/repartidores', () => ({ useRepartidoresStore: () => ({ repartidores: [{ id: 7, nombre: 'PEDRO MOTO', celular: '999', sede: null }], fetchRepartidores: () => Promise.resolve() }) }));
 jest.mock('@iconify/react', () => ({ Icon: () => null }));
 jest.mock('@/components/Date', () => ({ Calendar: (p: any) => <input aria-label={p.text} value={p.value} onChange={(e) => p.onChange(e.target.value)} /> }));

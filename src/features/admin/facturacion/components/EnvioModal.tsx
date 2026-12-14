@@ -1,4 +1,5 @@
 import { precargaDesdeCliente } from '../precargaEnvio';
+import { useRestriccionesAsesor } from '@/utils/asesorComercial';
 import { Icon } from "@iconify/react";
 import { useState, useEffect } from "react";
 import { Calendar } from "@/components/Date";
@@ -81,6 +82,9 @@ function Field({ label, children, error, required }: { label: string; children: 
 }
 
 export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
+    // Usuarios → "Ocultar datos del courier": no ve el N° de orden ni el tipo
+    // de paquete (no se muestran).
+    const { ocultarCodigos } = useRestriccionesAsesor();
     const { setEnvioActivo, envioData, setEnvioData } = vm;
     const [errors, setErrors] = useState<EnvioValidationErrors>({});
     const { alert } = useAlertStore();
@@ -297,7 +301,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                 </div>
 
                                 {/* N° Orden + Tipo paquetería */}
-                                <div className="grid grid-cols-2 gap-3">
+                                {!ocultarCodigos && <div className="grid grid-cols-2 gap-3">
                                     <Field label="N° Orden courier">
                                         <input
                                             type="text"
@@ -316,7 +320,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                             className={inp}
                                         />
                                     </Field>
-                                </div>
+                                </div>}
 
                                 {/* Tamaño del paquete: es lo que Shalom usa para
                                     calcular el flete y lo que exige para crear la guía. */}
@@ -580,11 +584,11 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                 }}
                             />
                             {errors.fechaEstimada ? <p className="-mt-2 text-[11px] font-semibold text-red-500 col-span-3">{errors.fechaEstimada}</p> : null}
-                            <Field label="N° Orden courier">
+                            {!ocultarCodigos && <Field label="N° Orden courier">
                                 <input type="text" value={envioData.nroOrden}
                                     onChange={e => set('nroOrden', e.target.value)}
                                     placeholder="Número de orden" className={inp} />
-                            </Field>
+                            </Field>}
                         </>)}
                     </div>
 
@@ -713,7 +717,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                 {envioData.agenciaDestino ? ` · ${envioData.agenciaDestino}` : ''}
                                 {envioData.nroPaquetes > 1 ? ` · ${envioData.nroPaquetes} paquetes` : ''}
                                 {envioData.establecimiento ? ` · ${envioData.establecimiento}` : ''}
-                                {esShalom && envioData.nroOrden ? ` · Orden: ${envioData.nroOrden}` : ''}
+                                {esShalom && envioData.nroOrden && !ocultarCodigos ? ` · Orden: ${envioData.nroOrden}` : ''}
                                 {envioData.transportista === 'SHALOM_COD' && Number(envioData.montoCOD) > 0 ? ` · COD S/ ${Number(envioData.montoCOD).toFixed(2)}` : ''}
                                 {Number(envioData.costoEnvio) > 0 ? ` · S/ ${Number(envioData.costoEnvio).toFixed(2)} (${aplicacionMontoCliente === 'ADELANTO' ? 'adelanto' : (aplicacionMontoCliente === 'ITEM_ENVIO' ? 'item de envío' : 'negocio')})` : ''}
                             </p>

@@ -1,6 +1,7 @@
 import { detectarFuncionesRubro } from '@/utils/rubro-features';
 import { hasPlanFeature, hasSubPermission } from '@/utils/permissions';
 import { tieneModuloProduccion } from '@/utils/moduloProduccion';
+import { sinPanelesDespacho } from '@/utils/asesorComercial';
 
 const isDesktopBuild = String(import.meta.env.VITE_VENDIFY_DESKTOP || '').toLowerCase() === 'true';
 
@@ -153,7 +154,8 @@ export const MODULE_META: Record<string, ModuleMeta> = {
   },
 
   'guias-remision': {
-    condition: (auth) => auth?.empresa?.tipoEmpresa === 'FORMAL',
+    // "Sin paneles de venta y despacho" (Usuarios) también quita las guías.
+    condition: (auth) => auth?.empresa?.tipoEmpresa === 'FORMAL' && !sinPanelesDespacho(auth),
     navRoute: () => '/administrador/facturacion/guia-remision',
     pathPrefix: () => '/administrador/facturacion/guia-remision',
   },
@@ -254,7 +256,9 @@ export const SUBMODULE_META: Record<string, SubModuleMeta> = {
   // Mi negocio → Agenda: solo si el plan tiene la característica.
   'mi-negocio:agenda': { condition: (auth) => hasPlanFeature(auth, 'tieneAgenda') },
   // Tablero de couriers: solo si el plan tiene Shalom u Olva.
-  'ventas:couriers': { condition: (auth) => hasPlanFeature(auth, 'tieneShalom') || hasPlanFeature(auth, 'tieneOlva') },
+  'ventas:couriers': { condition: (auth) => (hasPlanFeature(auth, 'tieneShalom') || hasPlanFeature(auth, 'tieneOlva')) && !sinPanelesDespacho(auth) },
+  // Usuarios → "Sin paneles de venta y despacho": el asesor no ve el Panel de ventas ni el de despacho.
+  'tienda:despacho': { condition: (auth) => !sinPanelesDespacho(auth) },
   'kardex:lotes': { condition: (auth) => isFarmacia(auth) },
   'kardex:libro-control': { condition: (auth) => isFarmacia(auth) },
   'clientes:medicos': {
@@ -285,7 +289,7 @@ export const SUBMODULE_META: Record<string, SubModuleMeta> = {
   'kardex:movimientos': { end: true },
   'cotizaciones:lista': { end: true },
   'compras:gestion': { end: true },
-  'ventas:panel': { end: true },
+  'ventas:panel': { end: true, condition: (auth) => !sinPanelesDespacho(auth) },
   'usuarios:gestion': { end: true },
   'usuarios:usuarios': { end: true },
   'kardex:productos': {
@@ -315,12 +319,13 @@ export const subItemsDelModulo = (auth: any, modulo: any): SidebarSubItem[] => {
     if (!sm?.codigo || vistos.has(sm.codigo)) return [];
     vistos.add(sm.codigo);
     if (!hasSubPermission(auth, sm.codigo)) return [];
-    const meta = SUBMODULE_META[sm.codigo];
+    // `trim`: en la tabla puede haber códigos con espacio ('ventas:panel ').
+    const meta = SUBMODULE_META[String(sm.codigo).trim()];
     if (meta?.condition && !meta.condition(auth)) return [];
     return [{
       codigo: sm.codigo,
       nombre: meta?.labelOverride?.(auth) ?? sm.nombre ?? sm.codigo,
-      ruta: sm.ruta || LEGACY_SUBMODULE_ROUTES[sm.codigo] || '#',
+      ruta: sm.ruta || LEGACY_SUBMODULE_ROUTES[String(sm.codigo).trim()] || '#',
       end: meta?.end,
     }];
   });

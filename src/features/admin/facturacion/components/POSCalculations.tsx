@@ -391,7 +391,8 @@ export const POSCalculations = ({ vm, printFn, handleOpenNewTab, printFormValues
                 <input
                     value={line.referencia || ''}
                     onChange={(e) => onChange({ referencia: e.target.value })}
-                    placeholder={line.method?.toUpperCase() === 'TARJETA' ? 'N° voucher / operación' : 'N° operación'}
+                    placeholder={`${line.method?.toUpperCase() === 'TARJETA' ? 'N° voucher / operación' : 'N° operación'}${vm.pideOperacion ? ' (obligatorio)' : ''}`}
+                    data-testid="pago-referencia"
                     className={inputClass}
                 />
                 {String(line.method || '').toUpperCase() === 'TARJETA' && (

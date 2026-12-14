@@ -7,6 +7,7 @@ import { Calendar } from "@/components/Date";
 import moment from "moment";
 import { aplicaRetencion } from '../retencion';
 import { useAuthStore } from '@/zustand/auth';
+import { medioConOperacion } from '@/utils/asesorComercial';
 
 const COURIER_LABELS: Record<string, string> = {
     SHALOM_PRO: 'Shalom PRO', SHALOM_COD: 'Shalom COD', OLVA: 'Olva',
@@ -477,7 +478,20 @@ export const POSOptionsForm = ({ vm, onOpenComprobanteModal }: { vm: any; onOpen
                                                     ))}
                                                 </select>
                                             </div>
-                                        ) : (
+                                        ) : null}
+                                        {/* Usuarios → "Exigir N° de operación en adelantos": el pago inicial por
+                                            Yape, Plin, transferencia o tarjeta lleva su número. */}
+                                        {!vm.isMixedPayment && vm.pideOperacion && Number(vm.adelanto) > 0 && medioConOperacion(vm.adelantoMetodo) ? (
+                                            <input
+                                                type="text"
+                                                value={vm.adelantoReferencia || ''}
+                                                onChange={(e) => vm.setAdelantoReferencia(e.target.value)}
+                                                placeholder="N° de operación (obligatorio)"
+                                                data-testid="adelanto-referencia"
+                                                className="mt-2 w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:border-violet-500"
+                                            />
+                                        ) : null}
+                                        {!vm.isMixedPayment ? null : (
                                             <div className="space-y-2">
                                                 {(vm.splitPayments || []).map((line: any, idx: number) => (
                                                     <div key={idx} className="flex gap-2">
@@ -499,6 +513,15 @@ export const POSOptionsForm = ({ vm, onOpenComprobanteModal }: { vm: any; onOpen
                                                             onChange={(e) => vm.setSplitPayments((curr: any[]) => curr.map((l, i) => i === idx ? { ...l, amount: Number(e.target.value) || 0 } : l))}
                                                             className="flex-1 px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:border-violet-500"
                                                         />
+                                                        {vm.pideOperacion && medioConOperacion(line.method) && (
+                                                            <input
+                                                                type="text"
+                                                                value={line.referencia || ''}
+                                                                onChange={(e) => vm.setSplitPayments((curr: any[]) => curr.map((l, i) => i === idx ? { ...l, referencia: e.target.value } : l))}
+                                                                placeholder="N° operación"
+                                                                className="w-28 px-2 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:border-violet-500"
+                                                            />
+                                                        )}
                                                         {(vm.splitPayments || []).length > 1 && (
                                                             <button type="button" onClick={() => vm.setSplitPayments((curr: any[]) => curr.filter((_, i) => i !== idx))} className="px-2 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20">
                                                                 <Icon icon="solar:trash-bin-trash-bold" width={16} />

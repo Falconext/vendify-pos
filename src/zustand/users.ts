@@ -53,6 +53,11 @@ export interface IUsuario {
   sedeId?: number | null;
   puedeAnularComprobantes?: boolean;
   bloquearDescuentos?: boolean;
+  ocultarCodigosCourier?: boolean;
+  ocultarPedidosConvertidos?: boolean;
+  exigirNroOperacion?: boolean;
+  sinPanelesDespacho?: boolean;
+  sinFechaRetroactiva?: boolean;
   soloImagenesProductos?: boolean;
 }
 
@@ -74,6 +79,11 @@ export interface IFormUsuario {
   comisionGlobalVenta?: number;
   puedeAnularComprobantes?: boolean;
   bloquearDescuentos?: boolean;
+  ocultarCodigosCourier?: boolean;
+  ocultarPedidosConvertidos?: boolean;
+  exigirNroOperacion?: boolean;
+  sinPanelesDespacho?: boolean;
+  sinFechaRetroactiva?: boolean;
   soloImagenesProductos?: boolean;
 }
 

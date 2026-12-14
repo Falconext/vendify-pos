@@ -43,6 +43,12 @@ export interface IUser {
     soloImagenesProductos?: boolean
     /** No da descuentos por línea ni globales. */
     bloquearDescuentos?: boolean
+    // Restricciones de asesor (ver utils/asesorComercial.ts).
+    ocultarCodigosCourier?: boolean
+    ocultarPedidosConvertidos?: boolean
+    exigirNroOperacion?: boolean
+    sinPanelesDespacho?: boolean
+    sinFechaRetroactiva?: boolean
 }
 
 export interface IResponse {

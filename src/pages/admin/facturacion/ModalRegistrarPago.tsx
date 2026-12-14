@@ -6,6 +6,7 @@ import { useAuthStore } from '@/zustand/auth';
 import { useUsersStore } from '@/zustand/users';
 import { useCuentasBancariasStore } from '@/zustand/cuentasBancarias';
 import PaymentReceipt from '@/components/PaymentReceipt';
+import { AVISO_OPERACION, medioConOperacion, operacionReal, useRestriccionesAsesor } from '@/utils/asesorComercial';
 
 // Mismo estilo de inputs que "Coordinar envío" (EditarDespachoModal).
 const inp = "w-full h-10 px-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-400/30 focus:border-indigo-400 transition-all placeholder:text-slate-400";
@@ -125,11 +126,19 @@ const ModalRegistrarPago = ({ comprobante, onClose, onSuccess }: ModalRegistrarP
     const montoNum = Number(monto) || 0;
     const nuevoSaldo = Math.max(0, saldoActual - montoNum);
 
+    // Usuarios → "Exigir N° de operación en adelantos": sin número no se registra
+    // un cobro por Yape, Plin, transferencia o tarjeta (el servidor lo exige igual).
+    const { pideOperacion } = useRestriccionesAsesor();
+    const pideReferencia = pideOperacion && medioConOperacion(medioPago);
+
     const handleSubmit = async () => {
         if (montoNum <= 0) { setError('El monto debe ser mayor a 0'); return; }
         if (montoNum > saldoActual) { setError(`El monto no puede exceder el saldo (S/ ${saldoActual.toFixed(2)})`); return; }
         if (cobranzaCampo && !vendedorId) { setError('Selecciona el vendedor de campo que envió el comprobante'); return; }
         if (cobranzaCampo && !dirigidoA) { setError('Indica a quién fue dirigido el pago'); return; }
+        if (pideReferencia && !operacionReal(referencia)) {
+            setError(AVISO_OPERACION); return;
+        }
         if (bancoObligatorio && cuentasActivas.length > 0 && !cuentaBancariaId) {
             setError('Selecciona la cuenta de destino del pago'); return;
         }
@@ -366,7 +375,7 @@ const ModalRegistrarPago = ({ comprobante, onClose, onSuccess }: ModalRegistrarP
                     {/* Referencia + Observación */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label className={lbl}>Referencia <span className="normal-case font-medium text-slate-400">(opcional)</span></label>
+                            <label className={lbl}>{pideReferencia ? 'N° de operación' : <>Referencia <span className="normal-case font-medium text-slate-400">(opcional)</span></>}</label>
                             <div className="relative">
                                 <Icon icon="solar:hashtag-square-linear" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-base pointer-events-none" />
                                 <input type="text" value={referencia} onChange={(e) => setReferencia(e.target.value)}

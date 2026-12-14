@@ -6,6 +6,7 @@ import StorePreviewPage from './pages/StorePreviewPage'
 import { ProtectedRoute } from './app/ProtectedRoute'
 import { RoleRoute } from './app/RoleRoute'
 import { ProduccionRoute } from './app/ProduccionRoute'
+import { SinPanelesRoute } from './app/SinPanelesRoute'
 import AdminIndex from './pages/admin/Index'
 import ListasPrecioIndex from './pages/admin/listas-precio/Index'
 import ReprecioMasivo from './pages/admin/listas-precio/ReprecioMasivo'
@@ -161,8 +162,8 @@ function App() {
           <Route path="compras/proveedores" element={<ProveedoresPage />} />
           <Route path="compras/ordenes" element={<OrdenesCompraPage />} />
           <Route path="compras/dolar-margenes" element={<DolarMargenesPage />} />
-          <Route path="guia-remision" element={<GuiaRemision />} />
-          <Route path="facturacion/guia-remision" element={<GuiaRemision />} />
+          <Route path="guia-remision" element={<SinPanelesRoute><GuiaRemision /></SinPanelesRoute>} />
+          <Route path="facturacion/guia-remision" element={<SinPanelesRoute><GuiaRemision /></SinPanelesRoute>} />
           <Route path="contabilidad" element={<Navigate to="/administrador/contabilidad/reporte" replace />} />
           <Route path="contabilidad/reporte" element={<ReporteContabilidad />} />
           <Route path="contabilidad/reporte-informales" element={<ReporteInformales />} />
@@ -243,8 +244,8 @@ function App() {
           <Route path="tienda/libro-reclamaciones" element={<LibroReclamacionesPanel />} />
           <Route path="tienda/reviews" element={<ReviewsTienda />} />
           <Route path="tienda/blog" element={<BlogTienda />} />
-          <Route path="ventas" element={<PanelVentasView />} />
-          <Route path="ventas/couriers" element={<CouriersView />} />
+          <Route path="ventas" element={<SinPanelesRoute><PanelVentasView /></SinPanelesRoute>} />
+          <Route path="ventas/couriers" element={<SinPanelesRoute><CouriersView /></SinPanelesRoute>} />
           <Route path="despacho/config" element={<DespachoConfigPage />} />
           <Route path="repartidores" element={<RepartidoresView />} />
           <Route path="tienda/combos" element={<CombosTienda />} />

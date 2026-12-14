@@ -37,6 +37,7 @@ import ModalImportarNotaVentaLote from "./ModalImportarNotaVentaLote";
 import ModalConfigCotizacion from "@/features/admin/cotizaciones/ModalConfigCotizacion";
 import apiClient from "@/utils/apiClient";
 import { EditarDespachoModal, type NotasDelEnvio } from "@/pages/admin/despacho/EditarDespachoModal";
+import { ocultarPedidoConvertido, useRestriccionesAsesor } from "@/utils/asesorComercial";
 import { hasPermission } from "@/utils/permissions";
 import CasillaSeleccion from "@/components/CasillaSeleccion";
 import BarraSeleccionNotas from "@/features/admin/facturacion/seleccion/BarraSeleccionNotas";
@@ -110,6 +111,9 @@ const ComprobantesInformales = () => {
     const { getAllInvoices, totalInvoices, invoices, getInvoice, invoice, resetInvoice, cancelInvoice, discardInvoice, completePay }: IInvoicesState = useInvoiceStore();
     const { success } = useAlertStore();
     const paymentFlow = usePaymentFlow();
+    // Usuarios → restricciones de asesor: sin el pedido ya convertido (ve su nota
+    // de venta) y sin editar despachos ni el Panel de ventas.
+    const { ocultarConvertidos, sinPaneles } = useRestriccionesAsesor();
 
     const [currentPage, setcurrentPage] = useState(1);
     const [itemsPerPage, setitemsPerPage] = useState(50);
@@ -287,7 +291,7 @@ const ComprobantesInformales = () => {
         />
     ) : '';
 
-    const productsTable = invoices?.map((item: IInvoices) => {
+    const productsTable = invoices?.filter((item: IInvoices) => !ocultarPedidoConvertido(item as any, ocultarConvertidos)).map((item: IInvoices) => {
         const despachoCompleto = item.comprobante === 'NOTA DE VENTA' && hasDespachoCompleto(item);
         const despachoFecha = item.envioDespacho?.creadoEn
             ? moment(item.envioDespacho.creadoEn).format('YYYY-MM-DD')
@@ -1285,7 +1289,7 @@ const ComprobantesInformales = () => {
                             {/* Despacho: NV/ticket/etc. sin seguimiento → "Coordinar envío" (crea el
                                 seguimiento y abre el modal); con seguimiento → editarlo aquí mismo y,
                                 si ya está completo, verlo en el Panel de ventas. */}
-                            {TIPOS_ENVIABLES.has(String(item?.tipoDoc)) && row.estadoEnvioSunat !== 'ANULADO' && (
+                            {TIPOS_ENVIABLES.has(String(item?.tipoDoc)) && row.estadoEnvioSunat !== 'ANULADO' && !(sinPaneles && item.envioDespacho?.id) && (
                                 <>
                                     <div className="border-t border-gray-100 dark:border-slate-700 my-1" />
                                     <button type="button" onClick={() => { handleCloseMenu(); void coordinarEnvio(item); }}
@@ -1293,7 +1297,7 @@ const ComprobantesInformales = () => {
                                         <Icon icon="solar:delivery-bold-duotone" width={16} height={16} />
                                         <span>{item.envioDespacho?.id ? 'Editar despacho' : 'Coordinar envío'}</span>
                                     </button>
-                                    {row.despachoCompleto && (
+                                    {row.despachoCompleto && !sinPaneles && (
                                         <button type="button" onClick={() => { navigate(`/administrador/ventas?fecha=${row.despachoFecha}&comprobanteId=${row.id}`); handleCloseMenu(); }}
                                             className="w-full flex items-center gap-2 px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950/30">
                                             <Icon icon="solar:map-point-wave-bold-duotone" width={16} height={16} />

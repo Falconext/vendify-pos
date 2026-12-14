@@ -134,7 +134,8 @@ describe('Reporte de envíos · la entrada tiene que ser alcanzable', () => {
 
         const app = leer('../../../../App.tsx');
         expect(app).toContain('PanelVentasView');
-        expect(app).toMatch(/element=\{<PanelVentasView\s*\/>\}/);
+        // Puede ir envuelto en SinPanelesRoute (restricción de asesor).
+        expect(app).toMatch(/element=\{(<SinPanelesRoute>)?<PanelVentasView\s*\/>(<\/SinPanelesRoute>)?\}/);
     });
 
     it('la entrada no vive SOLO en un componente que el router no renderiza', () => {

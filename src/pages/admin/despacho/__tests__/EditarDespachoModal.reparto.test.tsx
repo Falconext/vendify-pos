@@ -20,6 +20,8 @@ const getMock = jest.fn((url: string) => {
 });
 jest.mock('@/utils/apiClient', () => ({ __esModule: true, default: { get: (u: string) => getMock(u), put: (u: string, b: any) => putMock(u, b), post: jest.fn() } }));
 jest.mock('@/zustand/alert', () => ({ __esModule: true, default: () => ({ alert: jest.fn() }) }));
+// El modal lee las restricciones de asesor del usuario en sesión.
+jest.mock('@/zustand/auth', () => ({ useAuthStore: (sel?: any) => { const st = { auth: { rol: 'ADMIN_EMPRESA' } }; return sel ? sel(st) : st; } }));
 jest.mock('@/zustand/repartidores', () => ({ useRepartidoresStore: () => ({ repartidores: [{ id: 7, nombre: 'PEDRO MOTO', celular: '999', sede: null }], fetchRepartidores: () => Promise.resolve() }) }));
 const getUbigeos = jest.fn();
 jest.mock('@/zustand/extentions', () => ({ useExtentionsStore: () => ({ ubigeos: [

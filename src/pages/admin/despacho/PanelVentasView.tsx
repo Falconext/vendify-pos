@@ -47,6 +47,7 @@ import ModalEnviarWhatsApp from '@/pages/admin/facturacion/ModalEnviarWhatsApp';
 import ModalRegistrarPago from '@/pages/admin/facturacion/ModalRegistrarPago';
 import ModalHistorialPagos from '@/pages/admin/facturacion/ModalHistorialPagos';
 import ClaveRetiroCelda from './ClaveRetiroCelda';
+import { ocultaCodigosCourier } from '@/utils/asesorComercial';
 import ModalDetalleCuenta from '@/pages/admin/facturacion/ModalDetalleCuenta';
 import TableActionMenu from '@/components/TableActionMenu';
 import { etiquetaMedioPago, lineasPagoMixto } from '@/utils/pagoMixto';
@@ -347,7 +348,11 @@ export default function PanelVentasView() {
     };
     // Fila cuyo popover "ver más productos" está abierto (key = `${tipo}-${id}`).
     const [prodPopover, setProdPopover] = useState<string | null>(null);
-    const col = (key: string) => visibleCols[key] !== false;
+    // Usuarios → "Ocultar datos del courier": la clave de retiro no es una
+    // columna para ese usuario.
+    const authCourier = useAuthStore((st) => st.auth);
+    const sinClaveCourier = ocultaCodigosCourier(authCourier as any);
+    const col = (key: string) => !(key === 'clave' && sinClaveCourier) && visibleCols[key] !== false;
     const toggleCol = (key: string) => {
         setVisibleCols((prev) => {
             const next = { ...prev, [key]: prev[key] === false };

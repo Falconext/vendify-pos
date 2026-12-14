@@ -58,6 +58,11 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
     subModuloIds: [],
     puedeAnularComprobantes: false,
     bloquearDescuentos: false,
+    ocultarCodigosCourier: false,
+    ocultarPedidosConvertidos: false,
+    exigirNroOperacion: false,
+    sinPanelesDespacho: false,
+    sinFechaRetroactiva: false,
     soloImagenesProductos: false,
   });
 
@@ -95,6 +100,11 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
         comisionGlobalVenta: user.comisionGlobalVenta || undefined,
         puedeAnularComprobantes: user.puedeAnularComprobantes ?? false,
         bloquearDescuentos: user.bloquearDescuentos ?? false,
+        ocultarCodigosCourier: user.ocultarCodigosCourier ?? false,
+        ocultarPedidosConvertidos: user.ocultarPedidosConvertidos ?? false,
+        exigirNroOperacion: user.exigirNroOperacion ?? false,
+        sinPanelesDespacho: user.sinPanelesDespacho ?? false,
+        sinFechaRetroactiva: user.sinFechaRetroactiva ?? false,
         soloImagenesProductos: user.soloImagenesProductos ?? false,
       });
     } else {
@@ -114,6 +124,11 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
         comisionGlobalVenta: undefined,
         puedeAnularComprobantes: false,
         bloquearDescuentos: false,
+        ocultarCodigosCourier: false,
+        ocultarPedidosConvertidos: false,
+        exigirNroOperacion: false,
+        sinPanelesDespacho: false,
+        sinFechaRetroactiva: false,
         soloImagenesProductos: false,
       });
     }
@@ -190,6 +205,11 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
   // el administrador puede).
   const PERMISOS_AVANZADOS: { key: keyof IFormUsuario; icon: string; label: string; descripcion: string; soloAdmin?: boolean }[] = [
     { key: 'bloquearDescuentos', icon: 'solar:tag-price-bold-duotone', label: 'No permitir dar descuentos', descripcion: 'No podrá aplicar descuentos por producto ni al total de la venta o cotización.' },
+    { key: 'ocultarCodigosCourier', icon: 'solar:eye-closed-bold-duotone', label: 'Ocultar datos del courier', descripcion: 'No verá la clave de retiro, el número de orden ni el tipo de paquete del envío (Shalom, Olva…). Los maneja el administrador.', soloAdmin: true },
+    { key: 'ocultarPedidosConvertidos', icon: 'solar:document-text-bold-duotone', label: 'Ocultar pedidos ya convertidos', descripcion: 'Cuando el pedido ya se convirtió por completo en nota de venta, solo verá la nota de venta, no las dos.', soloAdmin: true },
+    { key: 'exigirNroOperacion', icon: 'solar:card-recive-bold-duotone', label: 'Exigir N° de operación en adelantos', descripcion: 'Cada adelanto o pago que no sea en efectivo (Yape, Plin, transferencia…) tendrá que llevar su número de operación.', soloAdmin: true },
+    { key: 'sinPanelesDespacho', icon: 'solar:widget-5-bold-duotone', label: 'Sin paneles de venta y despacho', descripcion: 'No verá el Panel de ventas, el Panel de despacho, Couriers ni guías de remisión, ni podrá editar un despacho. Se dedica a vender y registrar pedidos.', soloAdmin: true },
+    { key: 'sinFechaRetroactiva', icon: 'solar:calendar-mark-bold-duotone', label: 'Sin fechas pasadas', descripcion: 'Emitirá siempre con la fecha de hoy: no podrá elegir días anteriores.', soloAdmin: true },
     { key: 'puedeAnularComprobantes', icon: 'solar:shield-check-bold-duotone', label: 'Permitir anular/eliminar comprobantes', descripcion: 'Por defecto solo el administrador puede anular o eliminar una venta/nota de venta. Activa esto para que este usuario también pueda.', soloAdmin: true },
     { key: 'soloImagenesProductos', icon: 'solar:gallery-edit-bold-duotone', label: 'Solo gestionar fotos de productos', descripcion: 'Solo entrará a la lista de productos, sin precios ni costos, y al editar solo verá las fotos: subir, cambiar u ordenar. No podrá tocar datos ni entrar a ningún otro módulo.', soloAdmin: true },
   ];

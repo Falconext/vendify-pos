@@ -1,4 +1,5 @@
 import { Icon } from "@iconify/react";
+import { useRestriccionesAsesor } from '@/utils/asesorComercial';
 import { useState, useEffect } from "react";
 import { Calendar } from "@/components/Date";
 import Select from "@/components/Select";
@@ -83,6 +84,9 @@ export interface NotasDelEnvio {
 }
 
 export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIncluidas }: { comprobanteId: number; onClose: () => void; onSuccess: () => void; notasIncluidas?: NotasDelEnvio | null }) {
+    // Usuarios → "Ocultar datos del courier": no ve la clave de retiro, el N° de
+    // orden ni el tipo de paquete.
+    const { ocultarCodigos } = useRestriccionesAsesor();
     const [envioData, setEnvioData] = useState<any>({
         transportista: '',
         codigoGuia: '',
@@ -509,7 +513,7 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                                     </Field>
                                 </div>
                                 {/* N° Orden + Tipo paquetería */}
-                                <div className="grid grid-cols-2 gap-3">
+                                {!ocultarCodigos && <div className="grid grid-cols-2 gap-3">
                                     <Field label="N° Orden courier">
                                         <input type="text" value={envioData.nroOrden}
                                             onChange={e => set('nroOrden', e.target.value)}
@@ -520,7 +524,7 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                                             onChange={e => set('tipoMercaderia', e.target.value)}
                                             placeholder="Ej: Caja, Sobre, Frágil..." className={inp} />
                                     </Field>
-                                </div>
+                                </div>}
                                 {/* Tamaño del paquete: Shalom calcula el flete con esto
                                     y lo exige para registrar la guía. */}
                                 <Field label="Tamaño del paquete (define el flete)">
@@ -644,7 +648,7 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                                         className={inp}
                                     />
                                 </Field>
-                                <Field label="Clave de retiro (se la mandas al cliente)">
+                                {!ocultarCodigos && <Field label="Clave de retiro (se la mandas al cliente)">
                                     <input
                                         type="text"
                                         inputMode="numeric"
@@ -656,7 +660,7 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                                         className={inp}
                                         data-testid="olva-clave-retiro"
                                     />
-                                </Field>
+                                </Field>}
                                 {confirmarOtraGuiaOlva ? (
                                     // Regenerar crea otra guía real y Olva no deja anular la anterior por API.
                                     <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-900/60 dark:bg-amber-900/20" data-testid="olva-confirmar-otra-guia">
@@ -845,11 +849,11 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                                     set('fechaEstimada', parsed.isValid() ? parsed.format('YYYY-MM-DD') : '');
                                 }}
                             />
-                            <Field label="N° Orden courier">
+                            {!ocultarCodigos && <Field label="N° Orden courier">
                                 <input type="text" value={envioData.nroOrden}
                                     onChange={e => set('nroOrden', e.target.value)}
                                     placeholder="Número de orden" className={inp} />
-                            </Field>
+                            </Field>}
                         </>)}
                     </div>
 
