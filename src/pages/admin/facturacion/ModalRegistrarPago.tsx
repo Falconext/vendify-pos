@@ -7,11 +7,17 @@ import { useUsersStore } from '@/zustand/users';
 import { useCuentasBancariasStore } from '@/zustand/cuentasBancarias';
 import PaymentReceipt from '@/components/PaymentReceipt';
 import { AVISO_OPERACION, medioConOperacion, operacionReal, useRestriccionesAsesor } from '@/utils/asesorComercial';
+import { Calendar } from '@/components/Date';
+import { diaLima, hoyLima } from '@/utils/fechaLima';
 import { cuentaVinculadaA, medioExtra, mediosExtraDeEmpresa, type MedioPagoExtra } from '@/utils/mediosPago';
 
 // Mismo estilo de inputs que "Coordinar envío" (EditarDespachoModal).
 const inp = "w-full h-10 px-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-400/30 focus:border-indigo-400 transition-all placeholder:text-slate-400";
 const lbl = "block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5";
+
+// El Calendar del proyecto trabaja en DD/MM/YYYY; el servidor recibe YYYY-MM-DD.
+const aDdMmAaaa = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+const aIso = (ddmmaaaa: string) => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(ddmmaaaa || ''); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
 
 // Tiles de medio de pago con los mismos logos que el POS.
 const MEDIOS_PAGO = [
@@ -47,6 +53,9 @@ const ModalRegistrarPago = ({ comprobante, onClose, onSuccess }: ModalRegistrarP
     const [cuentaBancariaId, setCuentaBancariaId] = useState<number | null>(null);
     const [observacion, setObservacion] = useState('');
     const [referencia, setReferencia] = useState('');
+    // Día en que se cobró: se anota a veces días después (WAWABB, 04-12) y con
+    // la fecha de hoy caía en la caja y los reportes de otro día.
+    const [fechaPago, setFechaPago] = useState(hoyLima());
     const [dirigidoA, setDirigidoA] = useState('');
     const [vendedorId, setVendedorId] = useState<number | null>(null);
     const [comprobanteFile, setComprobanteFile] = useState<File | null>(null);
@@ -153,6 +162,7 @@ const ModalRegistrarPago = ({ comprobante, onClose, onSuccess }: ModalRegistrarP
             cuentaBancariaId: requiereBanco ? (cuentaBancariaId ?? undefined) : undefined,
             observacion: observacion || undefined,
             referencia: referencia || undefined,
+            fecha: fechaPago,
             dirigidoA: cobranzaCampo ? (dirigidoA || undefined) : undefined,
             vendedorId: cobranzaCampo ? (vendedorId ?? undefined) : undefined,
             vendedorNombre,
@@ -230,7 +240,17 @@ const ModalRegistrarPago = ({ comprobante, onClose, onSuccess }: ModalRegistrarP
     const pctDespues = totalComprobante > 0 ? Math.min(100, Math.round(((totalComprobante - nuevoSaldo) / totalComprobante) * 100)) : 0;
     const numero = `${comprobante?.serie || ''}-${String(comprobante?.correlativo ?? '').padStart(8, '0')}`;
     const montoInvalido = montoNum > saldoActual;
-    const puedeRegistrar = !loading && !subiendoComprobante && montoNum > 0 && !montoInvalido;
+    const hoy = hoyLima();
+    const emision = diaLima(comprobante?.fechaEmision);
+    const errorFecha = !fechaPago
+        ? 'Elige la fecha del pago.'
+        : fechaPago > hoy
+          ? 'La fecha no puede ser posterior a hoy.'
+          : emision && fechaPago < emision
+            ? `No puede ser anterior a la emisión (${aDdMmAaaa(emision)}).`
+            : '';
+    const pagoAtrasado = !errorFecha && fechaPago < hoy;
+    const puedeRegistrar = !loading && !subiendoComprobante && montoNum > 0 && !montoInvalido && !errorFecha;
     const setMontoLimpio = (v: string) => { setMonto(v); setError(''); };
 
     const content = (
@@ -375,8 +395,18 @@ const ModalRegistrarPago = ({ comprobante, onClose, onSuccess }: ModalRegistrarP
                         </div>
                     )}
 
-                    {/* Referencia + Observación */}
+                    {/* Fecha del pago + Referencia + Observación */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div data-testid="fecha-pago">
+                            <Calendar text="Fecha del pago" name="fechaPago" portal value={aDdMmAaaa(fechaPago)} onChange={(d: string) => { setFechaPago(aIso(d)); setError(''); }} />
+                            {errorFecha ? (
+                                <p className="mt-1 text-[11px] font-semibold text-rose-600">{errorFecha}</p>
+                            ) : pagoAtrasado ? (
+                                <p className="mt-1 text-[11px] text-slate-500">
+                                    Queda como cobrado el {aDdMmAaaa(fechaPago)}{medioPago === 'EFECTIVO' ? ': cuenta en la caja de ese día, no en la de hoy.' : '.'}
+                                </p>
+                            ) : null}
+                        </div>
                         <div>
                             <label className={lbl}>{pideReferencia ? 'N° de operación' : <>Referencia <span className="normal-case font-medium text-slate-400">(opcional)</span></>}</label>
                             <div className="relative">
@@ -385,7 +415,7 @@ const ModalRegistrarPago = ({ comprobante, onClose, onSuccess }: ModalRegistrarP
                                     placeholder="N° operación, voucher…" className={inp + ' pl-9'} data-testid="input-referencia" />
                             </div>
                         </div>
-                        <div>
+                        <div className="sm:col-span-2">
                             <label className={lbl}>Observación <span className="normal-case font-medium text-slate-400">(opcional)</span></label>
                             <input type="text" value={observacion} onChange={(e) => setObservacion(e.target.value)}
                                 placeholder="Notas adicionales" className={inp} data-testid="input-observacion" />
