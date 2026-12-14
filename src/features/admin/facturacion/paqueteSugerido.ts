@@ -152,7 +152,7 @@ export function avisoExcedeShalom(paquete: PaqueteSugerido | null | undefined): 
     if (!paquete?.excedeShalom) return '';
     const peso = num(paquete.pesoKg) ? `Pesa ${sinCeros(num(paquete.pesoKg))} kg y ` : '';
     return `${peso}no entra en ningún paquete de Shalom (el más grande, L, es hasta ${PAQUETE_L_SHALOM.pesoMaxKg} kg y ${PAQUETE_L_SHALOM.medidas}). `
-        + 'En Shalom va como "Otra medida" con su peso y medidas: Krezka no la puede registrar sola, regístrala en Shalom Pro o divide el envío en varios paquetes.';
+        + 'Va como "Otra medida": en Tamaño del paquete elige OTRA MEDIDA y completa el largo, ancho y alto para generar la guía.';
 }
 
 /**

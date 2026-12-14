@@ -95,6 +95,19 @@ export interface ShalomProducto {
 }
 
 /** Tarifa por tamaño para una ruta (GET /shalom/tarifa?destinoId=). */
+/** Hasta qué recibe/envía una agencia, según Shalom (Mathyu, 03-12). */
+export interface LimiteAgencia {
+    label: string | null;
+    maxPackage: string | null;
+    maxWeightKg: number | null;
+    maxVolumeM3: number | null;
+}
+
+export interface LimitesRuta {
+    destino: { nombre: string; limiteRecibe: LimiteAgencia | null } | null;
+    origen: { nombre: string; limiteEnvia: LimiteAgencia | null } | null;
+}
+
 export interface ShalomTarifa {
     origen: number;
     destino: number;
@@ -133,6 +146,14 @@ export const shalomService = {
         unwrap(await api.delete('/shalom/instancia')),
 
     pendientes: async (): Promise<any> => unwrap(await api.get('/shalom/pendientes')),
+
+    /** Hasta qué tamaño/peso recibe la agencia de destino (no gasta consultas). */
+    limitesRuta: async (destinoId: string | number): Promise<LimitesRuta> =>
+        unwrap(await api.get('/shalom/limites-ruta', { params: { destinoId } })),
+
+    /** Flete de "Otra medida" para la ruta. Cuesta una consulta en Mathyu: solo a pedido. */
+    cotizarOtraMedida: async (payload: { destinoId: string | number; pesoKg: number; largoCm: number; anchoCm: number; altoCm: number }): Promise<{ precio: number | null; moneda: string }> =>
+        unwrap(await api.post('/shalom/cotizar-otra-medida', payload, { timeout: 90_000 })),
 
     /** Genera la guía en Shalom Pro desde el despacho de un comprobante. */
     // Crear la guía tarda más que el timeout general (12 s): el proveedor abre

@@ -380,6 +380,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                             value={envioData.shalomTipoProducto}
                                             onChange={(v: number | undefined) => set('shalomTipoProducto', v)}
                                             destinoId={envioData.shalomAgenciaDestinoId || null}
+                                            medidas={{ pesoKg: envioData.pesoKg, largoCm: envioData.largoCm, anchoCm: envioData.anchoCm, altoCm: envioData.altoCm }}
                                         />
                                     </Field>
                                 </div>
@@ -399,7 +400,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                         <input type="number" min={0} step={0.1} value={envioData.altoCm || ''} onChange={e => set('altoCm', Number(e.target.value) || 0)} placeholder="0" className={inp} />
                                     </Field>
                                 </div>}
-                                <PaqueteSugeridoNota paquete={paqueteSugerido} esShalom />
+                                <PaqueteSugeridoNota paquete={paqueteSugerido} esShalom tamanoElegido={envioData.shalomTipoProducto} />
 
                                 {/* Fecha + monto COD */}
                                 <div className={`grid gap-3 ${envioData.transportista === 'SHALOM_COD' ? 'grid-cols-2' : 'grid-cols-1'}`}>

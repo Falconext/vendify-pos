@@ -721,6 +721,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                         destinoId={envioData.shalomAgenciaDestinoId || null}
                                         onProductos={(p) => setProductosShalom(Array.isArray(p) ? p : [])}
                                         disabled={tamanoFijo}
+                                        medidas={{ pesoKg: envioData.pesoKg, largoCm: envioData.largoCm, anchoCm: envioData.anchoCm, altoCm: envioData.altoCm }}
                                     />
                                 </Field>
                                 {/* Peso y medidas: salen de "Datos para envío" de los productos; se pueden cambiar. */}
@@ -738,7 +739,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                         <input type="number" min={0} step={0.1} value={envioData.altoCm || ''} onChange={e => set('altoCm', Number(e.target.value) || 0)} placeholder="0" className={inp} />
                                     </Field>
                                 </div>}
-                                <PaqueteSugeridoNota paquete={paqueteSugerido} esShalom />
+                                <PaqueteSugeridoNota paquete={paqueteSugerido} esShalom tamanoElegido={envioData.shalomTipoProducto} />
                                 <Field label="Sale de (agencia Shalom de origen)">
                                     <ShalomAgenciaSelect
                                         value={origenGuia?.nombre ?? ''}
