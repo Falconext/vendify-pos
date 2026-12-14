@@ -78,7 +78,8 @@ import ComprasIndex from './pages/admin/compras/Index'
 import ProveedoresPage from './pages/admin/compras/Proveedores'
 import OrdenesCompraPage from './pages/admin/compras/OrdenesCompra'
 import DolarMargenesPage from './features/admin/compras/dolar-margenes/DolarMargenesView'
-import GuiaRemision from './pages/admin/guia-remision/GuiaRemision'
+// Con la pestaña "Recibidas" (fotos de las guías que entregan los clientes) si el plan la trae.
+import GuiaRemision from './pages/admin/guia-remision/GuiasRemisionConPestanas'
 import LibroVentas from './pages/admin/sire/LibroVentas'
 import LibroCompras from './pages/admin/sire/LibroCompras'
 import AdminResellers from './pages/admin/sistema/Resellers'
@@ -104,7 +105,6 @@ import ReservasPage from './pages/admin/reservas/ReservasPage'
 import VehiculosPage from './pages/admin/vehiculos/Vehiculos'
 import ContratosVehicularesPage from './pages/admin/vehiculos/ContratosVehiculares'
 import DashboardPreviewPage from './features/admin/dashboard-preview/DashboardPreviewPage'
-import GuiasRecibidasPage from './pages/admin/guias-recibidas/GuiasRecibidasPage'
 
 import PorTienda from './components/tienda/PorTienda'
 
@@ -165,8 +165,6 @@ function App() {
           <Route path="compras/dolar-margenes" element={<DolarMargenesPage />} />
           <Route path="guia-remision" element={<SinPanelesRoute><GuiaRemision /></SinPanelesRoute>} />
           <Route path="facturacion/guia-remision" element={<SinPanelesRoute><GuiaRemision /></SinPanelesRoute>} />
-          {/* Guías que entregan los clientes con su equipo (servicio técnico): solo se archivan con su foto. */}
-          <Route path="facturacion/guias-recibidas" element={<GuiasRecibidasPage />} />
           <Route path="contabilidad" element={<Navigate to="/administrador/contabilidad/reporte" replace />} />
           <Route path="contabilidad/reporte" element={<ReporteContabilidad />} />
           <Route path="contabilidad/reporte-informales" element={<ReporteInformales />} />
