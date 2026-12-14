@@ -148,13 +148,15 @@ export default function ModalDetalleComprobante({ comprobanteId, isOpen, onClose
     const [envio, setEnvio] = useState<any>(null);
     const [loading, setLoading] = useState(false);
 
-    // ── Cobranza en campo: reasignar vendedor de campo (retroactivo) ──
+    // ── Reasignar el vendedor de una venta ya emitida (retroactivo) ──
+    // El administrador puede en cualquier negocio; la encargada solo con cobranza en campo.
     const cobranzaCampo = Boolean((auth as any)?.empresa?.cobranzaCampo);
+    const puedeCambiarVendedor = cobranzaCampo || auth?.rol === 'ADMIN_EMPRESA' || auth?.rol === 'ADMIN_SISTEMA';
     const { usuarios, getAllUsers } = useUsersStore();
     const [guardandoVendedorCampo, setGuardandoVendedorCampo] = useState(false);
     useEffect(() => {
-        if (isOpen && cobranzaCampo) getAllUsers({ page: 1, limit: 100 });
-    }, [isOpen, cobranzaCampo]); // eslint-disable-line react-hooks/exhaustive-deps
+        if (isOpen && puedeCambiarVendedor) getAllUsers({ page: 1, limit: 100 });
+    }, [isOpen, puedeCambiarVendedor]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const guardarVendedorCampo = async (vendedorCampoId: number | null) => {
         if (!comprobante?.id) return;
@@ -165,12 +167,9 @@ export default function ModalDetalleComprobante({ comprobanteId, isOpen, onClose
         const nombre = usuarios.find((u: any) => u.id === vendedorCampoId)?.nombre ?? null;
         setGuardandoVendedorCampo(true);
         try {
-            await patch(`comprobante/${comprobante.id}/vendedor-campo`, {
-                vendedorCampoId,
-                vendedorCampoNombre: nombre,
-            });
+            await patch(`comprobante/${comprobante.id}/vendedor-campo`, { vendedorCampoId });
             setComprobante((prev: any) => prev ? { ...prev, vendedorCampoId, vendedorCampoNombre: nombre } : prev);
-            alert('Vendedor de campo actualizado', 'success');
+            alert('Vendedor actualizado', 'success');
             onUpdated?.();
         } catch (e: any) {
             alert(e?.message || 'No se pudo actualizar el vendedor', 'error');
@@ -414,13 +413,13 @@ export default function ModalDetalleComprobante({ comprobanteId, isOpen, onClose
                         </div>
                     </div>
 
-                    {/* ── Cobranza en campo: reasignar vendedor de campo ── */}
-                    {cobranzaCampo && (
+                    {/* ── Reasignar el vendedor ── */}
+                    {puedeCambiarVendedor && (
                         <div className="px-5 pb-4">
                             <div className="rounded-xl border border-violet-100 bg-violet-50/50 p-3 dark:border-violet-900/30 dark:bg-violet-900/10">
                                 <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-300">
                                     <Icon icon="solar:user-hand-up-bold-duotone" width={13} />
-                                    Vendedor de campo
+                                    {cobranzaCampo ? 'Vendedor de campo' : 'Vendedor'}
                                 </p>
                                 <Select
                                     error=""
