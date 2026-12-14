@@ -751,12 +751,14 @@ const simboloPreview = vm.monedaSimbolo || 'S/';
                         ? 'bg-gray-400 cursor-not-allowed'
                         : !hayProductos
                             ? 'bg-gray-400 cursor-not-allowed'
+                        : vm.isEditNotaVenta && !vm.isQuotationRoute
+                            ? 'bg-amber-600 shadow-sm border border-amber-700'
                         : 'btn-accent shadow-sm border border-violet-700'
                         }`}
                     title={!hayProductos ? 'Agrega productos antes de continuar' : undefined}
                 >
                     <Icon icon={vm.isQuotationRoute ? (vm.isEditMode ? "solar:pen-bold" : "solar:diskette-bold") : "solar:card-send-bold"} className="text-lg text-white" />
-                    <span className="text-white">{vm.isQuotationRoute ? (vm.isEditMode ? "ACTUALIZAR" : "GUARDAR") : esNotaCredito ? "EMITIR NOTA DE CRÉDITO" : vm.isEditNotaVenta && !vm.editaHaciaFormal ? "ACTUALIZAR PAGO" : "CONTINUAR PAGO"}</span>
+                    <span className="text-white">{vm.isQuotationRoute ? (vm.isEditMode ? "ACTUALIZAR" : "GUARDAR") : esNotaCredito ? "EMITIR NOTA DE CRÉDITO" : vm.isEditNotaVenta && !vm.editaHaciaFormal ? `ACTUALIZAR ${vm.notaEnEdicion?.numero || "PAGO"}` : "CONTINUAR PAGO"}</span>
                 </button>
             </div>
 
@@ -1157,10 +1159,10 @@ const simboloPreview = vm.monedaSimbolo || 'S/';
                                 onClick={() => vm.addInvoiceReceipt()}
                                 disabled={emitirBloqueado}
                                 title={vm.cpeRequeridoPorMedioPago ? 'Cambia a Boleta o Factura para emitir' : 'Atajo: Enter'}
-                                className={`px-6 py-2.5 rounded-xl text-sm font-bold text-white flex items-center gap-2 transition-all ${emitirBloqueado ? 'bg-gray-400 cursor-not-allowed' : 'btn-accent shadow-lg shadow-black/20'}`}
+                                className={`px-6 py-2.5 rounded-xl text-sm font-bold text-white flex items-center gap-2 transition-all ${emitirBloqueado ? 'bg-gray-400 cursor-not-allowed' : vm.isEditNotaVenta ? 'bg-amber-600 hover:bg-amber-700 shadow-lg shadow-amber-500/30' : 'btn-accent shadow-lg shadow-black/20'}`}
                             >
                                 <Icon icon={vm.isEditMode && !vm.editaHaciaFormal ? "solar:pen-bold" : "solar:printer-minimalistic-bold"} width={18} />
-                                {vm.isEditMode && !vm.editaHaciaFormal ? 'ACTUALIZAR' : 'EMITIR'}
+                                {vm.isEditMode && !vm.editaHaciaFormal ? `ACTUALIZAR ${vm.notaEnEdicion?.numero || ''}`.trim() : 'EMITIR'}
                                 <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-white/20 text-white/90">Enter ↵</kbd>
                             </button>
                         </div>

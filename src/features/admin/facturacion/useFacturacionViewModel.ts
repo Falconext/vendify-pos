@@ -1,3 +1,4 @@
+import { lineasDelCarrito, type NotaEnEdicion } from './utils/notaEnEdicion';
 import { ChangeEvent, useEffect, useState, useMemo, useRef } from "react";
 import { etiquetaMedio, MEDIOS_PAGO_EXTRA, medioExtra, METODOS_BASE } from '@/utils/mediosPago';
 import { armarPagoEdicion, calcularCobro, pagoPrevioDeNota, type PagoPrevio } from './utils/cobroEdicion';
@@ -622,6 +623,15 @@ export const useFacturacionViewModel = () => {
     const [isEditMode, setIsEditMode] = useState(false);
     const [editQuotationId, setEditQuotationId] = useState<number | null>(null);
     const [editNotaVentaId, setEditNotaVentaId] = useState<number | null>(null);
+    // La nota que se está editando (número, fecha y productos originales): el POS
+    // la muestra arriba y pide confirmar antes de ACTUALIZAR (DEMENVER NV01-13043).
+    const [notaEnEdicion, setNotaEnEdicion] = useState<NotaEnEdicion | null>(null);
+    const [confirmarEdicionAbierto, setConfirmarEdicionAbierto] = useState(false);
+    const edicionConfirmadaRef = useRef(false);
+    // Navegación en la que se entró a editar. Si el POS cambia de navegación sin
+    // venir de "Editar comprobante" (p. ej. "Crear comprobantes" del menú), se
+    // sale de la edición: antes seguía editando la nota con otra cara.
+    const llaveEdicionRef = useRef<string | null>(null);
     const [showFreeQuoteItemForm, setShowFreeQuoteItemForm] = useState(false);
     const [freeQuoteItem, setFreeQuoteItem] = useState(() => crearEstadoItemLibre(auth?.empresa as any));
     // Anticipos previos a regularizar/descontar en esta factura (referencia a
@@ -1233,6 +1243,12 @@ export const useFacturacionViewModel = () => {
             if (state.isEditNV && state.notaVentaId) {
                 setIsEditMode(true);
                 setEditNotaVentaId(Number(state.notaVentaId));
+                llaveEdicionRef.current = location.key;
+                setNotaEnEdicion(state.notaEnEdicion ?? {
+                    id: Number(state.notaVentaId), numero: '', fechaEmision: null,
+                    total: Number(state.notaDeVentaData?.mtoImpVenta || 0),
+                    lineas: lineasDelCarrito(productosGuardados || []),
+                });
             }
 
             // Precarga del COBRO y las condiciones de la nota. Aplica tanto al
@@ -2864,6 +2880,14 @@ export const useFacturacionViewModel = () => {
     const ventaPendienteRef = useRef<{ firma: string; clave: string } | null>(null);
     const addInvoiceReceipt = async () => {
         if (emitiendoRef.current) return;
+        // Editar una nota ya emitida reemplaza esa venta: lo que tenía vuelve al
+        // stock y lo cobrado se descuenta del cobro nuevo. Antes de hacerlo se
+        // muestra qué nota es y qué cambia; ahí también se puede pasar a venta nueva.
+        if (isEditMode && editNotaVentaId != null && productsInvoice.length > 0 && !edicionConfirmadaRef.current) {
+            setConfirmarEdicionAbierto(true);
+            return;
+        }
+        edicionConfirmadaRef.current = false;
         emitiendoRef.current = true;
         try {
             return await emitirComprobante();
@@ -3240,7 +3264,7 @@ export const useFacturacionViewModel = () => {
             if (r.serie != null && r.correlativo != null) {
                 // `s3PdfUrl` y `fechaEmision` alimentan el QR de SUNAT del ticket:
                 // con el PDF ya disponible el QR lleva el enlace en vez de la cadena.
-                setEmittedDataReceipt({ ...dataReceipt, serie: r.serie, correlativo: r.correlativo, id: r.id ?? dataReceipt?.id ?? null, total: r.mtoImpVenta ?? totalAdjusted, s3PdfUrl: r.s3PdfUrl ?? null, fechaEmision: r.fechaEmision ?? null });
+                setEmittedDataReceipt({ ...dataReceipt, serie: r.serie, correlativo: r.correlativo, id: r.id ?? dataReceipt?.id ?? null, total: r.mtoImpVenta ?? totalAdjusted, s3PdfUrl: r.s3PdfUrl ?? null, fechaEmision: r.fechaEmision ?? null, editadoEn: r.editadoEn ?? null });
             }
             // Auto-crear despacho si se completó la coordinación de envío.
             const comprobanteId = r.id ?? dataReceipt?.id ?? null;
@@ -3390,6 +3414,34 @@ export const useFacturacionViewModel = () => {
 
     const [showMobileCart, setShowMobileCart] = useState(false);
 
+    const confirmarEdicion = () => {
+        setConfirmarEdicionAbierto(false);
+        edicionConfirmadaRef.current = true;
+        return addInvoiceReceipt();
+    };
+
+    /**
+     * "No, es otra venta": el carrito que se armó queda como una venta NUEVA y la
+     * nota original no se toca. Se quita todo lo que venía de la nota editada
+     * (lo ya pagado, el saldo, el origen) y el cobro arranca de cero.
+     */
+    const convertirEnVentaNueva = () => {
+        setConfirmarEdicionAbierto(false);
+        edicionConfirmadaRef.current = false;
+        setIsEditMode(false);
+        setEditNotaVentaId(null);
+        setNotaEnEdicion(null);
+        setOrigenComprobanteId(null);
+        setOrigenComprobanteIds(null);
+        setPagoPrevioEdicion(null);
+        setNotaTeniaSaldo(false);
+        setNoCobrarAhora(false);
+        setPay(0);
+        setChange(0);
+        setFormValues((prev: any) => ({ ...prev, vuelto: 0 }));
+        useAlertStore.getState().alert('Listo: ahora es una venta nueva. La nota anterior no se modificó. Revisa el cobro y pulsa EMITIR.', 'info');
+    };
+
     const closeModalResponse = () => {
         setIsOpenModalSuccessInvoice(false);
         setEmittedDataReceipt(null);
@@ -3401,6 +3453,9 @@ export const useFacturacionViewModel = () => {
         // la nota recién editada en vez de crear una.
         setIsEditMode(false);
         setEditNotaVentaId(null);
+        setNotaEnEdicion(null);
+        edicionConfirmadaRef.current = false;
+        llaveEdicionRef.current = null;
         setEditQuotationId(null);
         setOrigenComprobanteId(null);
         setOrigenComprobanteIds(null);
@@ -3477,6 +3532,18 @@ export const useFacturacionViewModel = () => {
         if (sedeActiva?.id) refreshParams.sedeId = sedeActiva.id;
         getAllProducts(refreshParams, () => {}, true);
     };
+
+    // "Crear comprobantes" del menú (u otra navegación al POS sin "Editar
+    // comprobante") mientras se editaba una nota: es una venta nueva. Se limpia
+    // como "Nueva venta"; la nota queda como estaba.
+    useEffect(() => {
+        if (!llaveEdicionRef.current || location.key === llaveEdicionRef.current) return;
+        if ((location.state as any)?.isEditNV) return;
+        llaveEdicionRef.current = null;
+        closeModalResponse();
+        useAlertStore.getState().alert('Saliste de la edición: la nota no se modificó y esta es una venta nueva.', 'info');
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [location.key]);
 
     const componentRef = null; // Will be bound at view layer by useReactToPrint
 
@@ -3692,6 +3759,13 @@ export const useFacturacionViewModel = () => {
         isLoading,
         isEditMode,
         isEditNotaVenta: editNotaVentaId != null,
+        notaEnEdicion, confirmarEdicionAbierto, setConfirmarEdicionAbierto,
+        confirmarEdicion, convertirEnVentaNueva,
+        // "Salir y hacer una venta nueva": deja el POS limpio, como "Nueva venta".
+        salirDeEdicion: () => {
+            closeModalResponse();
+            useAlertStore.getState().alert('Saliste de la edición. La nota no se modificó.', 'info');
+        },
         editNotaVentaId,
         alCorregirMedioPago,
         editaHaciaFormal,

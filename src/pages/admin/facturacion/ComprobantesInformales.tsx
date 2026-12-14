@@ -49,6 +49,7 @@ import { clienteConRuc, motivoNoFacturar, notaDeVentaDataConjunta } from "@/feat
 import ModalEstadoCuentaWhatsApp from "@/features/admin/facturacion/seleccion/ModalEstadoCuentaWhatsApp";
 import EstadoFabricacionOT from "@/features/admin/facturacion/ordenTrabajo/EstadoFabricacionOT";
 import { ESTADOS_FABRICACION } from "@/features/admin/facturacion/ordenTrabajo/estadoFabricacion";
+import { resumenNotaEnEdicion } from "@/features/admin/facturacion/utils/notaEnEdicion";
 import { documentoCorto, envioConjunto, motivoNoCobrar, notaElegidaDe, resumirSeleccion, type NotaElegida } from "@/features/admin/facturacion/seleccion/seleccionNotas";
 import { notaPorSaldo, totalDelSaldo } from "@/features/admin/facturacion/utils/notaPorSaldo";
 
@@ -323,7 +324,8 @@ const ComprobantesInformales = () => {
         ) : <span className="text-slate-300 dark:text-slate-600">—</span>;
         const rowBase: any = {
             id: item?.id,
-            fechaEmisión: moment(item?.fechaEmision).format('DD/MM/YYYY HH:mm:ss'),
+            // Nota editada después de emitirse: la hora es la de la venta original.
+            fechaEmisión: moment(item?.fechaEmision).format('DD/MM/YYYY HH:mm:ss') + (item?.editadoEn ? ` · editada ${moment(item.editadoEn).format('HH:mm')}` : ''),
             sede: item?.sede?.nombre || '-',
             serie: item.serie,
             correlativo: item.correlativo,
@@ -1375,7 +1377,7 @@ const ComprobantesInformales = () => {
                                 <>
                                     <div className="border-t border-slate-100 dark:border-slate-800 my-1" />
                                     <button type="button" onClick={() => {
-                                        navigate('/administrador/facturacion/nuevo', { state: { defaultType: String(item.tipoDoc), fromNotaDeVenta: true, isEditNV: true, notaVentaId: item.id, notaDeVentaData: { cliente: item.cliente, clienteId: item.clienteId, observaciones: item.observaciones, ...datosPagoDeNota(item), productos: (item.detalles || []).map(mapDetalleToInvoiceProduct) } } });
+                                        navigate('/administrador/facturacion/nuevo', { state: { defaultType: String(item.tipoDoc), fromNotaDeVenta: true, isEditNV: true, notaVentaId: item.id, notaEnEdicion: resumenNotaEnEdicion(item), notaDeVentaData: { cliente: item.cliente, clienteId: item.clienteId, observaciones: item.observaciones, ...datosPagoDeNota(item), productos: (item.detalles || []).map(mapDetalleToInvoiceProduct) } } });
                                         handleCloseMenu();
                                     }} className="w-full flex items-center gap-2 px-3 py-2 text-xs text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20">
                                         <Icon icon="mdi:pencil-outline" width={16} height={16} />

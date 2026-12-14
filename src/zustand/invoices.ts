@@ -84,7 +84,7 @@ export interface IInvoicesState {
     verificarSunat: (id: number) => Promise<{ success: boolean, error?: string, estado?: string, conciliado?: boolean, estadoEnvioSunat?: string }>;
     reemitirInvoice: (id: number) => Promise<{ success: boolean, status?: string, estadoEnvioSunat?: string, message?: string, error?: string }>;
     updateQuotation: (id: number, data: any) => Promise<{ success: boolean, error?: string, serie?: string, correlativo?: number, id?: number, mtoImpVenta?: number, isUpdate?: boolean }>;
-    updateNotaVenta: (id: number, data: any) => Promise<{ success: boolean, error?: string, serie?: string, correlativo?: number, id?: number, mtoImpVenta?: number, isUpdate?: boolean }>;
+    updateNotaVenta: (id: number, data: any) => Promise<{ success: boolean, error?: string, serie?: string, correlativo?: number, id?: number, mtoImpVenta?: number, fechaEmision?: string, editadoEn?: string | null, isUpdate?: boolean }>;
     importReference: number
 }
 
@@ -689,6 +689,9 @@ export const useInvoiceStore = create<IInvoicesState>()(devtools((set, _get) => 
                     correlativo: resp.data?.correlativo,
                     id: resp.data?.id,
                     mtoImpVenta: resp.data?.mtoImpVenta,
+                    // El ticket de la edición imprime la emisión original y la hora del cambio.
+                    fechaEmision: resp.data?.fechaEmision,
+                    editadoEn: resp.data?.editadoEn,
                     isUpdate: true,
                 };
             }

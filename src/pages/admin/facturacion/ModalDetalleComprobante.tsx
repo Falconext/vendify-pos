@@ -375,6 +375,11 @@ export default function ModalDetalleComprobante({ comprobanteId, isOpen, onClose
                             </p>
                             <p className="text-xs text-gray-400 mt-1">
                                 {moment(comprobante.fechaEmision).format('DD/MM/YYYY HH:mm')}
+                                {comprobante.editadoEn && (
+                                    <span data-testid="detalle-editada" className="ml-1.5 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                                        Editada {moment(comprobante.editadoEn).format('DD/MM HH:mm')}
+                                    </span>
+                                )}
                             </p>
                         </div>
                         <div className="text-right">

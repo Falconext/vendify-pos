@@ -14,6 +14,7 @@ import ModalClient from "@/features/admin/clients/shared/ModalClient";
 import useAlertStore from "@/zustand/alert";
 import { useClientsStore } from "@/zustand/clients";
 import ModalConfirm from "@/components/ModalConfirm";
+import { ModalConfirmarEdicion } from "@/features/admin/facturacion/components/EdicionNotaAvisos";
 import ComprobantePrintPage from "@/pages/admin/facturacion/comprobanteImprimir";
 import ModalEditLineItem from "@/pages/admin/facturacion/ModalEditLineItem";
 import ModalDetraccion from "@/pages/admin/facturacion/ModalDetraccion";
@@ -250,6 +251,8 @@ export const FacturacionNuevoView = () => {
                 })()
                 : undefined),
         s3PdfUrl: vm.dataReceipt?.s3PdfUrl ?? vm.formValues?.s3PdfUrl ?? null,
+        // Tras editar una nota: la hora del cambio (la de emisión es la original).
+        editadoEn: vm.dataReceipt?.editadoEn ?? null,
         // Envío de la venta: con contraentrega, el saldo se imprime como "Saldo
         // contraentrega" y no como crédito (utils/saldoContraentrega).
         envioDespacho: vm.envioActivo ? { ...((vm.formValues as any)?.envioDespacho || {}), ...vm.envioData } : (vm.formValues as any)?.envioDespacho,
@@ -324,6 +327,7 @@ export const FacturacionNuevoView = () => {
             s3PdfUrl: printFormValues.s3PdfUrl,
             serie: printFormValues.serie,
             correlativo: printFormValues.correlativo,
+            editadoEn: printFormValues.editadoEn,
         },
     };
 
@@ -361,6 +365,8 @@ export const FacturacionNuevoView = () => {
                     retencionData={ticket.retencionData}
                 />
             </div>
+
+            <ModalConfirmarEdicion vm={vm} />
 
             {/* LEFT PANEL */}
             <POSCatalogLayout vm={vm} layout={posLayout} />

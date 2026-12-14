@@ -6,6 +6,8 @@ export type IInvoices = {
   serie: string
   correlativo: number
   fechaEmision: string
+  /** Última edición de la nota desde el POS; la emisión no cambia. */
+  editadoEn?: string | null
   formaPagoTipo: string
   formaPagoMoneda: string
   tipoMoneda: string

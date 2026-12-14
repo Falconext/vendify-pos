@@ -380,6 +380,8 @@ console.log(formValues)
                         {fc('datosCliente').visible && (
                         <div>
                             <p style={{ fontSize: tpx('datosCliente') }}><span className="">FECHA/HORA:</span> {moment(formValues?.fechaEmision).format('DD/MM/YYYY HH:mm:ss')}</p>
+                            {/* Nota editada después de emitirse: arriba la venta original, aquí cuándo se cambió (DEMENVER NV01-13043). */}
+                            {formValues?.editadoEn && <p style={{ fontSize: tpx('datosCliente') }} data-testid="ticket-editada"><span className="">EDITADA:</span> {moment(formValues.editadoEn).format('DD/MM/YYYY HH:mm:ss')}</p>}
                             <p style={{ fontSize: tpx('datosCliente') }}><span className="">RAZON SOCIAL:</span> {selectedClient?.nombre?.toUpperCase() || ''}</p>
                             <p style={{ fontSize: tpx('datosCliente') }}><span className="">NÚMERO DE DOCUMENTO:</span> {selectedClient?.nroDoc || ''}</p>
                             {celularCliente && <p style={{ fontSize: tpx('datosCliente') }} data-testid="ticket-celular-cliente"><span className="">CELULAR:</span> {celularCliente}</p>}
@@ -1089,6 +1091,11 @@ console.log(formValues)
 
                                                 <span className="font-bold">HORA:</span>
                                                 <span>{moment(formValues?.fechaEmision || new Date()).format('h:mm:ss a')}</span>
+
+                                                {formValues?.editadoEn && (<>
+                                                    <span className="font-bold">EDITADA:</span>
+                                                    <span data-testid="a4-editada">{moment(formValues.editadoEn).format('DD/MM/YYYY h:mm:ss a')}</span>
+                                                </>)}
 
                                                 <span className="font-bold">MONEDA:</span>
                                                 <span>SOLES</span>
