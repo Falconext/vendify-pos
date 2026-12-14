@@ -5,7 +5,7 @@ import { useThemeStore } from '@/zustand/theme';
 import { getThemeColor } from '@/utils/themeConfig';
 import apiClient from '@/utils/apiClient';
 import useAlertStore from '@/zustand/alert';
-import { opcionesDeKit, requiereVariante } from './kitOpciones';
+import { etiquetaProductoKit, opcionesDeKit, requiereVariante } from './kitOpciones';
 
 const initialForm = {
     nombre: '', descripcion: '', imagenUrl: '', precioCombo: 0,
@@ -80,7 +80,7 @@ export const useCombosViewModel = () => {
     const getProductOptionLabel = (productoId: number) => {
         const product = buscarEnCatalogo(productoId);
         if (!product) return '';
-        return `${String(product.descripcion || '').toUpperCase()} - S/ ${Number(product.precioUnitario || 0).toFixed(2)}`;
+        return etiquetaProductoKit(product);
     };
 
     const calcularPrecioRegular = () => form.items.reduce((sum, item) => {

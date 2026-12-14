@@ -126,7 +126,7 @@ export const ProductCategoriasExtra: React.FC<Props> = React.memo(({
                         }
                     }}
                     placeholder={lleno ? 'Máximo alcanzado' : elegidas.length ? 'Agregar otra…' : 'Ej. Ofertas, Regalos…'}
-                    className="flex-1 min-w-[120px] bg-transparent text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none py-1"
+                    className="flex-1 min-w-[120px] bg-transparent border-0 shadow-none px-1 text-sm text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-0 py-1"
                 />
             </div>
             {abierto && !lleno && (opciones.length > 0 || (onCreate && termino && !existeExacta)) && (

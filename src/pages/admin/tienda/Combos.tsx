@@ -4,6 +4,7 @@ import { Icon } from '@iconify/react';
 import InputPro from '@/components/InputPro';
 import { Calendar } from '@/components/Date';
 import Select from '@/components/Select';
+import { etiquetaProductoKit } from '@/features/admin/tienda/kitOpciones';
 import {
   InventoryCard,
   InventoryEmptyState,
@@ -165,7 +166,7 @@ export default function CombosAdmin() {
         return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={vm.cerrarModal}>
           <div
-            className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_32px_80px_-24px_rgba(15,23,42,0.45)] dark:border-slate-800 dark:bg-[#0f1523]"
+            className="flex max-h-[95vh] w-full max-w-7xl flex-col overflow-hidden rounded-3xl border border-slate-200/70 bg-white shadow-[0_32px_80px_-24px_rgba(15,23,42,0.45)] dark:border-slate-800 dark:bg-[#0f1523]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Encabezado */}
@@ -184,7 +185,7 @@ export default function CombosAdmin() {
               <button onClick={vm.cerrarModal} className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-white" aria-label="Cerrar"><Icon icon="mdi:close" width={22} /></button>
             </div>
 
-            <div className="grid flex-1 overflow-y-auto lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+            <div className="grid flex-1 overflow-y-auto lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
               {/* Columna izquierda: datos del kit */}
               <div className="space-y-5 border-slate-100 p-6 dark:border-slate-800 lg:border-r">
                 <InputPro name="nombre" isLabel label="Nombre del kit *" value={vm.form.nombre} onChange={(e) => vm.setForm(prev => ({ ...prev, nombre: e.target.value }))} placeholder="Ej: Kit de cervezas" />
@@ -250,7 +251,10 @@ export default function CombosAdmin() {
               <div className="space-y-5 bg-slate-50/60 p-6 dark:bg-slate-900/30">
                 <div>
                   <div className="mb-3 flex items-center justify-between">
-                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">Productos del kit *</p>
+                    <div>
+                      <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">Productos del kit *</p>
+                      <p className="text-xs text-slate-400 dark:text-slate-500">Busca por nombre, código o marca</p>
+                    </div>
                     <button type="button" onClick={vm.agregarProducto} className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-semibold ${t.text} transition-colors hover:bg-white dark:text-indigo-400 dark:hover:bg-slate-800`}>
                       <Icon icon="mdi:plus" width={18} /> Agregar
                     </button>
@@ -268,7 +272,7 @@ export default function CombosAdmin() {
                                 label="Producto"
                                 name={`producto-${index}`}
                                 value={vm.getProductOptionLabel(item.productoId)}
-                                options={vm.opcionesProducto.map((p: any) => ({ id: String(p.id), value: `${String(p.descripcion || '').toUpperCase()} - S/ ${Number(p.precioUnitario).toFixed(2)}` }))}
+                                options={vm.opcionesProducto.map((p: any) => ({ id: String(p.id), value: etiquetaProductoKit(p) }))}
                                 onChange={(id: string) => vm.actualizarItem(index, 'productoId', Number(id))}
                                 placeholder="Seleccionar producto..."
                                 error={undefined}
@@ -290,6 +294,8 @@ export default function CombosAdmin() {
                           )}
                           {prod && (
                             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 pl-1 text-xs text-slate-500 dark:text-slate-400">
+                              {!!prod.codigo && <span data-testid="kit-item-codigo">Cód. {prod.codigo}</span>}
+                              {!!prod.marca?.nombre && <span data-testid="kit-item-marca">Marca {prod.marca.nombre}</span>}
                               <span>Venta {soles(precio)} c/u</span>
                               <span className={costoUnit > 0 ? '' : 'text-amber-600 dark:text-amber-400'}>{costoUnit > 0 ? `Costo ${soles(costoUnit)} c/u` : 'Sin costo cargado'}</span>
                               <span className="ml-auto font-semibold text-slate-700 dark:text-slate-300">{soles(precio * (Number(item.cantidad) || 0))}</span>
