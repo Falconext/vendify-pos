@@ -1,4 +1,5 @@
 import { CLASE_ETIQUETA_PREVENTA, etiquetaPreventaDePedido } from '@/pages/admin/preventas/preventasModelo';
+import FiltrosFechaRapidos from '@/components/FiltrosFechaRapidos';
 import { ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 import Input from "@/components/Input";
 import DataTable from "@/components/Datatable";
@@ -999,6 +1000,7 @@ const ComprobantesInformales = () => {
                             <div className="w-full sm:w-40">
                                 <Calendar text="Hasta" name="fechaFin" value={moment(fechaFin).format('DD/MM/YYYY')} onChange={handleDate} className="admin-date-filter" portal />
                             </div>
+                            <FiltrosFechaRapidos className="w-full" inicio={fechaInicio} fin={fechaFin} onCambiar={(i, f) => { setFechaInicio(i); setFechaFin(f); }} />
                             <div className="w-full sm:w-56">
                                 <Select onChange={handleSelectState} withLabel={false} label="" name="" options={estadosInvoice} defaultValue={estadoLabelActual} value={estadoLabelActual} error="" />
                             </div>

@@ -25,6 +25,7 @@ import { esCaidaCourier } from '@/utils/rastreoPublico';
 import { guardarGreConGuia, leerGreConGuia } from '@/services/guiaDespacho.service';
 import { useAuthStore } from '@/zustand/auth';
 import OtraAgenciaCard, { OTRA_AGENCIA } from '@/features/admin/facturacion/components/OtraAgenciaCard';
+import { tieneOpcionVenta } from '@/utils/opcionesVentaEmpresa';
 import { hasPermission, type IUserPermissions } from '@/utils/permissions';
 import { AVISO_DATOS_COURIER_PROTEGIDOS, esDatosCourierProtegidos } from '@/utils/datosCourierProtegidos';
 import { CamposDomicilio, distritoBorrado, distritoElegido } from './CamposDomicilio';
@@ -303,6 +304,8 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                         formaPagoCobro: payload.formaPagoCobro || '',
                         revisarProducto: !!payload.revisarProducto,
                         sedeOrigenNombre: payload.sedeOrigenNombre || '',
+                        // "Agencias propias": la dirección de la agencia se edita aparte.
+                        ...(tieneOpcionVenta(auth, 'agenciasPropiasActivo') && payload.transportista === OTRA_AGENCIA ? { direccionDestino: payload.direccionDestino || '' } : {}),
                     });
                 }
             } catch (error) {
@@ -384,6 +387,11 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
             // su campo. En agencia, provincia y referencia no aplican.
             direccionDestino: envioData.tipoEnvio === 'DOMICILIO' ? opcional(String(envioData.agenciaDestino ?? '').trim()) : undefined,
             ...(envioData.tipoEnvio === 'DOMICILIO' ? {} : { provincia: undefined, departamento: undefined, referencia: undefined }),
+            // "Agencias propias" (opción de la empresa): por otra agencia se guardan
+            // la dirección, la provincia y la referencia que se escribieron.
+            ...(tieneOpcionVenta(auth, 'agenciasPropiasActivo') && envioData.transportista === OTRA_AGENCIA && envioData.tipoEnvio !== 'DOMICILIO'
+                ? { direccionDestino: opcional(String((envioData as any).direccionDestino ?? '').trim()), provincia: opcional(envioData.provincia), referencia: opcional(envioData.referencia) }
+                : {}),
             sedeOrigenNombre: undefined,
         });
         await enlazarNotas();
@@ -508,6 +516,11 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                 // su campo. En agencia, provincia y referencia no aplican.
                 direccionDestino: envioData.tipoEnvio === 'DOMICILIO' ? opcional(String(envioData.agenciaDestino ?? '').trim()) : undefined,
                 ...(envioData.tipoEnvio === 'DOMICILIO' ? {} : { provincia: undefined, departamento: undefined, referencia: undefined }),
+                // "Agencias propias" (opción de la empresa): por otra agencia se guardan
+                // la dirección, la provincia y la referencia que se escribieron.
+                ...(tieneOpcionVenta(auth, 'agenciasPropiasActivo') && envioData.transportista === OTRA_AGENCIA && envioData.tipoEnvio !== 'DOMICILIO'
+                    ? { direccionDestino: opcional(String((envioData as any).direccionDestino ?? '').trim()), provincia: opcional(envioData.provincia), referencia: opcional(envioData.referencia) }
+                    : {}),
                 // Lo que el negocio le paga al courier por este despacho. Va aparte de
                 // `costoEnvio`, que es lo que cobra al cliente: alimenta el reporte de
                 // gasto de envío por courier.
@@ -984,6 +997,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                         <OtraAgenciaCard
                             agenciaTransporte={envioData.agenciaTransporte ?? ''}
                             claveEnvio={envioData.claveEnvio ?? ''}
+                            envio={envioData}
                             onChange={(campo, valor) => set(campo, valor)}
                             inputClass={inp}
                             Field={Field}

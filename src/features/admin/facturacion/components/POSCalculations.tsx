@@ -19,6 +19,8 @@ import ModalCorregirMedioPago from "@/pages/admin/facturacion/ModalCorregirMedio
 import { useAuthStore } from "@/zustand/auth";
 import { ventaBloqueadaEnSede } from "@/utils/ventaEnSede";
 import { medioExtra, metodosDelPos } from "@/utils/mediosPago";
+import { medioConOperacion } from "@/utils/asesorComercial";
+import VoucherVentaInput from "./VoucherVentaInput";
 
 
 const METODO_LOGOS: Record<string, string> = {
@@ -322,6 +324,7 @@ export const POSCalculations = ({ vm, printFn, handleOpenNewTab, printFormValues
             if (curr.length <= 2) return curr;
             return curr.filter((_: any, i: number) => i !== idx);
         });
+        vm.quitarVoucherMixto?.(idx);
     };
 
     const handleFillRemaining = (idx: number) => {
@@ -995,6 +998,9 @@ const simboloPreview = vm.monedaSimbolo || 'S/';
                                 { ...vm.paymentDetail, method: vm.paymentMethod, amount: cobroObjetivo },
                                 (patch) => vm.setPaymentDetail((curr: PaymentLine) => ({ ...curr, ...patch })),
                             )}
+                            {vm.pideVoucher && medioConOperacion(vm.paymentMethod) && (
+                                <VoucherVentaInput archivo={vm.voucherVenta} onChange={vm.setVoucherVenta} />
+                            )}
                         </div>
                     ) : (
                         /* Modo mixto — múltiples métodos con montos */
@@ -1040,6 +1046,9 @@ const simboloPreview = vm.monedaSimbolo || 'S/';
                                         )}
                                     </div>
                                     {renderPaymentTraceFields(sp, (patch) => updateSplitDetail(idx, patch), true)}
+                                    {vm.pideVoucher && String(sp.method ?? '').trim().toUpperCase() !== 'EFECTIVO' && (
+                                        <VoucherVentaInput archivo={vm.vouchersMixto?.[idx] ?? null} onChange={(f) => vm.setVoucherMixto(idx, f)} testId={`voucher-mixto-${idx}`} />
+                                    )}
                                 </div>
                             ))}
 

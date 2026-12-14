@@ -4,7 +4,8 @@ import { ChangeEvent, useEffect, useState, useMemo, useRef } from "react";
 import { etiquetaMedio, MEDIOS_PAGO_EXTRA, medioExtra, METODOS_BASE } from '@/utils/mediosPago';
 import { armarPagoEdicion, calcularCobro, pagoPrevioDeNota, type PagoPrevio } from './utils/cobroEdicion';
 import { envioAlCambiarCliente, envioParaSiguienteVenta, envioTieneDestino, envioVacio } from './envioDeVenta';
-import { creditoSinVencimientoPermitido } from '@/utils/opcionesVentaEmpresa';
+import { creditoSinVencimientoPermitido, tieneOpcionVenta } from '@/utils/opcionesVentaEmpresa';
+import { subirVoucherDeVenta, subirVouchersMixto } from './voucherDeVenta';
 import { guardarObservacionesRecordadas, leerObservacionesRecordadas } from '@/utils/observacionesVenta';
 import { IInvoicesState, useInvoiceStore } from "@/zustand/invoices";
 import { IExtentionsState, useExtentionsStore } from "@/zustand/extentions";
@@ -204,7 +205,7 @@ const isCompleteEnvioDespacho = (data: EnvioDespachoFormData) => {
     );
 };
 
-const buildEnvioDespachoPayload = (data: EnvioDespachoFormData) => {
+const buildEnvioDespachoPayload = (data: EnvioDespachoFormData, conDatosAgencia = false) => {
     const tipoEnvio = cleanText(data.tipoEnvio) || 'AGENCIA';
     const destino = cleanText(data.agenciaDestino);
     const fecha = cleanText(data.fechaEstimada);
@@ -251,6 +252,14 @@ const buildEnvioDespachoPayload = (data: EnvioDespachoFormData) => {
         distrito: cleanText(data.distrito),
         distritoUbigeo: cleanText(data.distritoUbigeo),
         coordenadas: cleanText(data.coordenadas),
+        // "Agencias propias" (opción de la empresa): el envío por otra agencia
+        // guarda dirección, provincia, referencia y lo que cobra la agencia.
+        ...(conDatosAgencia && cleanText(data.transportista) === 'OTRA_AGENCIA' && tipoEnvio !== 'DOMICILIO' ? {
+            direccionDestino: cleanText((data as any).direccionDestino) || undefined,
+            provincia: cleanText(data.provincia),
+            referencia: cleanText(data.referencia),
+            ...(Number((data as any).costoCourier) > 0 ? { costoCourier: Number((data as any).costoCourier) } : {}),
+        } : {}),
         // Entrega a domicilio: en agencia no van (ahí el destino es la agencia).
         ...(tipoEnvio === 'DOMICILIO' ? {
             provincia: cleanText(data.provincia),
@@ -505,6 +514,14 @@ export const useFacturacionViewModel = () => {
     const [adelantoMetodo, setAdelantoMetodo] = useState<string>('Efectivo');
     // N° de operación del pago inicial del crédito (con "Exigir N° de operación").
     const [adelantoReferencia, setAdelantoReferencia] = useState<string>('');
+    // "Voucher del adelanto" (opción de la empresa): foto que se sube al pago
+    // después de emitir. Apagada, nunca se llena.
+    const pideVoucher = tieneOpcionVenta(auth, 'adelantoConVoucher');
+    const [voucherVenta, setVoucherVenta] = useState<File | null>(null);
+    // Pago mixto: una foto por línea, en el mismo orden que `splitPayments`.
+    const [vouchersMixto, setVouchersMixto] = useState<(File | null)[]>([]);
+    const setVoucherMixto = (idx: number, f: File | null) => setVouchersMixto((curr) => { const next = [...curr]; next[idx] = f; return next; });
+    const quitarVoucherMixto = (idx: number) => setVouchersMixto((curr) => curr.filter((_, i) => i !== idx));
     const [fechaRecojo, setFechaRecojo] = useState<string>('');
     // Nota de Pedido: si el usuario marca esto, la NP descuenta stock al emitirse.
     // Por defecto false → la NP no toca stock hasta convertirse en comprobante formal.
@@ -3373,11 +3390,33 @@ export const useFacturacionViewModel = () => {
                     );
                 }
             }
+            // Voucher del pago: si no sube, la venta igual queda guardada.
+            if (pideVoucher && isMixedPayment && comprobanteId) {
+                const conFoto = splitPayments
+                    .map((l, i) => ({ method: normalizePaymentMethod(l.method), amount: Number(l.amount || 0), referencia: l.referencia ?? null, archivo: vouchersMixto[i] }))
+                    .filter((l): l is { method: string; amount: number; referencia: string | null; archivo: File } => Boolean(l.archivo) && l.amount > 0 && l.method !== 'EFECTIVO');
+                const fallidos = await subirVouchersMixto(Number(comprobanteId), conFoto).catch(() => conFoto.length);
+                if (fallidos > 0) {
+                    useAlertStore.getState().alert(
+                        `La venta se guardó, pero ${fallidos === 1 ? 'un voucher no se subió' : `${fallidos} vouchers no se subieron`}. Súbelos desde el historial de pagos de la venta.`,
+                        'warning',
+                    );
+                }
+            }
+            if (pideVoucher && !isMixedPayment && voucherVenta && comprobanteId) {
+                const subida = await subirVoucherDeVenta(Number(comprobanteId), voucherVenta);
+                if (!subida.ok) {
+                    useAlertStore.getState().alert(
+                        `La venta se guardó, pero el voucher no se subió${subida.error ? ` (${subida.error})` : ''}. Súbelo desde el historial de pagos de la venta.`,
+                        'warning',
+                    );
+                }
+            }
             if (envioActivo && comprobanteId) {
                 if (isCompleteEnvioDespacho(envioData)) {
                     const despachoResult = await patch(
                         `envio-despacho/comprobante/${comprobanteId}/upsert`,
-                        buildEnvioDespachoPayload({ ...envioData, aplicacionMontoCliente: aplicacionMontoEnvio }),
+                        buildEnvioDespachoPayload({ ...envioData, aplicacionMontoCliente: aplicacionMontoEnvio }, tieneOpcionVenta(auth, 'agenciasPropiasActivo')),
                     );
                     if (despachoResult.success === false || despachoResult.error) {
                         useAlertStore.getState().alert(
@@ -3621,6 +3660,8 @@ export const useFacturacionViewModel = () => {
         setAdelanto(0);
         setAdelantoMetodo('Efectivo');
         setAdelantoReferencia('');
+        setVoucherVenta(null);
+        setVouchersMixto([]);
         setFechaRecojo('');
         setDescontarStockNP(false);
         setDescuentoPctNV(0);
@@ -3709,6 +3750,7 @@ export const useFacturacionViewModel = () => {
         // Usuarios → "Sin fechas pasadas": 0 días, el selector no aparece.
         fechaEmisionDiasAtras: sinFechaRetroactiva(auth as any) ? 0 : diasEmisionRetroactiva((formValues as any)?.tipoDoc),
         adelantoReferencia, setAdelantoReferencia,
+        pideVoucher, voucherVenta, setVoucherVenta, vouchersMixto, setVoucherMixto, quitarVoucherMixto,
         pideOperacion: exigeNroOperacion(auth as any),
         selectedClient, setSelectedClient,
         snapshotClient,

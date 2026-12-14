@@ -13,6 +13,7 @@ import MediosDePagoConfig from '@/pages/admin/empresa/MediosDePagoConfig';
 import ShalomProConexion from '@/components/ShalomProConexion';
 import ShalomDatosExcel from '@/components/ShalomDatosExcel';
 import OlvaConfiguracion from '@/components/OlvaConfiguracion';
+import VentasCobranzaConfig from '@/features/admin/perfil/VentasCobranzaConfig';
 import { FechaAnteriorSerieToggle } from './FechaAnteriorSerieToggle';
 import { comprobanteDefaultEfectivo, esRegimenRus } from '@/features/admin/perfil/credencialesSunat';
 
@@ -507,6 +508,13 @@ export default function PerfilIndex() {
                             <OlvaConfiguracion sinTitulo />
                         </div>
                     </div>
+                    {/* ── Ventas y cobranza — opciones por empresa, apagadas por defecto ── */}
+                    {(perfil?.rol === 'ADMIN_EMPRESA' || perfil?.rol === 'ADMIN_SISTEMA') && (
+                        <div className={`${cardCls} p-5 lg:col-span-2 lg:order-3 ${configTab}`}>
+                            <SectionHeader icon="solar:wallet-money-bold-duotone" title="Ventas y cobranza" chip="bg-violet-50 text-violet-600 dark:bg-violet-900/20 dark:text-violet-300" />
+                            <VentasCobranzaConfig empresa={perfil.empresa} savingFlag={vm.savingControlFlag} onToggle={(flag, valor) => vm.handleControlFlagToggle(flag as any, valor)} />
+                        </div>
+                    )}
                     <div className={`${cardCls} p-5 lg:order-2 ${perfilTab}`}>
                         <SectionHeader icon="solar:buildings-bold-duotone" title="Información de la Empresa" chip="bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-300" />
                         <div className="space-y-4">

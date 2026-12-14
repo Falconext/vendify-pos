@@ -1,10 +1,16 @@
 import { useAuthStore } from "@/zustand/auth";
 
 /**
- * Opciones de venta por empresa (Perfil → Configuración), todas apagadas por
+ * Perfil → "Ventas y cobranza". Opciones por empresa, todas apagadas por
  * defecto: sin prenderlas, las pantallas quedan como antes.
  */
 export const OPCIONES_VENTA = [
+    'notaCobranzaDetalle',
+    'adelantoConVoucher',
+    'agenciasPropiasActivo',
+    'productoDatosLogisticosPos',
+    'whatsappBotonesNota',
+    'filtrosFechaRapidos',
     // Nota de pedido o de venta al crédito sin fecha de vencimiento.
     'creditoNotasSinVencimiento',
 ] as const;

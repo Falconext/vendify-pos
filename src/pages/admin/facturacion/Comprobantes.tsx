@@ -40,6 +40,7 @@ import { buildComprobantePrintPageStyle } from "@/utils/printStyles";
 import { monedaDeCotizacion } from '@/features/admin/cotizaciones/monedaCotizacion';
 import BotonExportar from '@/components/BotonExportar';
 import { paramsFormales } from './filtrosListado';
+import FiltrosFechaRapidos from '@/components/FiltrosFechaRapidos';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4001/api';
 
@@ -871,6 +872,7 @@ const Comprobantes = () => {
                             <div className="w-full sm:w-40">
                                 <Calendar text="Hasta" name="fechaFin" value={moment(fechaFin).format('DD/MM/YYYY')} onChange={handleDate} className="admin-date-filter" portal />
                             </div>
+                            <FiltrosFechaRapidos className="w-full" inicio={fechaInicio} fin={fechaFin} onCambiar={(i, f) => { setFechaInicio(i); setFechaFin(f); }} />
                             <div className="w-full sm:w-56">
                                 <Select onChange={handleSelectState} withLabel={false} label="" name="" options={estadosInvoice} defaultValue={stateInvoice} value={stateInvoice} error="" />
                             </div>

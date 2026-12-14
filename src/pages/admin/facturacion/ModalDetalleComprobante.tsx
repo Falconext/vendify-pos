@@ -15,6 +15,9 @@ import ComprobantePrintPage from './comprobanteImprimir';
 import { etiquetaMedioPago, lineasCobroCredito, lineasPagoMixto } from '@/utils/pagoMixto';
 import { lineasPagoConVuelto } from '@/utils/pagoConVuelto';
 import { destinoParaMostrar } from '@/pages/admin/despacho/direccionDomicilio';
+import { tieneOpcionVenta } from '@/utils/opcionesVentaEmpresa';
+import CobranzaNotaBloque from './CobranzaNotaBloque';
+import WhatsappBotonesNota from './WhatsappBotonesNota';
 import { numberToWords } from '@/utils/numberToLetters';
 import { hasPlanFeature } from '@/utils/permissions';
 import { buildComprobantePrintPageStyle } from '@/utils/printStyles';
@@ -307,6 +310,10 @@ export default function ModalDetalleComprobante({ comprobanteId, isOpen, onClose
     const monedaSimbolo = String(comprobante?.tipoMoneda || '').toUpperCase() === 'USD' ? 'US$' : 'S/';
     const comprobanteLabel = getComprobanteLabel(comprobante);
     const showDespacho = puedeDespacho && hasRealDespacho(envio);
+    // Opciones de "Ventas y cobranza" (apagadas por defecto): solo en notas de venta y de pedido.
+    const esNota = ['NV', 'NP'].includes(String(comprobante?.tipoDoc || '').toUpperCase());
+    const verCobranza = esNota && tieneOpcionVenta(auth, 'notaCobranzaDetalle');
+    const verWhatsappNota = esNota && tieneOpcionVenta(auth, 'whatsappBotonesNota');
     // Condición de pago (crédito) — no depende del medio de pago: una venta al
     // crédito tiene medioPago 'EFECTIVO' por defecto pero formaPagoTipo=CREDITO
     // / estadoPago pendiente / saldo>0.
@@ -419,6 +426,8 @@ export default function ModalDetalleComprobante({ comprobanteId, isOpen, onClose
                             <SunatBadge estado={comprobante.estadoEnvioSunat} />
                         </div>
                     </div>
+
+                    {verCobranza && <CobranzaNotaBloque comprobanteId={comprobante.id} total={total} moneda={monedaSimbolo} />}
 
                     {/* ── Reasignar el vendedor ── */}
                     {puedeCambiarVendedor && (
@@ -659,6 +668,15 @@ export default function ModalDetalleComprobante({ comprobanteId, isOpen, onClose
                                         value={envio.fechaEstimada ? moment(envio.fechaEstimada).format('DD/MM/YYYY') : '-'}
                                     />
                                 </div>
+                                {verWhatsappNota && (
+                                    <WhatsappBotonesNota
+                                        empresa={(auth as any)?.empresa}
+                                        celular={comprobante?.cliente?.telefono || comprobante?.cliente?.celular || envio?.celularDest}
+                                        cliente={comprobante?.cliente?.nombre || ''}
+                                        documento={`${comprobante.serie}-${comprobante.correlativo}`}
+                                        total={`${monedaSimbolo} ${total.toFixed(2)}`}
+                                    />
+                                )}
                             </div>
                         </div>
                     )}

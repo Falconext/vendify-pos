@@ -435,6 +435,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                         <OtraAgenciaCard
                             agenciaTransporte={envioData.agenciaTransporte ?? ''}
                             claveEnvio={envioData.claveEnvio ?? ''}
+                            envio={envioData}
                             onChange={(campo, valor) => set(campo, valor)}
                             error={errors.agenciaTransporte}
                             inputClass={inputClass('agenciaTransporte')}

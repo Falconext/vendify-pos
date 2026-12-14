@@ -11,9 +11,13 @@ import ModalHistorialCompras from "./ModalHistorialCompras";
 import { puedeVerCostos } from "@/services/historialCompras.service";
 import { useAuthStore } from "@/zustand/auth";
 import { DETALLE_ADICIONAL_MAX } from '@/utils/detalleAdicional';
+import { textoDatosLogisticos } from '@/utils/datosLogisticos';
+import { useOpcionVenta } from '@/utils/opcionesVentaEmpresa';
 import { avisoDeDisponibilidad, detalleEnCamino, enCaminoDe, textoDeStock } from '@/features/admin/kardex/products/stockEnCamino';
 
 export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?: 'CATALOGO' | 'CAJA' }) => {
+    // Peso y medidas en la tarjeta (opción de la empresa; apagada, nada cambia).
+    const verLogistica = useOpcionVenta('productoDatosLogisticosPos');
     const compacto = layout === 'CAJA';
     const [infoProduct, setInfoProduct] = useState<any | null>(null);
     // Historial de compras abierto desde la tarjeta (precio de compra sin ir a Inventario).
@@ -516,6 +520,9 @@ export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?
                                         {item.__catalogType !== 'COMBO' && item.codigo ? <span className="font-mono text-gray-500 dark:text-gray-400">{String(item.codigo).toUpperCase()} · </span> : null}
                                         {stockTxt}{item.__catalogType === 'COMBO' ? ' · KIT' : ''}
                                     </p>
+                                    {verLogistica && item.__catalogType !== 'COMBO' && textoDatosLogisticos(item) && (
+                                        <p data-testid="prod-logistica" className="truncate text-[10px] font-semibold text-gray-500 dark:text-gray-400">{textoDatosLogisticos(item)}</p>
+                                    )}
                                     {/* Preventas: parte del stock ya está apartada para otros pedidos. */}
                                     {item.__catalogType !== 'COMBO' && !esServicio(item) && textoLibrePreventa(apartadoDeCatalogo(item)) && (
                                         <p data-testid={`libre-preventa-${item.id}`} className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
@@ -636,6 +643,9 @@ export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?
                                 </h4>
                                 {item.__catalogType !== 'COMBO' && item.codigo && (
                                     <p className="mb-2 truncate font-mono text-[10px] text-gray-500 dark:text-gray-400">{String(item.codigo).toUpperCase()}</p>
+                                )}
+                                {verLogistica && item.__catalogType !== 'COMBO' && textoDatosLogisticos(item) && (
+                                    <p data-testid="prod-logistica" className="-mt-1 mb-2 truncate text-[10px] font-semibold text-gray-500 dark:text-gray-400">{textoDatosLogisticos(item)}</p>
                                 )}
 
                                 {/* Fraccionamiento: selector CAJA / UNIDAD */}

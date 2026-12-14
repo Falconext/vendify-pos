@@ -9,6 +9,7 @@ import { aplicaRetencion } from '../retencion';
 import { esOperacionDetraccion } from '../detraccion';
 import { useAuthStore } from '@/zustand/auth';
 import { medioConOperacion } from '@/utils/asesorComercial';
+import VoucherVentaInput from './VoucherVentaInput';
 
 const COURIER_LABELS: Record<string, string> = {
     SHALOM_PRO: 'Shalom PRO', SHALOM_COD: 'Shalom COD', OLVA: 'Olva',
@@ -493,6 +494,10 @@ export const POSOptionsForm = ({ vm, onOpenComprobanteModal }: { vm: any; onOpen
                                                 data-testid="adelanto-referencia"
                                                 className="mt-2 w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:border-violet-500"
                                             />
+                                        ) : null}
+                                        {/* Perfil → "Voucher del adelanto": foto opcional del pago inicial. */}
+                                        {!vm.isMixedPayment && vm.pideVoucher && Number(vm.adelanto) > 0 && medioConOperacion(vm.adelantoMetodo) ? (
+                                            <VoucherVentaInput archivo={vm.voucherVenta} onChange={vm.setVoucherVenta} />
                                         ) : null}
                                         {!vm.isMixedPayment ? null : (
                                             <div className="space-y-2">

@@ -180,7 +180,9 @@ export const usePerfilViewModel = () => {
     const [savingControlFlag, setSavingControlFlag] = useState<string | null>(null);
     const controlFlagInFlight = useRef(false);
     const handleControlFlagToggle = async (
-        flag: 'requiereAprobacionGastos' | 'requiereAprobacionCompras' | 'requiereCajaParaEmitir' | 'catalogoPorSede' | 'posMantenerBusqueda' | 'posExigirCpeMedioPago' | 'cajaPrellenarMontosCierre' | 'preciosSinIgv' | 'creditoNotasSinVencimiento' | 'nroOperacionUnico' | 'preventaEnPedidos',
+        flag: 'requiereAprobacionGastos' | 'requiereAprobacionCompras' | 'requiereCajaParaEmitir' | 'catalogoPorSede' | 'posMantenerBusqueda' | 'posExigirCpeMedioPago' | 'cajaPrellenarMontosCierre' | 'preciosSinIgv' | 'creditoNotasSinVencimiento' | 'nroOperacionUnico' | 'preventaEnPedidos'
+            // Ventas y cobranza (Perfil): opciones por empresa, apagadas por defecto.
+            | 'notaCobranzaDetalle' | 'adelantoConVoucher' | 'agenciasPropiasActivo' | 'productoDatosLogisticosPos' | 'whatsappBotonesNota' | 'filtrosFechaRapidos',
         enabled: boolean,
     ) => {
         if (savingControlFlag || controlFlagInFlight.current) return;
