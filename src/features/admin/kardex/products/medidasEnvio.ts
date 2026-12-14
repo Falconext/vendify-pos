@@ -46,3 +46,18 @@ export function medidasEnvioParaGuardar(form: any, activo = true): Partial<Recor
     }
     return medidas;
 }
+
+/**
+ * El peso se escribe en kilos en la ficha (PUNTO FERRETERO 03-12: cargaban
+ * "20" pensando en kilos y quedaban 20 g) pero se guarda en gramos como
+ * siempre: la guía, el paquete de Shalom y el Excel siguen igual.
+ */
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
+export const gramosAKilos = (g: unknown): string => {
+    const n = Number(g);
+    return g !== null && g !== '' && g !== undefined && Number.isFinite(n) && n > 0 ? String(r3(n / 1000)) : '';
+};
+export const kilosAGramos = (kg: string): number | '' => {
+    const n = Number(String(kg).replace(',', '.'));
+    return kg.trim() !== '' && Number.isFinite(n) && n > 0 ? Math.round(n * 1000 * 100) / 100 : '';
+};

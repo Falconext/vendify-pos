@@ -47,7 +47,7 @@ describe('Producto · sección "Datos para envío"', () => {
         render(<ProductBasicForm vm={baseVm(producto)} />);
         expect(screen.getByTestId('datos-envio-producto')).toBeInTheDocument();
         expect(screen.getByText('Datos para envío')).toBeInTheDocument();
-        expect(screen.getByLabelText('Peso (g)')).toHaveValue('1500');
+        expect(screen.getByLabelText('Peso (kg)')).toHaveValue('1.5');
         for (const campo of ['Alto (cm)', 'Ancho (cm)', 'Largo (cm)']) {
             expect(screen.getByLabelText(campo)).toBeInTheDocument();
         }
@@ -61,6 +61,19 @@ describe('Producto · sección "Datos para envío"', () => {
         render(<ProductBasicForm vm={baseVm(producto)} />);
         expect(screen.queryByTestId('datos-envio-producto')).toBeNull();
         expect(screen.queryByText('Datos para envío')).toBeNull();
-        expect(screen.queryByLabelText('Peso (g)')).toBeNull();
+        expect(screen.queryByLabelText('Peso (kg)')).toBeNull();
+    });
+});
+
+describe('Producto · peso en kilos', () => {
+    it('se escribe en kilos y llega al formulario en gramos', () => {
+        auth = { rol: 'ADMIN_EMPRESA', empresa: { envioPesoMedidas: true } };
+        const handleChange = jest.fn();
+        const vm = baseVm(producto);
+        vm.handleChange = handleChange;
+        render(<ProductBasicForm vm={vm} />);
+        const { fireEvent } = require('@testing-library/react');
+        fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '20' } });
+        expect(handleChange).toHaveBeenLastCalledWith(expect.objectContaining({ target: expect.objectContaining({ name: 'pesoGramos', value: '20000' }) }));
     });
 });

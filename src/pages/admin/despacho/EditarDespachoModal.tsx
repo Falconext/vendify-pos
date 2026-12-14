@@ -738,7 +738,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                         <input type="number" min={0} step={0.1} value={envioData.altoCm || ''} onChange={e => set('altoCm', Number(e.target.value) || 0)} placeholder="0" className={inp} />
                                     </Field>
                                 </div>}
-                                <PaqueteSugeridoNota paquete={paqueteSugerido} />
+                                <PaqueteSugeridoNota paquete={paqueteSugerido} esShalom />
                                 <Field label="Sale de (agencia Shalom de origen)">
                                     <ShalomAgenciaSelect
                                         value={origenGuia?.nombre ?? ''}

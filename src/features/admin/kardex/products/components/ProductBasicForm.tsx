@@ -22,6 +22,7 @@ import { tipoCambioService } from '@/services/tipoCambio.service';
 import CostoReposicionProducto from './CostoReposicionProducto';
 import { ProductCategoriasExtra } from './ProductCategoriasExtra';
 import type { ICategoriaResumen } from '@/interfaces/products';
+import PesoKgInput from './PesoKgInput';
 
 const afectaciones = [
     { id: "10", value: "Gravado - Operación Onerosa" },
@@ -464,7 +465,7 @@ export const ProductBasicForm: React.FC<{ vm: ViewProps }> = ({ vm }) => {
                     </div>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    <InputPro autocomplete="off" type="number" step="0.01" value={(formValues as any)?.pesoGramos ?? ''} name="pesoGramos" onChange={handleChange} isLabel label="Peso (g)" placeholder="0" />
+                    <PesoKgInput pesoGramos={(formValues as any)?.pesoGramos} onGramos={(g) => handleChange({ target: { name: 'pesoGramos', type: 'text', value: String(g) } } as any)} />
                     <InputPro autocomplete="off" type="number" step="0.01" value={(formValues as any)?.altoCm ?? ''} name="altoCm" onChange={handleChange} isLabel label="Alto (cm)" placeholder="0" />
                     <InputPro autocomplete="off" type="number" step="0.01" value={(formValues as any)?.anchoCm ?? ''} name="anchoCm" onChange={handleChange} isLabel label="Ancho (cm)" placeholder="0" />
                     <InputPro autocomplete="off" type="number" step="0.01" value={(formValues as any)?.largoCm ?? ''} name="largoCm" onChange={handleChange} isLabel label="Largo (cm)" placeholder="0" />

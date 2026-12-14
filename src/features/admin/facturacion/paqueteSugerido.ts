@@ -20,6 +20,12 @@ export interface PaqueteSugerido {
     completos: boolean;
     /** Productos a los que les falta el peso o alguna medida. */
     sinDatos: string[];
+    /** Productos sin peso: sin él no se sugiere tamaño. */
+    sinPeso?: string[];
+    /** Con qué se eligió el tamaño de Shalom: peso y caja, o solo peso. */
+    tamanoSegun?: 'PESO_Y_MEDIDAS' | 'PESO' | null;
+    /** Pesa o mide más que el Paquete L: en Shalom va como "Otra medida". */
+    excedeShalom?: boolean;
     shalomTamano: string | null;
     /** Id del selector de tamaños de Shalom; null si no se pudo sugerir. */
     shalomTipoProducto: number | null;
@@ -123,12 +129,30 @@ export function resumenPaquete(paquete: PaqueteSugerido | null | undefined): str
     return partes.join(' · ');
 }
 
-/** "Faltan peso o medidas en: X, Y" (hasta 4 nombres); '' si no falta nada. */
+const listaCorta = (nombres: string[]) => `${nombres.slice(0, 4).join(', ')}${nombres.length > 4 ? ` y ${nombres.length - 4} más` : ''}`;
+
+/**
+ * Qué falta en la ficha de los productos (hasta 4 nombres); '' si no falta
+ * nada. Si todos tienen peso, lo que falta son solo medidas.
+ */
 export function avisoSinDatos(paquete: PaqueteSugerido | null | undefined): string {
     const nombres = (paquete?.sinDatos || []).filter(Boolean);
     if (!nombres.length) return '';
-    const visibles = nombres.slice(0, 4).join(', ');
-    return `Faltan peso o medidas en: ${visibles}${nombres.length > 4 ? ` y ${nombres.length - 4} más` : ''}`;
+    const sinPeso = paquete?.sinPeso;
+    if (!sinPeso) return `Faltan peso o medidas en: ${listaCorta(nombres)}`;
+    if (sinPeso.length) return `Falta el peso en: ${listaCorta(sinPeso.filter(Boolean))}`;
+    return `Faltan medidas en: ${listaCorta(nombres)}`;
+}
+
+/** Topes del Paquete L de Shalom Pro (registro individual, 03-12-2026). */
+export const PAQUETE_L_SHALOM = { pesoMaxKg: 10, medidas: '42×30×23 cm' };
+
+/** Aviso cuando el paquete no entra en ningún tamaño de Shalom; '' si entra. */
+export function avisoExcedeShalom(paquete: PaqueteSugerido | null | undefined): string {
+    if (!paquete?.excedeShalom) return '';
+    const peso = num(paquete.pesoKg) ? `Pesa ${sinCeros(num(paquete.pesoKg))} kg y ` : '';
+    return `${peso}no entra en ningún paquete de Shalom (el más grande, L, es hasta ${PAQUETE_L_SHALOM.pesoMaxKg} kg y ${PAQUETE_L_SHALOM.medidas}). `
+        + 'En Shalom va como "Otra medida" con su peso y medidas: Krezka no la puede registrar sola, regístrala en Shalom Pro o divide el envío en varios paquetes.';
 }
 
 /**
