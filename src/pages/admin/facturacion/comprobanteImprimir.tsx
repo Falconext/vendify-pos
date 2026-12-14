@@ -112,6 +112,10 @@ const ComprobantePrintPage = ({
     // También en factura/boleta, para quien vende "precio + IGV".
     const sinIgv = fc('preciosSinIgv').visible;
     const fValor = (item: any) => (sinIgv ? factorSinIgv(item) : 1);
+    // En el ticket solo factura/boleta: en la nota de venta la opción siempre
+    // cambió solo el A4, y al extenderla el 18-11 a IRBA le salió 66.10 en vez
+    // de 78.00 (la tenía activa en su formato de nota).
+    const sinIgvTicket = sinIgv && esFormatoFiscal;
 
     const round2 = (n: any) => parseFloat(n?.toFixed(2)) || 0;
     const parseAmount = (value: any, fallback = 0): number => {
@@ -403,7 +407,7 @@ console.log(formValues)
                             <div className="flex text-center">
                                 <span className="basis-[16%] shrink-0 text-center" style={{ fontSize: tpx('productos') }}>CANT.</span>
                                 <span className="basis-[44%] shrink-0 text-left" style={{ fontSize: tpx('productos') }}>DESCRIPCION</span>
-                                <span className="basis-[20%] shrink-0 text-center" style={{ fontSize: tpx('productos') }}>{sinIgv ? 'V.U.' : 'P.U.'}</span>
+                                <span className="basis-[20%] shrink-0 text-center" style={{ fontSize: tpx('productos') }}>{sinIgvTicket ? 'V.U.' : 'P.U.'}</span>
                                 <span className="basis-[20%] shrink-0 text-center" style={{ fontSize: tpx('productos') }}>IMP.</span>
                             </div>
                             {productsInvoice?.map((item: any, i: any) => (
@@ -440,12 +444,12 @@ console.log(formValues)
                                         item?.precioUnitario != null
                                             ? item.precioUnitario
                                             : Number(item?.mtoPrecioUnitario || item?.producto?.precioUnitario || 0) + (Number(item?.mtoDescuento || 0) / Number(item?.cantidad || 1))
-                                    ) * (sinIgv ? factorSinIgv(item) : 1)).toFixed(2)}</span>
+                                    ) * (sinIgvTicket ? factorSinIgv(item) : 1)).toFixed(2)}</span>
                                     <span className="basis-[20%] shrink-0 text-center" style={{ fontSize: tpx('productos') }}>{Number(
                                         (item?.precioUnitario != null
                                             ? Number(item.precioUnitario)
                                             : Number(item?.mtoPrecioUnitario || item?.producto?.precioUnitario || 0) + (Number(item?.mtoDescuento || 0) / Number(item?.cantidad || 1))
-                                        ) * Number(item?.cantidad || 0) * (sinIgv ? factorSinIgv(item) : 1)
+                                        ) * Number(item?.cantidad || 0) * (sinIgvTicket ? factorSinIgv(item) : 1)
                                     ).toFixed(2)}</span>
                                 </div>
                             ))}
