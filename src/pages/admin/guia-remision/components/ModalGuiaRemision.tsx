@@ -130,7 +130,7 @@ const TIPOS_DOC_RELACIONADO = [
 const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComprobante }: ModalGuiaRemisionProps) => {
     const { auth, sedeActiva } = useAuthStore();
     const { sedes, listarSedes } = useSedesStore();
-    const { createGuiaRemision, updateGuiaRemision, getSiguienteCorrelativo, siguienteCorrelativo, prefillDesdeComprobante, importarItemsExcel, descargarPlantillaItems, getSugerencias } = useGuiaRemisionStore();
+    const { createGuiaRemision, updateGuiaRemision, enviarSunat, getSiguienteCorrelativo, siguienteCorrelativo, prefillDesdeComprobante, importarItemsExcel, descargarPlantillaItems, getSugerencias } = useGuiaRemisionStore();
     const { getUbigeos, ubigeos } = useExtentionsStore();
     const { getClientFromDoc } = useClientsStore();
     const { getAllProducts, products, resetProducts } = useProductsStore();
@@ -1065,6 +1065,12 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
             }
 
             if (res.success) {
+                // Una guía nueva sale a SUNAT al guardarla: sin eso quedaba PENDIENTE,
+                // sin QR, hasta que alguien la mandaba a mano desde el menú (GONBAQUI
+                // 17-11: sus 3 guías seguían pendientes). Si SUNAT falla, la guía
+                // queda guardada y se reintenta desde "Enviar a SUNAT".
+                const nuevaId = !guiaToEdit?.id ? Number((res as any).data?.data?.id) : 0;
+                if (nuevaId) await enviarSunat(nuevaId);
                 onClose();
                 onSuccess?.();
             }
