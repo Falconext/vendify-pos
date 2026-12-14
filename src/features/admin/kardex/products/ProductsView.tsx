@@ -223,7 +223,14 @@ export default function ProductsView() {
                 (typeof item?.unidadMedidaId !== 'undefined' ? 'Unidad' : '-') ||
                 '-';
             const formatMoney = (value: number) => value.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-            const costo = Number(item?.costoUnitario > 0 ? item?.costoUnitario : item?.costoPromedio || 0);
+            const costoBase = Number(item?.costoUnitario > 0 ? item?.costoUnitario : item?.costoPromedio || 0);
+            // Con tallas, el backend manda el valor sumando cada talla con su costo
+            // (pañales S a 7, XL a 10): el costo de la fila es el promedio por unidad.
+            const valorTallas = itemAny?.valorInventario != null ? Number(itemAny.valorInventario) : null;
+            const stockTallas = Number(itemAny?.stockBase ?? item?.stock ?? 0);
+            const costo = valorTallas != null && stockTallas > 0
+                ? parseFloat((valorTallas / stockTallas).toFixed(2))
+                : costoBase;
             const precio = Number(item?.precioUnitario || 0);
             const esUsd = String(itemAny?.moneda || 'PEN').toUpperCase() === 'USD';
             // El PRECIO va en la moneda del producto; el COSTO siempre en soles
@@ -233,7 +240,7 @@ export default function ProductsView() {
             const precioSoles = esUsd ? precio * (tcHoy || 0) : precio;
             const stock = Number(item?.stock || 0);
             const esServicio = String(itemAny?.atributosTecnicos?.tipoProducto || '').toUpperCase() === 'SERVICIO';
-            const valorInventario = stock * costo;
+            const valorInventario = valorTallas != null ? valorTallas : stock * costo;
             const margen = precioSoles > 0 && costo > 0 ? ((precioSoles - costo) / precioSoles * 100) : 0;
             const gananciaUnidad = precioSoles - costo;
             const imageSrc = (item as any)?.imagenUrlDisplay || (item as any)?.imagenUrl;

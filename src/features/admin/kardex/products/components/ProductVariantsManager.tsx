@@ -17,6 +17,10 @@ type VariantConfig = {
   codigo?: string;
   precioUnitario?: number;
   stock?: number;
+  /** Costo NETO que tiene hoy la talla (lo que se muestra al abrir). */
+  costoActual?: number;
+  /** Costo NETO escrito en la tabla. Solo existe si se tocó: es lo único que se envía. */
+  costoUnitario?: number;
   imagenUrl?: string | null;
   imagenUrlDisplay?: string | null;
   codigoBarras?: string | null;
@@ -146,6 +150,9 @@ export const ProductVariantsManager: React.FC<{ vm: ViewProps }> = ({ vm }) => {
   // Valores para "aplicar a todas las variantes" de un solo golpe.
   const [bulkPrecio, setBulkPrecio] = useState('');
   const [bulkStock, setBulkStock] = useState('');
+  const [bulkCosto, setBulkCosto] = useState('');
+  // Lo que se va tecleando en cada costo (con IGV), para no reformatear mientras se escribe.
+  const [costoTexto, setCostoTexto] = useState<Record<string, string>>({});
 
   const opcionesAtributos: VariantOption[] = Array.isArray((formValues as any).opcionesAtributos)
     ? (formValues as any).opcionesAtributos
@@ -160,6 +167,7 @@ export const ProductVariantsManager: React.FC<{ vm: ViewProps }> = ({ vm }) => {
         codigo: variant.codigo || '',
         precioUnitario: Number(variant.precioUnitario || formValues.precioUnitario || 0),
         stock: Number(variant.stock || 0),
+        costoActual: variant.costoUnitario != null ? Number(variant.costoUnitario) : undefined,
         imagenUrl: variant.imagenUrl || '',
         imagenUrlDisplay: variant.imagenUrlDisplay || variant.imagenUrl || '',
         codigoBarras: variant.codigoBarras || '',
@@ -252,6 +260,8 @@ export const ProductVariantsManager: React.FC<{ vm: ViewProps }> = ({ vm }) => {
         codigo: previousRow?.codigo || `${formValues.codigo || 'VAR'}-${codeSuffix || index + 1}`.slice(0, 60),
         precioUnitario: Number(previousRow?.precioUnitario ?? formValues.precioUnitario ?? 0),
         stock: Number(previousRow?.stock ?? 0),
+        ...(previousRow?.costoActual !== undefined ? { costoActual: previousRow.costoActual } : {}),
+        ...(previousRow?.costoUnitario !== undefined ? { costoUnitario: previousRow.costoUnitario } : {}),
         imagenUrl: previousRow?.imagenUrl || colorImage?.imagenUrl || '',
         imagenUrlDisplay: previousRow?.imagenUrlDisplay || colorImage?.imagenUrlDisplay || '',
         codigoBarras: previousRow?.codigoBarras || '',
@@ -450,6 +460,22 @@ export const ProductVariantsManager: React.FC<{ vm: ViewProps }> = ({ vm }) => {
     const value = Number(bulkPrecio);
     if (Number.isNaN(value) || value < 0) return;
     patchAllVariants({ precioUnitario: value });
+  };
+
+  // El costo se escribe CON IGV, como el del producto, y se guarda NETO (4 decimales).
+  const costoGravado = String((formValues as any).tipoAfectacionIGV ?? '10') === '10';
+  const netoDeCosto = (conIgv: number) => (costoGravado ? Number((conIgv / 1.18).toFixed(4)) : conIgv);
+  const costoNetoDeFila = (row: VariantConfig) =>
+    Number(row.costoUnitario ?? row.costoActual ?? (formValues as any).costoUnitario ?? 0);
+  const costoMostrado = (row: VariantConfig) =>
+    (costoGravado ? costoNetoDeFila(row) * 1.18 : costoNetoDeFila(row)).toFixed(2);
+
+  const applyCostToAll = () => {
+    if (bulkCosto.trim() === '') return;
+    const value = Number(bulkCosto);
+    if (Number.isNaN(value) || value < 0) return;
+    setCostoTexto({});
+    patchAllVariants({ costoUnitario: netoDeCosto(value) });
   };
 
   const applyStockToAll = () => {
@@ -1123,6 +1149,27 @@ export const ProductVariantsManager: React.FC<{ vm: ViewProps }> = ({ vm }) => {
                 Aplicar stock
               </button>
             </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-bold text-gray-400">S/</span>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                value={bulkCosto}
+                onChange={(event) => setBulkCosto(event.target.value)}
+                onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); applyCostToAll(); } }}
+                placeholder="Costo"
+                className="w-24 rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs font-bold outline-none focus:border-violet-400 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              />
+              <button
+                type="button"
+                onClick={applyCostToAll}
+                disabled={bulkCosto.trim() === ''}
+                className="rounded-lg border border-violet-300 px-3 py-1.5 text-[11px] font-bold text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-violet-800 dark:text-violet-300 dark:hover:bg-violet-950/30"
+              >
+                Aplicar costo
+              </button>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-left text-sm">
@@ -1131,6 +1178,12 @@ export const ProductVariantsManager: React.FC<{ vm: ViewProps }> = ({ vm }) => {
                   <th className="px-4 py-3">Variante</th>
                   <th className="px-4 py-3">SKU</th>
                   <th className="px-4 py-3">Precio</th>
+                  <th
+                    className="px-4 py-3"
+                    title={`Lo que te cuesta cada una${costoGravado ? ', con IGV' : ''}${vm.sedeStock?.nombre ? ` · en ${vm.sedeStock.nombre}` : ''}. Si no lo cambias, sigue con su costo (o el del producto).`}
+                  >
+                    {costoGravado ? 'Costo (con IGV)' : 'Costo'}
+                  </th>
                   <th className="px-4 py-3" title={stockSoloLectura ? 'Total de todas las sedes. Elige una sede para editarlo.' : vm.sedeStock?.nombre ? `Stock en ${vm.sedeStock.nombre}` : undefined}>
                     {stockSoloLectura ? 'Stock (total)' : vm.sedeStock?.nombre ? `Stock · ${vm.sedeStock.nombre}` : 'Stock'}
                   </th>
@@ -1165,6 +1218,28 @@ export const ProductVariantsManager: React.FC<{ vm: ViewProps }> = ({ vm }) => {
                           value={row.precioUnitario ?? 0}
                           onChange={(event) => updateVariant(key, { precioUnitario: Number(event.target.value || 0) })}
                           className="w-28 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-bold outline-none focus:border-violet-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                        />
+                      </td>
+                      <td className="px-4 py-3">
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          data-costo-variante={key}
+                          value={costoTexto[key] ?? costoMostrado(row)}
+                          onChange={(event) => {
+                            const raw = event.target.value;
+                            setCostoTexto((prev) => ({ ...prev, [key]: raw }));
+                            const num = Number(raw);
+                            if (raw.trim() !== '' && Number.isFinite(num) && num >= 0) {
+                              updateVariant(key, { costoUnitario: netoDeCosto(num) });
+                            }
+                          }}
+                          className={`w-28 rounded-xl border px-3 py-2 text-xs font-bold outline-none focus:border-violet-400 dark:bg-slate-800 dark:text-white ${
+                            row.costoUnitario !== undefined
+                              ? 'border-violet-300 bg-violet-50/60 dark:border-violet-700'
+                              : 'border-gray-200 bg-gray-50 dark:border-slate-700'
+                          }`}
                         />
                       </td>
                       <td className="px-4 py-3">

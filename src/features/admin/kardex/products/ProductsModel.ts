@@ -179,6 +179,8 @@ export const buildEditFormValues = (originalProduct: any): IFormProduct => {
                 valoresAtributos: variante.valoresAtributos || {},
                 codigo: variante.codigo || '',
                 precioUnitario: Number(variante.precioUnitario || originalProduct.precioUnitario || 0),
+                // Lo que la talla cuesta hoy (en la sede vista); se edita en la tabla de variantes.
+                costoActual: variante.costoUnitario != null ? Number(variante.costoUnitario) : undefined,
                 stock: Number(variante.stock || 0),
                 imagenUrl: variante.imagenUrl || '',
                 imagenUrlDisplay: variante.imagenUrlDisplay || variante.imagenUrl || '',
