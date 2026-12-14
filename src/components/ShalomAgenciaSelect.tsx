@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import ReactDOM from 'react-dom';
 import { Icon } from '@iconify/react';
 import apiClient from '@/utils/apiClient';
-import { avisoCatalogo, leerCatalogo, vigenciaCatalogoMs, type MetaCatalogo } from '@/utils/catalogoCourier';
+import { avisoCatalogo, guardarCatalogoLocal, leerCatalogo, leerCatalogoLocal, metaCatalogoLocal, vigenciaCatalogoMs, type MetaCatalogo } from '@/utils/catalogoCourier';
 
 export interface ShalomAgencia {
     terId: string;
@@ -33,20 +33,39 @@ let _vence = 0;
 let _meta: MetaCatalogo | null = null;
 let _fetching: Promise<ShalomAgencia[]> | null = null;
 
+const CLAVE_LOCAL = 'SHALOM_AGENCIAS';
+// Shalom tarda a veces: con lista guardada el servidor responde en ~8 s; sin
+// ella espera a Shalom. El corte general del panel (12 s) quedaba corto.
+const TIMEOUT_AGENCIAS_MS = 30_000;
+
+const pedirAgencias = () => apiClient.get<any>('/shalom/agencias', { timeout: TIMEOUT_AGENCIAS_MS });
+
 // Lista vacía o de respaldo no se queda para toda la sesión (catalogoCourier.ts).
+// Si el pedido falla se reintenta una vez y, si no, se usa la última lista
+// buena guardada en este navegador.
 async function fetchAgencias(): Promise<ShalomAgencia[]> {
     if (_cache && Date.now() < _vence) return _cache;
     if (_fetching) return _fetching;
-    _fetching = apiClient
-        .get<any>('/shalom/agencias')
+    _fetching = pedirAgencias()
+        .catch(() => new Promise((r) => setTimeout(r, 1500)).then(pedirAgencias))
         .then((res) => {
             const { data, meta } = leerCatalogo<ShalomAgencia>(res);
+            if (data.length === 0) throw new Error('sin agencias');
             _meta = meta;
             _cache = data;
             _vence = Date.now() + vigenciaCatalogoMs(meta, data.length);
+            if (!meta.origen) guardarCatalogoLocal(CLAVE_LOCAL, data);
             return data;
         })
-        .catch(() => _cache ?? [])
+        .catch(() => {
+            if (_cache?.length) return _cache;
+            const local = leerCatalogoLocal<ShalomAgencia>(CLAVE_LOCAL);
+            if (!local) return [];
+            _meta = metaCatalogoLocal(local);
+            _cache = local.data;
+            _vence = Date.now() + vigenciaCatalogoMs(_meta, local.data.length);
+            return local.data;
+        })
         .finally(() => { _fetching = null; });
     return _fetching;
 }

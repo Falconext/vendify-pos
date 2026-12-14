@@ -1,4 +1,4 @@
-import { avisoCatalogo, leerCatalogo, vigenciaCatalogoMs } from '../catalogoCourier';
+import { avisoCatalogo, guardarCatalogoLocal, leerCatalogo, leerCatalogoLocal, metaCatalogoLocal, vigenciaCatalogoMs } from '../catalogoCourier';
 
 describe('lista de agencias del courier', () => {
     it('lista normal: sin aviso y se guarda en la sesión', () => {
@@ -20,5 +20,28 @@ describe('lista de agencias del courier', () => {
     });
     it('historial: invita a escribir la agencia si no está', () => {
         expect(avisoCatalogo('Shalom', { origen: 'historial', guardadoEn: null, caido: true, mensaje: null })).toMatch(/escríbela/);
+    });
+});
+
+describe('copia de la lista en el navegador (06-12)', () => {
+    beforeEach(() => localStorage.clear());
+    it('guarda la lista buena y la devuelve con aviso de "guardada"', () => {
+        guardarCatalogoLocal('SHALOM_AGENCIAS', [{ terId: '7' }, { terId: '582' }]);
+        const local = leerCatalogoLocal<any>('SHALOM_AGENCIAS');
+        expect(local?.data).toHaveLength(2);
+        const meta = metaCatalogoLocal(local!);
+        expect(meta.origen).toBe('guardada');
+        expect(vigenciaCatalogoMs(meta, 2)).toBe(300000);
+        expect(avisoCatalogo('Shalom', meta)).toMatch(/lista de agencias guardada/);
+    });
+    it('una lista vacía no pisa la guardada', () => {
+        guardarCatalogoLocal('SHALOM_AGENCIAS', [{ terId: '7' }]);
+        guardarCatalogoLocal('SHALOM_AGENCIAS', []);
+        expect(leerCatalogoLocal<any>('SHALOM_AGENCIAS')?.data).toHaveLength(1);
+    });
+    it('sin nada guardado o con basura: null', () => {
+        expect(leerCatalogoLocal('SHALOM_AGENCIAS')).toBeNull();
+        localStorage.setItem('SHALOM_AGENCIAS', '{no json');
+        expect(leerCatalogoLocal('SHALOM_AGENCIAS')).toBeNull();
     });
 });
