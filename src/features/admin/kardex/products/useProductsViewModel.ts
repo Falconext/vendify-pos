@@ -127,6 +127,9 @@ export const useProductsViewModel = () => {
 
     const COLUMNAS_ECOMMERCE = ['Tienda'];
     const COLUMNAS_DE_PLATA = ['Precio Venta', 'Costo', 'Valor Inventario', '% Venta', '% Provisión', 'Lotes'];
+    // Cuánto vale el inventario es dato del dueño: el vendedor no lo ve (pedido
+    // del 05-12). Tampoco quien tiene el costo oculto, porque se deduce de él.
+    const ocultarValorInventario = auth?.rol === 'USUARIO_EMPRESA' || !!(auth as any)?.ocultarPrecioCosto;
 
     const allColumns = useMemo(() => {
         // Rubros farmacéuticos: "Lotes" (próximo vencimiento) al costado de Producto, sin U.M/%Venta/%Provisión
@@ -1006,6 +1009,7 @@ export const useProductsViewModel = () => {
         isRestaurante,
         isCodigoBarrasEnabled,
         safeVisibleColumns,
+        ocultarValorInventario,
         stockSort,
         // Cambio rápido de categoría desde la tabla + filtro por categoría
         categories,

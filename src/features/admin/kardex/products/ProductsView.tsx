@@ -678,7 +678,7 @@ export default function ProductsView() {
             </div>
 
             {/* Resumen de Inventario */}
-            {!vm.soloImagenes && <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-5">
+            {!vm.soloImagenes && <div className={`grid grid-cols-1 ${vm.ocultarValorInventario ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3 sm:gap-4 mb-5`}>
                 <InventarioKpiCard
                     icon="solar:box-bold-duotone"
                     label={`Total de ${vm.labels.titulo.toLowerCase()}`}
@@ -690,11 +690,11 @@ export default function ProductsView() {
                     value={vm.resumenLoading ? '...' : vm.resumenInventario.totalCantidad.toLocaleString('es-PE')}
                     sub="Unidades"
                 />
-                <InventarioKpiCard
+                {!vm.ocultarValorInventario && <InventarioKpiCard
                     icon="solar:wallet-money-bold-duotone"
                     label="Valor total del inventario"
                     value={vm.resumenLoading ? '...' : `S/ ${vm.resumenInventario.totalValorInventario.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                />
+                />}
             </div>}
 
             {/* Main Content */}
