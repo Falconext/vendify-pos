@@ -1065,7 +1065,7 @@ export default function PerfilIndex() {
                                             Consulta de Validez SUNAT
                                         </p>
                                         <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
-                                            Credenciales de API que generas <strong>una vez</strong> en tu Clave SOL (Menú SOL → Empresas → Comprobantes de pago → Consulta de validez del CPE → Credenciales de API). Sirven para el botón <strong>“Verificar en SUNAT”</strong> cuando un comprobante queda en conciliación.
+                                            <strong>Opcional:</strong> el botón <strong>“Verificar en SUNAT”</strong> ya funciona sin esto. Si cargas las credenciales de API que generas una vez en tu Clave SOL (Menú SOL → Empresas → Comprobantes de pago → Consulta de validez del CPE → Credenciales de API), Krezka consulta directo a SUNAT con ellas.
                                         </p>
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                             <input
