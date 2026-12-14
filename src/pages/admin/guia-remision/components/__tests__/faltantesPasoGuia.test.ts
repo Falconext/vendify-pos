@@ -25,6 +25,11 @@ describe("avisos de la guía campo por campo (PUNTO FERRETERO 19-11)", () => {
         expect(f[0]).toMatch(/4 dígitos/);
         expect(faltantesPaso3({ ...ruta, partidaCodigoEstablecimiento: "0000" }, existe)).toEqual([]);
     });
+    it("privado con vehículo M1 o L no pide placa ni conductor (YARTEC 27-11)", () => {
+        const privado = { ...ruta, modoTransporte: "02", transportistaRuc: "", transportistaRazonSocial: "" };
+        expect(faltantesPaso3(privado, existe).join(" ")).toMatch(/placa del vehículo/);
+        expect(faltantesPaso3({ ...privado, vehiculoM1oL: true }, existe)).toEqual([]);
+    });
     it("transporte público: RUC y razón social del transportista", () => {
         const f = faltantesPaso3({ ...ruta, transportistaRuc: "2051", transportistaRazonSocial: "" }, existe);
         expect(f.join(" ")).toMatch(/11 dígitos/);

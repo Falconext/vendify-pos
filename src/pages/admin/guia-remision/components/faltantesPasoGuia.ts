@@ -21,6 +21,7 @@ export interface DatosPasoGuia {
     llegadaDireccion?: string | null;
     llegadaCodigoEstablecimiento?: string | null;
     modoTransporte?: string | null;
+    vehiculoM1oL?: boolean | null;
     tipoGuia?: string | null;
     transportistaRuc?: string | null;
     transportistaRazonSocial?: string | null;
@@ -94,7 +95,9 @@ export function faltantesPaso3(g: DatosPasoGuia, existeUbigeo: ExisteUbigeo): st
         if (!ruc) f.push("Escribe el RUC del transportista y búscalo.");
         else if (ruc.length !== 11) f.push("El RUC del transportista debe tener 11 dígitos.");
         if (!t(g.transportistaRazonSocial)) f.push("Falta la razón social del transportista (búscala con la lupa).");
-    } else if (t(g.modoTransporte) === "02") {
+    } else if (t(g.modoTransporte) === "02" && !g.vehiculoM1oL) {
+        // Auto ligero o moto (M1/L): SUNAT no pide placa ni conductor. El
+        // aviso del paso ya lo decía, pero "Siguiente" igual los exigía.
         const c = faltaDatoDelConductor(g);
         if (c) f.push(c);
     }

@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import { IGuiaRemision } from '@/zustand/guia-remision';
 import { useAuthStore } from '@/zustand/auth';
 import { BRAND } from '@/lib/branding';
+import { motivoImpreso } from '../components/motivoGuia';
 
 interface GuiaRemisionPrintProps {
     guia: IGuiaRemision;
@@ -170,7 +171,7 @@ const GuiaRemisionPrint = forwardRef<HTMLDivElement, GuiaRemisionPrintProps>(({ 
                 <div className="grid grid-cols-2 gap-4 mb-2 text-[10px]">
                     <div>
                         <span className="font-bold">MOTIVO DE TRASLADO: </span>
-                        <span className="uppercase">{guia?.tipoTraslado === '01' ? 'VENTA' : guia?.tipoTraslado === '02' ? 'COMPRA' : 'OTROS'}</span>
+                        <span className="uppercase">{motivoImpreso(guia?.tipoTraslado, guia?.observaciones)}</span>
                     </div>
                     <div>
                         <span className="font-bold">MODALIDAD DE TRASLADO: </span>

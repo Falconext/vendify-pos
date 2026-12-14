@@ -28,6 +28,9 @@ import { faltaDatoDelConductor, limpiarLicencia } from "./datosConductor";
 import { faltantesGuiaSunat } from "./reglasSunatGuia";
 import { avisoFaltantes, faltantesPaso1, faltantesPaso2, faltantesPaso3 } from "./faltantesPasoGuia";
 import { bultosSugeridos, codigoUnidad, pesoEnUnidad, pesoSugeridoKg, UNIDADES_BIEN } from "./pesoGuia";
+import { datosDestinatario, MIN_BUSQUEDA_CLIENTE, sirveComoDestinatario, type ClienteBuscado } from "./clienteGuia";
+import { get } from "@/utils/fetch";
+import { useDebounce } from "@/hooks/useDebounce";
 
 const MODO_TRANSPORTE_OPTIONS = [
     { id: "01", value: "TRANSPORTE PÚBLICO" },
@@ -324,6 +327,34 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
             llegadaDireccion: d.direccion,
             ...(d.ubigeo ? { llegadaUbigeo: d.ubigeo } : {}),
         }));
+    };
+    // Buscar al destinatario entre los clientes (o proveedores, en una compra)
+    // por nombre, alias o documento, en vez de tener que saberse el RUC.
+    const [busquedaCliente, setBusquedaCliente] = useState('');
+    const [verSugClientes, setVerSugClientes] = useState(false);
+    const [clientesEncontrados, setClientesEncontrados] = useState<ClienteBuscado[]>([]);
+    const [buscandoClientes, setBuscandoClientes] = useState(false);
+    const busquedaClienteDebounced = useDebounce(busquedaCliente.trim(), 300);
+    useEffect(() => {
+        const q = busquedaClienteDebounced;
+        if (!isOpen || q.length < MIN_BUSQUEDA_CLIENTE) { setClientesEncontrados([]); return; }
+        let vigente = true;
+        setBuscandoClientes(true);
+        const params = new URLSearchParams({ search: q, limit: '8', sort: 'nombre', order: 'asc', persona: isCompra ? 'PROVEEDOR' : 'CLIENTE' });
+        get(`clientes?${params.toString()}`)
+            .then((resp: any) => {
+                if (!vigente) return;
+                const lista: ClienteBuscado[] = resp?.code === 1 ? (resp.data?.clientes ?? []) : [];
+                setClientesEncontrados(lista.filter(sirveComoDestinatario));
+            })
+            .catch(() => { if (vigente) setClientesEncontrados([]); })
+            .finally(() => { if (vigente) setBuscandoClientes(false); });
+        return () => { vigente = false; };
+    }, [isOpen, busquedaClienteDebounced, isCompra]);
+    const elegirCliente = (c: ClienteBuscado) => {
+        setFormValues(prev => ({ ...prev, ...datosDestinatario(c, { conLlegada: !isCompra }) }));
+        setBusquedaCliente('');
+        setVerSugClientes(false);
     };
     // Llegadas usadas antes: primero las de este destinatario (pedido 22-11: el
     // mismo destino se repite y había que escribirlo cada vez).
@@ -1364,7 +1395,16 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
 
                                 <div className="p-4 rounded-xl border border-gray-100 dark:border-transparent bg-white dark:bg-[#111827]">
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                                        <TrasladoTypeSelect value={formValues.tipoTraslado} name="tipoTraslado" onChange={handleSelectChange} label="Motivo de Traslado" />
+                                        <div>
+                                            <TrasladoTypeSelect value={formValues.tipoTraslado} name="tipoTraslado" onChange={handleSelectChange} label="Motivo de Traslado" />
+                                            {/* Con "Otros" SUNAT recibe una descripción libre; se guarda en las observaciones. */}
+                                            {formValues.tipoTraslado === '13' && (
+                                                <div className="mt-3" data-testid="guia-descripcion-motivo">
+                                                    <InputPro autocomplete="off" label="Descripción del motivo" name="observaciones" value={formValues.observaciones || ""} onChange={handleChange} isLabel placeholder="Ej.: servicio, reparación, préstamo" />
+                                                    <p className="mt-1 text-[11px] text-gray-400">Sale en la guía como «Otros: …».</p>
+                                                </div>
+                                            )}
+                                        </div>
                                         <Select
                                             label="Modo Transporte"
                                             options={MODO_TRANSPORTE_OPTIONS}
@@ -1534,8 +1574,46 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                     <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
                                         {isCompra ? "En motivo COMPRA, registra al proveedor origen de los bienes."
                                             : isTrasladoMismaEmpresa ? "En traslado entre establecimientos, el destinatario es tu propia empresa."
-                                            : "Ingresa el documento — la razón social se completa automáticamente (DNI 8 / RUC 11 dígitos)."}
+                                            : "Busca a tu cliente por nombre o documento, o ingresa un DNI/RUC nuevo y la razón social se completa sola."}
                                     </p>
+
+                                    {!isTrasladoMismaEmpresa && (
+                                        <div className="relative mb-4">
+                                            <Icon icon="solar:magnifer-linear" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                                            <input
+                                                data-testid="guia-buscar-cliente"
+                                                autoComplete="off"
+                                                value={busquedaCliente}
+                                                onChange={(e) => { setBusquedaCliente(e.target.value); setVerSugClientes(true); }}
+                                                onFocus={() => setVerSugClientes(true)}
+                                                onBlur={() => setTimeout(() => setVerSugClientes(false), 150)}
+                                                placeholder={isCompra ? "Buscar proveedor registrado: nombre, RUC o DNI" : "Buscar cliente registrado: nombre, RUC o DNI"}
+                                                className="h-10 w-full rounded-lg border border-sky-200 bg-white pl-9 pr-3 text-sm outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-100 dark:border-sky-800/40 dark:bg-slate-800 dark:focus:ring-sky-900/30"
+                                            />
+                                            {verSugClientes && busquedaCliente.trim().length >= MIN_BUSQUEDA_CLIENTE && (
+                                                <ul data-testid="guia-sug-clientes" className="absolute left-0 right-0 top-full z-30 mt-1 max-h-72 overflow-auto rounded-xl border border-gray-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-[#111827]">
+                                                    {clientesEncontrados.map((c) => (
+                                                        <li key={c.id}>
+                                                            <button type="button" onMouseDown={(e) => { e.preventDefault(); elegirCliente(c); }}
+                                                                className="w-full px-3 py-2 text-left hover:bg-sky-50 dark:hover:bg-slate-800">
+                                                                <span className="block text-xs font-semibold text-gray-800 dark:text-gray-100">
+                                                                    {c.nombre}{c.alias ? ` · ${c.alias}` : ''}
+                                                                </span>
+                                                                <span className="block text-[11px] text-gray-500">
+                                                                    {c.nroDoc}{c.direccion ? ` · ${c.direccion}` : ''}
+                                                                </span>
+                                                            </button>
+                                                        </li>
+                                                    ))}
+                                                    {clientesEncontrados.length === 0 && (
+                                                        <li className="px-3 py-2 text-xs text-gray-500">
+                                                            {buscandoClientes ? 'Buscando…' : 'Sin coincidencias. Escribe el DNI o RUC abajo para un cliente nuevo.'}
+                                                        </li>
+                                                    )}
+                                                </ul>
+                                            )}
+                                        </div>
+                                    )}
 
                                     {isCompra && (
                                         <div className="mb-4 p-3 rounded-lg border border-amber-200 dark:border-amber-800/30 bg-amber-50 dark:bg-amber-900/10 text-sm">
@@ -2131,7 +2209,7 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                         <Icon icon="solar:notes-bold-duotone" className="text-gray-500" />
                                         Observaciones Adicionales
                                     </h4>
-                                    <InputPro autocomplete="off" label="Notas" name="observaciones" value={formValues.observaciones || ""} onChange={handleChange} isLabel />
+                                    <InputPro autocomplete="off" label={formValues.tipoTraslado === '13' ? "Notas (también es la descripción del motivo «Otros»)" : "Notas"} name="observaciones" value={formValues.observaciones || ""} onChange={handleChange} isLabel />
                                 </div>
 
                                 {!guiaToEdit?.id && origenId && shalomDisponible && (
