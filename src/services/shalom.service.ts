@@ -122,6 +122,10 @@ export const shalomService = {
     actualizarConfig: async (payload: ConectarInstanciaPayload): Promise<ShalomInstancia> =>
         unwrap(await api.patch('/shalom/instancia', payload)),
 
+    /** Agencia de origen y tamaño por defecto del Excel de Shalom Pro, sin conectar la cuenta. */
+    actualizarDatosExcel: async (payload: { agenciaOrigenId: string; agenciaOrigenNombre: string; tamanoDefault: string }): Promise<ShalomInstancia> =>
+        unwrap(await api.patch('/shalom/datos-excel', payload)),
+
     reconectar: async (): Promise<ShalomInstancia> =>
         unwrap(await api.post('/shalom/instancia/reconectar', {})),
 

@@ -11,6 +11,7 @@ import { useSearchParams } from 'react-router-dom';
 import CuentasBancariasConfig from '@/pages/admin/empresa/CuentasBancariasConfig';
 import MediosDePagoConfig from '@/pages/admin/empresa/MediosDePagoConfig';
 import ShalomProConexion from '@/components/ShalomProConexion';
+import ShalomDatosExcel from '@/components/ShalomDatosExcel';
 import OlvaConfiguracion from '@/components/OlvaConfiguracion';
 import { FechaAnteriorSerieToggle } from './FechaAnteriorSerieToggle';
 import { comprobanteDefaultEfectivo, esRegimenRus } from '@/features/admin/perfil/credencialesSunat';
@@ -477,11 +478,12 @@ export default function PerfilIndex() {
                             </div>
                         </div>
 
-                        <div className="p-5">
+                        <div className="space-y-4 p-5">
                             <ShalomProConexion
                                 sinTitulo
                                 nombreSugerido={perfil.empresa.nombreComercial || perfil.empresa.razonSocial}
                             />
+                            <ShalomDatosExcel />
                         </div>
                     </div>
                     )}

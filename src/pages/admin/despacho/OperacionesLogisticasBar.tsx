@@ -58,6 +58,30 @@ async function mensajeDeBlob(e: any): Promise<string> {
  * rótulos para preparar, y la plantilla de cada courier para cargar los envíos
  * en su portal.
  */
+const corto = (refs: string[]) => {
+    const limpias = refs.map((r) => r.replace(/-0+(\d)/, '-$1'));
+    return limpias.length > 3 ? `${limpias.slice(0, 3).join(', ')} y ${limpias.length - 3} más` : limpias.join(', ');
+};
+
+/**
+ * Qué le falta al Excel de Shalom Pro, en palabras del negocio; null si sale
+ * completo o si la revisión falla (no se frena la descarga por eso).
+ */
+export async function faltantesShalom(ids: number[]): Promise<string | null> {
+    try {
+        const resp = await apiClient.post('/envio-despacho/operaciones/revisar-shalom', { comprobanteIds: ids });
+        const r = resp.data?.data ?? resp.data;
+        if (!r?.envios) return null;
+        const partes: string[] = [];
+        if (r.sinOrigen) partes.push('falta tu agencia de origen (Configuración → Rastreo de envíos Shalom → Datos para el Excel)');
+        if (r.sinMercaderia?.length) partes.push(`${r.sinMercaderia.length} envío(s) sin tamaño de paquete (${corto(r.sinMercaderia)}): elige un tamaño por defecto en Configuración o en cada despacho`);
+        if (r.sinDestino?.length) partes.push(`${r.sinDestino.length} envío(s) sin agencia de destino (${corto(r.sinDestino)})`);
+        return partes.length ? partes.join('; ') + '.' : null;
+    } catch {
+        return null;
+    }
+}
+
 export function OperacionesLogisticasBar({ items, diaLabel, rotulosDisponibles, onRotulos }: Props) {
     const { alert } = useAlertStore();
     const [alcance, setAlcance] = useState<AlcanceOperaciones>('POR_PREPARAR');
@@ -84,6 +108,9 @@ export function OperacionesLogisticasBar({ items, diaLabel, rotulosDisponibles, 
         if (!ids.length || exportando) return;
         setExportando(formato);
         try {
+            // Shalom rechaza el archivo entero si una fila no trae origen, mercadería o destino:
+            // se avisa acá, antes de subirlo a su portal.
+            const faltan = formato === 'SHALOM' ? await faltantesShalom(ids) : null;
             const resp = await apiClient.post(
                 '/envio-despacho/operaciones/exportar',
                 { comprobanteIds: ids, formato },
@@ -101,7 +128,8 @@ export function OperacionesLogisticasBar({ items, diaLabel, rotulosDisponibles, 
             a.click();
             a.remove();
             window.URL.revokeObjectURL(url);
-            alert(`Excel ${EXPORTS.find((x) => x.id === formato)?.titulo} descargado`, 'success');
+            if (faltan) alert(`Excel descargado, pero Shalom lo rechazará: ${faltan}`, 'warning');
+            else alert(`Excel ${EXPORTS.find((x) => x.id === formato)?.titulo} descargado`, 'success');
         } catch (e) {
             alert(await mensajeDeBlob(e), 'warning');
         } finally {
