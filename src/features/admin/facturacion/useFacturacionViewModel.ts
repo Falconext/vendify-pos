@@ -1648,6 +1648,10 @@ export const useFacturacionViewModel = () => {
     };
 
     const handleProductClick = (product: any) => {
+        // Escanear un producto que ya está en el carrito no pasa por
+        // addProductsInvoice: suma +1 con updateProductInvoice. Así pasó en
+        // DEMENVER (2 adornos → 11 con el comprobante emitido en pantalla).
+        if (carritoBloqueadoPorTicket()) return;
         // ── Variantes (talla/color) ───────────────────────────────────────────
         // Si el producto tiene variantes activas y aún no se eligió una, abrir el
         // selector. Al elegir, handleSelectVariante re-inyecta la variante (que es
@@ -1974,6 +1978,10 @@ export const useFacturacionViewModel = () => {
     const handleBarcodeScan = async (codigo: string) => {
         const trimmed = codigo.trim();
         if (!trimmed) return;
+        if (carritoBloqueadoPorTicket()) {
+            setBarcodeInput('');
+            return;
+        }
         
         setBarcodeLoading(true);
         setBarcodeError(false);
