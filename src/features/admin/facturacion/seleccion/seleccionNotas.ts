@@ -30,7 +30,8 @@ export const notaElegidaDe = (item: any): NotaElegida => ({
     cliente: String(item.cliente?.nombre ?? '').trim(),
     telefono: String(item.cliente?.telefono ?? '').trim(),
     total: Number(item.mtoImpVenta) || 0,
-    saldo: Number(item.saldo) || 0,
+    // Convertida por completo: se cobra en su boleta/factura, no en la nota.
+    saldo: item.convertidoA && !item.porConvertir ? 0 : Number(item.saldo) || 0,
     moneda: String(item.tipoMoneda ?? 'PEN').toUpperCase() === 'USD' ? 'USD' : 'PEN',
     fecha: String(item.fechaEmision ?? ''),
     nroDoc: String(item.cliente?.nroDoc ?? '').trim(),

@@ -149,6 +149,8 @@ export interface IGuiaRemisionState {
     guiaRemisionActual: IGuiaRemision | null;
     detallesGuia: IDetalleGuiaRemision[];
     siguienteCorrelativo: number | null;
+    /** Serie con que sale la próxima guía: la configurada de la empresa, no la pedida. */
+    siguienteSerie: string | null;
 
     // Funciones
     getAllGuiasRemision: (params: any) => Promise<{ success: boolean; error?: string }>;
@@ -194,6 +196,7 @@ export const useGuiaRemisionStore = create<IGuiaRemisionState>()(devtools((set, 
     guiaRemisionActual: null,
     detallesGuia: [],
     siguienteCorrelativo: null,
+    siguienteSerie: null,
 
     getAllGuiasRemision: async (params: any) => {
         try {
@@ -391,10 +394,14 @@ export const useGuiaRemisionStore = create<IGuiaRemisionState>()(devtools((set, 
 
     getSiguienteCorrelativo: async (serie: string) => {
         try {
-            const resp: any = await fetchGet(`guia-remision/next-correlativo/${serie}`);
+            const resp: any = await fetchGet(`guia-remision/siguiente-numero/${serie}`);
+            const numero = resp?.data ?? resp;
 
-            if (resp !== undefined && resp !== null) {
-                set({ siguienteCorrelativo: resp }, false, 'GET_SIGUIENTE_CORRELATIVO');
+            if (numero !== undefined && numero !== null) {
+                set({
+                    siguienteCorrelativo: Number(numero?.correlativo ?? numero) || null,
+                    siguienteSerie: numero?.serie || null,
+                }, false, 'GET_SIGUIENTE_CORRELATIVO');
                 return { success: true };
             } else {
                 useAlertStore.getState().alert('Error al obtener el siguiente correlativo', 'error');
@@ -517,7 +524,8 @@ export const useGuiaRemisionStore = create<IGuiaRemisionState>()(devtools((set, 
         set({
             guiaRemisionActual: null,
             detallesGuia: [],
-            siguienteCorrelativo: null
+            siguienteCorrelativo: null,
+            siguienteSerie: null
         }, false, 'RESET_GUIA_REMISION');
     },
     downloadPdf: async (id: number) => {

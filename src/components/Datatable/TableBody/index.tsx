@@ -242,6 +242,7 @@ const TableBody: FC<ITableBodyProps> = ({ data, formValues, actions, columns }) 
                                                 : cell === 'RECHAZADO' ? 'Rechazado'
                                                 : cell === 'ANULADO' ? 'Anulado'
                                                 : cell === 'PENDIENTE_PAGO' ? 'Pendiente Pago'
+                                                : cell === 'CONVERTIDA' ? 'Convertida'
                                                 : cell === 'PAGO_PARCIAL' ? 'Parcial'
                                                 : cell === 'COMPLETADO' ? 'Completado'
                                                 : cell === 'ACEPTADO' ? 'Aceptado'

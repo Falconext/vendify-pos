@@ -140,7 +140,7 @@ const TIPOS_DOC_RELACIONADO = [
 const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComprobante }: ModalGuiaRemisionProps) => {
     const { auth, sedeActiva } = useAuthStore();
     const { sedes, listarSedes } = useSedesStore();
-    const { createGuiaRemision, updateGuiaRemision, enviarSunat, getSiguienteCorrelativo, siguienteCorrelativo, prefillDesdeComprobante, importarItemsExcel, descargarPlantillaItems, getSugerencias } = useGuiaRemisionStore();
+    const { createGuiaRemision, updateGuiaRemision, enviarSunat, getSiguienteCorrelativo, siguienteCorrelativo, siguienteSerie, prefillDesdeComprobante, importarItemsExcel, descargarPlantillaItems, getSugerencias } = useGuiaRemisionStore();
     const { getUbigeos, ubigeos } = useExtentionsStore();
     const { getClientFromDoc } = useClientsStore();
     const { getAllProducts, products, resetProducts } = useProductsStore();
@@ -609,9 +609,11 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
             const correlativoValue = typeof siguienteCorrelativo === 'object'
                 ? Number((siguienteCorrelativo as any).data ?? (siguienteCorrelativo as any).correlativo ?? 0)
                 : siguienteCorrelativo;
-            setFormValues(prev => ({ ...prev, correlativo: correlativoValue }));
+            // La serie también viene del backend: es la configurada de la empresa
+            // (WAWA emite con T004), que es con la que de verdad sale la guía.
+            setFormValues(prev => ({ ...prev, correlativo: correlativoValue, ...(siguienteSerie ? { serie: siguienteSerie } : {}) }));
         }
-    }, [siguienteCorrelativo]);
+    }, [siguienteCorrelativo, siguienteSerie]);
 
     // Update product options when store changes
     useEffect(() => {

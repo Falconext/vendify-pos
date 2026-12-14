@@ -1,4 +1,4 @@
-import { envioConjunto, mensajeEstadoCuenta, nombreDePila, motivoNoCobrar, resumirSeleccion, telefonoWhatsApp, type NotaElegida } from '../seleccionNotas';
+import { envioConjunto, mensajeEstadoCuenta, nombreDePila, motivoNoCobrar, notaElegidaDe, resumirSeleccion, telefonoWhatsApp, type NotaElegida } from '../seleccionNotas';
 
 const nota = (x: Partial<NotaElegida>): NotaElegida => ({
     id: 1, documento: 'NV01-00000085', tipoDoc: 'NV', clienteId: 7, cliente: 'ANA TORRES', telefono: '',
@@ -15,6 +15,12 @@ describe('notas elegidas', () => {
         expect(motivoNoCobrar(resumirSeleccion([nota({}), nota({ id: 2, clienteId: 8 })]))).toMatch(/mismo cliente/);
         expect(motivoNoCobrar(resumirSeleccion([nota({}), nota({ id: 2, moneda: 'USD' })]))).toMatch(/dólares/);
         expect(motivoNoCobrar(resumirSeleccion([nota({ saldo: 0 })]))).toMatch(/pagadas/);
+    });
+    it('una nota convertida por completo no se cobra: su saldo vive en el formal', () => {
+        const base = { id: 9, serie: 'NV01', correlativo: 13, mtoImpVenta: 1590, saldo: 1590, cliente: { nombre: 'LA CASA DEL AGRICULTOR' } };
+        expect(notaElegidaDe({ ...base, convertidoA: 'F0A1-00000003' }).saldo).toBe(0);
+        expect(notaElegidaDe({ ...base, convertidoA: 'F0A1-00000003', porConvertir: { detalles: [], total: 200, yaCobrado: 0 } }).saldo).toBe(1590);
+        expect(notaElegidaDe(base).saldo).toBe(1590);
     });
     it('normaliza el celular para WhatsApp', () => {
         expect(telefonoWhatsApp('987 654 321')).toBe('51987654321');

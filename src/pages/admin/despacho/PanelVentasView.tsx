@@ -523,8 +523,10 @@ export default function PanelVentasView() {
         vendedorCampoNombre: item.vendedor,
     });
 
+    // Una nota convertida se cobra en su boleta/factura: cobrarla aquí la cobraba
+    // dos veces (IRBA, NV01-13 → F0A1-3) y el backend ya lo rechaza.
     const puedeRegistrarCobro = (item: VentaPanelItem) =>
-        item.comprobanteId !== null && (item.estadoPago === 'PARCIAL' || item.estadoPago === 'PENDIENTE');
+        item.comprobanteId !== null && !item.esConvertida && (item.estadoPago === 'PARCIAL' || item.estadoPago === 'PENDIENTE');
 
     // Guarda: ¿se puede convertir este comprobante informal a boleta/factura?
     const puedeDocumentarComprobante = (item: VentaPanelItem) =>
@@ -1394,7 +1396,10 @@ export default function PanelVentasView() {
                             ) : (
                                 filasPagina.map((item) => {
                                     const tipoConf = TIPO_CONFIG[item.tipo] ?? { label: item.tipo, cls: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' };
-                                    const pagoConf = PAGO_CONFIG[item.estadoPago] ?? PAGO_CONFIG.PENDIENTE;
+                                    // Convertida: su estado de pago es el del formal, no el que quedó en la nota.
+                                    const pagoConf = item.esConvertida
+                                        ? { label: 'Ver formal', dot: 'bg-slate-400', cls: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' }
+                                        : PAGO_CONFIG[item.estadoPago] ?? PAGO_CONFIG.PENDIENTE;
                                     const sunatConf = SUNAT_CONFIG[item.estadoSunat] ?? SUNAT_CONFIG.NO_APLICA;
                                     const rowCls = item.esConvertida
                                         ? 'opacity-50 bg-slate-50/60 dark:bg-slate-800/40'
@@ -1451,7 +1456,7 @@ export default function PanelVentasView() {
                                             </td>
                                             {col('saldo') && (
                                                 <td className="px-3 py-2.5 text-sm font-bold text-right whitespace-nowrap">
-                                                    {(item.saldo ?? 0) > 0 ? (
+                                                    {!item.esConvertida && (item.saldo ?? 0) > 0 ? (
                                                         <span className="text-rose-500">
                                                             S/ {Number(item.saldo ?? 0).toFixed(2)}
                                                         </span>

@@ -85,6 +85,8 @@ const estadoPill = (estado?: string) => {
         return { label: 'Completado', dot: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-900/20' };
     if (['PENDIENTE_PAGO', 'PENDIENTE', 'ENVIANDO', 'EN_PROCESO', 'PROCESANDO'].includes(e))
         return { label: e === 'PENDIENTE_PAGO' ? 'Pend. pago' : 'En proceso', dot: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-900/20' };
+    if (e === 'CONVERTIDA')
+        return { label: 'Convertida', dot: 'bg-slate-400', text: 'text-slate-500 dark:text-slate-400', bg: 'bg-slate-100 dark:bg-slate-800' };
     if (['ANULADO', 'BAJA'].includes(e))
         return { label: 'Anulado', dot: 'bg-slate-400', text: 'text-slate-500 dark:text-slate-400', bg: 'bg-slate-100 dark:bg-slate-800' };
     if (['RECHAZADO', 'FALLIDO_ENVIO', 'ERROR', 'OBSERVADO'].includes(e))
@@ -294,6 +296,9 @@ const ComprobantesInformales = () => {
     ) : '';
 
     const productsTable = invoices?.filter((item: IInvoices) => !ocultarPedidoConvertido(item as any, ocultarConvertidos)).map((item: IInvoices) => {
+        // Convertida por completo a boleta/factura: el cobro vive en el formal, así que
+        // el "Pendiente" y el saldo que quedaron en la nota no aplican (IRBA, NV01-13).
+        const convertidaCompleta = Boolean(item?.convertidoA) && !item?.porConvertir && item.estadoEnvioSunat !== 'ANULADO';
         const despachoCompleto = item.comprobante === 'NOTA DE VENTA' && hasDespachoCompleto(item);
         const despachoFecha = item.envioDespacho?.creadoEn
             ? moment(item.envioDespacho.creadoEn).format('YYYY-MM-DD')
@@ -301,11 +306,11 @@ const ComprobantesInformales = () => {
 
         const estadoValue = ["BOLETA", "FACTURA", "NOTA DE CREDITO", "NOTA DE DEBITO"].includes(item.comprobante)
             ? item.estadoEnvioSunat
-            : item.estadoPago;
+            : convertidaCompleta ? 'CONVERTIDA' : item.estadoPago;
         // mtoImpVenta/saldo se guardan en la moneda nativa del comprobante (p.ej.
         // USD en una Nota de Venta en dólares); el símbolo debe reflejar esa moneda.
         const monedaSimboloFila = String(item.tipoMoneda).toUpperCase() === 'USD' ? 'US$' : 'S/';
-        const saldoStr = `${monedaSimboloFila} ${item?.saldo?.toFixed(2) || (0).toFixed(2)}`;
+        const saldoStr = convertidaCompleta ? '—' : `${monedaSimboloFila} ${item?.saldo?.toFixed(2) || (0).toFixed(2)}`;
         const estadoPillCfg = estadoPill(estadoValue);
         const fabricacion = item.tipoDoc === 'OT' ? (
             <EstadoFabricacionOT
@@ -325,7 +330,7 @@ const ComprobantesInformales = () => {
             comprobanteBadge: (
                 <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 whitespace-nowrap">{item.comprobante}</span>
             ),
-            documentoAfiliado: item?.numDocAfectado || item.numeroOrdenTrabajo,
+            documentoAfiliado: item?.numDocAfectado || item.numeroOrdenTrabajo || (convertidaCompleta ? `→ ${item.convertidoA}` : undefined),
             document: item?.cliente?.nroDoc,
             client: item?.cliente?.nombre,
             clientBadge: (
