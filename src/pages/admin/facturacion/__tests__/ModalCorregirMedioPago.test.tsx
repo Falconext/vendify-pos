@@ -4,7 +4,7 @@ import { get, patch } from '@/utils/fetch';
 
 jest.mock('@iconify/react', () => ({ Icon: () => null }));
 jest.mock('@/utils/fetch', () => ({ get: jest.fn(), patch: jest.fn() }));
-jest.mock('@/zustand/alert', () => ({ __esModule: true, default: { getState: () => ({ alert: jest.fn() }) } }));
+jest.mock('@/zustand/alert', () => ({ __esModule: true, default: { getState: () => ({ alert: jest.fn() }), setState: jest.fn() } }));
 jest.mock('@/zustand/cuentasBancarias', () => ({
     useCuentasBancariasStore: () => ({
         listar: jest.fn(),
