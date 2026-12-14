@@ -1,6 +1,6 @@
 // "Mis precios son sin IGV" (Empresa.preciosSinIgv, Perfil → Configuración).
 //
-// Pedido de Krezka: vende sus planes "S/ 129.90 + IGV". El POS siempre tomó el
+// Para el negocio que vende "S/ 129.90 + IGV". El POS siempre tomó el
 // precio del producto como precio CON IGV: Plan 129.90 + Instalación 50.00
 // salían Op. Gravada 152.46 + IGV 27.44 = 179.90. Con el interruptor, las líneas
 // gravadas valen precio × 1.18 (153.28 + 59.00 = 212.28; Op. Gravada 179.90 +

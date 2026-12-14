@@ -309,7 +309,7 @@ const GuiaRemision = () => {
     ];
 
     const selectedEstadoSunat = selectedRow?.estadoSunat || 'PENDIENTE';
-    // Dada de baja en Krezka: ya no se edita, envía ni elimina.
+    // Dada de baja en el sistema: ya no se edita, envía ni elimina.
     const selectedDeBaja = !!(selectedRow as any)?.bajaEn;
     const canEditGuia = !selectedDeBaja && ['PENDIENTE', 'FALLIDO_ENVIO', 'RECHAZADO'].includes(selectedEstadoSunat);
     const canDeleteGuia = !selectedDeBaja && ['PENDIENTE', 'FALLIDO_ENVIO', 'RECHAZADO'].includes(selectedEstadoSunat);
@@ -631,7 +631,7 @@ const GuiaRemision = () => {
                 >
                     <div className="p-4 space-y-3">
                         <p className="text-sm text-gray-600 dark:text-gray-300">
-                            La guía queda dada de baja en Krezka y el stock que movió vuelve al inventario. Ante SUNAT no cambia: una guía aceptada no se anula.
+                            La guía queda dada de baja en el sistema y el stock que movió vuelve al inventario. Ante SUNAT no cambia: una guía aceptada no se anula.
                         </p>
                         <InputPro
                             label="Motivo"

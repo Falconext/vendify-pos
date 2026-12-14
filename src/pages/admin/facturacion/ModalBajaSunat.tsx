@@ -91,7 +91,7 @@ export default function ModalBajaSunat({ comprobante, onClose, onAnulado }: Prop
                     {enTramite && (
                         <div className="rounded-xl border border-sky-200 bg-sky-50 dark:border-sky-800/40 dark:bg-sky-950/30 p-3 text-sky-800 dark:text-sky-300">
                             <p className="font-semibold">Baja enviada, SUNAT todavía la está procesando ({baja!.identificador}).</p>
-                            <p className="text-xs mt-1">Mientras tanto el comprobante sigue vigente. Krezka la vuelve a consultar sola cada 10 minutos.</p>
+                            <p className="text-xs mt-1">Mientras tanto el comprobante sigue vigente. El sistema la vuelve a consultar solo cada 10 minutos.</p>
                             <button type="button" onClick={() => void consultar()} disabled={cargando} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-sky-700 dark:text-sky-300 hover:underline disabled:opacity-50">
                                 <Icon icon="solar:refresh-bold-duotone" width={14} /> {cargando ? 'Consultando…' : 'Consultar ahora'}
                             </button>

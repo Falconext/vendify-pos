@@ -247,7 +247,7 @@ export const useFacturacionViewModel = () => {
     // El contexto completo (exportación, tipo de documento) se arma más abajo,
     // donde se conocen; los que escriben en el carrito lo leen de este ref.
     const preciosSinIgvActivo = Boolean((auth?.empresa as any)?.preciosSinIgv);
-    // Interruptor POR VENTA "Sumar IGV a mis precios" (resumen del carrito): Krezka
+    // Interruptor POR VENTA "Sumar IGV a mis precios" (resumen del carrito): hay quien
     // cobra +IGV a unos clientes y a otros el precio con IGV incluido. Arranca con
     // el valor de la empresa y vuelve a él en cada venta nueva (closeModalResponse).
     const [sumarIgvVenta, setSumarIgvVenta] = useState<boolean>(preciosSinIgvActivo);

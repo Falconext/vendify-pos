@@ -156,7 +156,7 @@ export interface IGuiaRemisionState {
     createGuiaRemision: (data: IGuiaRemision) => Promise<{ success: boolean; error?: string; data?: any }>;
     updateGuiaRemision: (id: number, data: Partial<IGuiaRemision>) => Promise<{ success: boolean; error?: string }>;
     deleteGuiaRemision: (id: number) => Promise<{ success: boolean; error?: string }>;
-    /** Baja en Krezka con motivo: el stock que movió la guía vuelve. */
+    /** Baja en el sistema con motivo: el stock que movió la guía vuelve. */
     darDeBajaGuia: (id: number, motivo: string) => Promise<{ success: boolean; error?: string }>;
     enviarSunat: (id: number) => Promise<{ success: boolean; error?: string }>;
     getSiguienteCorrelativo: (serie: string) => Promise<{ success: boolean; error?: string }>;

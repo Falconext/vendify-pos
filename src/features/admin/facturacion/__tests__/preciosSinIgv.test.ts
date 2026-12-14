@@ -10,7 +10,7 @@ import {
 } from '../preciosSinIgv';
 import { precioPorCantidad } from '../mayoristaMezcla';
 
-// "Mis precios son sin IGV" (Krezka: "S/ 129.90 + IGV").
+// "Mis precios son sin IGV" (se vende "S/ 129.90 + IGV").
 
 const ENCENDIDO: ContextoIgv = { activo: true, tipoDoc: '01' };
 const APAGADO: ContextoIgv = { activo: false, tipoDoc: '01' };
