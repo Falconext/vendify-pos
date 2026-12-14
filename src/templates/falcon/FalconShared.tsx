@@ -8,6 +8,7 @@ import { getProductPricing } from '@/templates/shared/pricing';
 import { buildStorePurchaseWhatsappUrl } from '@/utils/storeWhatsapp';
 
 import { sinStock } from '@/templates/shared/ventaSinStock';
+import { useEnvioGratisDesde } from '@/templates/shared/envioGratis';
 export const GREEN = '#1a8d4e';
 
 // True si el color es muy claro (poco contraste sobre fondo blanco).
@@ -359,7 +360,7 @@ export function FalconHeader({
 
             <div className="hidden items-center gap-2 text-sm font-semibold text-[#151515] xl:flex">
               <Icon icon="solar:sale-linear" width={20} style={{ color: '#e11d48' }} />
-              {editable(diseno?.falconSaleNote, 'Oferta: S/ 20 de descuento en tu primera compra.')}
+              {editable(diseno?.falconSaleNote, 'Compra fácil y recibe en casa.')}
             </div>
           </div>
 
@@ -435,8 +436,8 @@ export function FalconHeader({
 export function FalconBenefits({ green, diseno }: { green: string; diseno?: any }) {
   const benefits: [string, string, string][] = [
     ['solar:refresh-square-bold', editable(diseno?.falconBenefit1Title, 'Devoluciones fáciles'), editable(diseno?.falconBenefit1Text, 'De vendedores seleccionados')],
-    ['solar:delivery-bold', editable(diseno?.falconBenefit2Title, 'Envío rápido'), editable(diseno?.falconBenefit2Text, 'Entrega en 24 horas máx.')],
-    ['solar:card-bold', editable(diseno?.falconBenefit3Title, 'Pago seguro'), editable(diseno?.falconBenefit3Text, 'Pagos 100% protegidos')],
+    ['solar:delivery-bold', editable(diseno?.falconBenefit2Title, 'Envío rápido'), editable(diseno?.falconBenefit2Text, 'Te confirmamos la entrega')],
+    ['solar:card-bold', editable(diseno?.falconBenefit3Title, 'Pago seguro'), editable(diseno?.falconBenefit3Text, 'Paga como prefieras')],
     ['solar:sale-bold', 'Descuentos online', 'Descuentos por volumen'],
     ['solar:question-circle-bold', '¿Necesitas ayuda?', 'Soporte 24/7 dedicado'],
     ['solar:filter-bold', 'Productos curados', 'De vendedores seleccionados'],
@@ -525,9 +526,9 @@ export function FalconFooter({ tienda, slug, green, categories = [], diseno }: {
             </div>
           </div>
           <div>
-            <div className="flex items-start gap-3 text-sm"><Icon icon="solar:map-point-linear" width={20} style={{ color: green }} /><span>{editable(diseno?.falconFooterAddress, tienda?.direccion || 'Av. Principal 123, Lima, Perú')}</span></div>
+            <div className="flex items-start gap-3 text-sm"><Icon icon="solar:map-point-linear" width={20} style={{ color: green }} /><span>{editable(diseno?.falconFooterAddress, tienda?.direccion || '')}</span></div>
             <div className="mt-3 flex items-center gap-3 text-sm"><Icon icon="solar:letter-linear" width={20} style={{ color: green }} /><span>{tienda?.correo || tienda?.email || 'contacto@ejemplo.com'}</span></div>
-            <div className="mt-3 flex items-center gap-3 text-sm"><Icon icon="solar:phone-calling-linear" width={20} style={{ color: green }} /><span>{tienda?.whatsappTienda || tienda?.telefono || tienda?.celular || '+51 999 999 999'}</span></div>
+            <div className="mt-3 flex items-center gap-3 text-sm"><Icon icon="solar:phone-calling-linear" width={20} style={{ color: green }} /><span>{tienda?.whatsappTienda || tienda?.telefono || tienda?.celular || ''}</span></div>
             <button type="button" onClick={() => ir(`/tienda/${slug}/contacto`)} className="mt-6 inline-flex items-center gap-2 rounded-md px-6 py-3 text-sm font-black text-white transition-transform hover:scale-[1.02]" style={{ background: green }}>
               <Icon icon="solar:chat-round-dots-bold" width={18} /> {editable(diseno?.falconFooterContactButton, 'Contáctanos')}
             </button>
@@ -558,7 +559,8 @@ export function FalconQuickView({ producto, green, onClose, onAdd, onOpen }: { p
   const desc = plainText(producto?.detalle || producto?.descripcionLarga || producto?.descripcionCorta || '') ||
     'Lorem ipsum dolor sit amet consectetur. Est morbi cum bibendum id eleifend ultrices enim nec. Vitae morbi mus imperdiet tincidunt ultrices hendrerit.';
   const reviews = Number(producto?.numReviews || producto?.reviews || 1);
-  const sold = Number(producto?.vendidos || 21);
+  // Vendidos reales; sin dato no se muestra (antes: "21 vendidos en las últimas 24 horas" fijo).
+  const sold = Number(producto?.vendidos || 0);
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-black/50" onClick={onClose} />
@@ -569,7 +571,7 @@ export function FalconQuickView({ producto, green, onClose, onAdd, onOpen }: { p
           <h2 className="text-2xl font-black text-[#151515]">{name}</h2>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1.5"><div className="flex text-[#e11d48]">{Array.from({ length: 5 }).map((_, i) => <Icon key={i} icon="solar:star-bold" width={15} />)}</div><span className="text-sm text-gray-400">( {reviews} {reviews === 1 ? 'review' : 'reviews'} )</span></div>
-            <span className="inline-flex items-center gap-1.5 text-sm text-gray-500"><Icon icon="solar:fire-bold" width={16} className="text-[#e11d48]" /> {sold} vendidos en las últimas 24 horas</span>
+            {sold > 0 && <span className="inline-flex items-center gap-1.5 text-sm text-gray-500"><Icon icon="solar:fire-bold" width={16} className="text-[#e11d48]" /> {sold} vendidos</span>}
           </div>
           <div className="mt-5 flex items-center gap-3"><span className="text-2xl font-black text-[#151515]">{money(pricing.precioFinal)}</span>{pricing.enOferta && <span className="text-lg font-semibold text-gray-400 line-through">{money(pricing.precioRegular)}</span>}</div>
           {pricing.enOferta && <p className="mt-1 text-sm text-gray-500">Descuento: {money(pricing.precioRegular - pricing.precioFinal)} ({pricing.porcentajeDescuento}%)</p>}
@@ -587,12 +589,14 @@ export function FalconQuickView({ producto, green, onClose, onAdd, onOpen }: { p
 // ─────────────────────────────────────────────────────────────────────────────
 // Cart drawer
 // ─────────────────────────────────────────────────────────────────────────────
-export function FalconCartDrawer({ isOpen, onClose, carrito, actualizarCantidad, onCheckout, onViewCart, green, diseno, tienda }: {
+export function FalconCartDrawer({ isOpen, onClose, carrito, actualizarCantidad, onCheckout, onViewCart, green, diseno, tienda, slug }: {
+  slug?: string;
   isOpen: boolean; onClose: () => void; carrito: any[]; actualizarCantidad: (id: any, qty: number) => void; onCheckout: () => void; onViewCart: () => void; green: string; diseno?: any; tienda?: any;
 }) {
   const total = carrito.reduce((acc, it) => acc + Number(it?.precioUnitario || 0) * Number(it?.cantidad || 1), 0);
-  const FREE_SHIPPING = 500;
-  const progress = Math.min(100, (total / FREE_SHIPPING) * 100);
+  // Umbral REAL (Configuración → envío gratis desde). Antes era un 500 fijo.
+  const FREE_SHIPPING = useEnvioGratisDesde(slug);
+  const progress = FREE_SHIPPING > 0 ? Math.min(100, (total / FREE_SHIPPING) * 100) : 0;
 
   const cotizarPorWhatsApp = () => {
     if (!carrito.length) return;
@@ -636,8 +640,8 @@ export function FalconCartDrawer({ isOpen, onClose, carrito, actualizarCantidad,
               ))}
             </div>
             <div className="border-t border-gray-100 px-6 py-5">
-              <div className="relative h-2 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full transition-all" style={{ width: `${progress}%`, background: `repeating-linear-gradient(45deg, ${green}, ${green} 6px, #10b981 6px, #10b981 12px)` }} /></div>
-              <p className="mt-3 text-sm font-semibold text-[#151515]">{progress >= 100 ? <>{editable(diseno?.falconCartFreeText, '¡Felicidades! Tienes envío gratis')}</> : <>Te faltan <span style={{ color: green }}>{money(FREE_SHIPPING - total)}</span> para envío gratis</>}</p>
+              {!tienda?.envioACoordinar && FREE_SHIPPING > 0 && <><div className="relative h-2 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full transition-all" style={{ width: `${progress}%`, background: `repeating-linear-gradient(45deg, ${green}, ${green} 6px, #10b981 6px, #10b981 12px)` }} /></div>
+              <p className="mt-3 text-sm font-semibold text-[#151515]">{progress >= 100 ? <>{editable(diseno?.falconCartFreeText, '¡Felicidades! Tienes envío gratis')}</> : <>Te faltan <span style={{ color: green }}>{money(FREE_SHIPPING - total)}</span> para envío gratis</>}</p></>}
               <div className="mt-4 flex items-center justify-around border-y border-gray-100 py-3 text-gray-400">{['solar:bill-list-linear', 'solar:gift-linear', 'solar:box-linear', 'solar:ticket-sale-linear'].map((ic) => <Icon key={ic} icon={ic} width={22} />)}</div>
               <div className="mt-4 flex items-center justify-between"><span className="text-sm font-black uppercase tracking-wide text-gray-500">Subtotal</span><span className="text-lg font-black text-[#151515]">{money(total)}</span></div>
               <button type="button" onClick={onViewCart} className="mt-4 w-full rounded-md bg-[#151515] py-3.5 text-sm font-black uppercase tracking-wide text-white transition-transform hover:scale-[1.01]">{editable(diseno?.falconCartViewLabel, 'Ver carrito')}</button>

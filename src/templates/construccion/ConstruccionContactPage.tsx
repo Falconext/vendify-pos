@@ -5,6 +5,7 @@ import { ConstruccionFooter } from './ConstruccionHomePage';
 import ConstruccionHeader from './ConstruccionHeader';
 import { EnlaceTienda, useIrEnTienda } from '@/components/tienda/navTienda';
 import ConstruccionCartModal from './ConstruccionCartModal';
+import { enviarFormularioContacto, textoResultadoContacto, type ResultadoContacto } from '@/templates/shared/contactoTienda';
 
 const editable = (value: any, fallback: string) => String(value || '').trim() || fallback;
 
@@ -47,7 +48,7 @@ export default function ConstruccionContactPage({
   actualizarCantidad?: (id: any, cantidad: number) => void;
   onNavigate?: (page: 'home' | 'catalogo' | 'producto' | 'checkout' | 'contacto') => void;
 }) {
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<ResultadoContacto | null>(null);
   const contact = pickContact(tienda, diseno);
   const mapQuery = encodeURIComponent(contact.address || tienda?.nombreComercial || tienda?.razonSocial || 'Peru');
 
@@ -102,7 +103,7 @@ export default function ConstruccionContactPage({
             className="bg-[#f4f4f4] p-8 md:p-10"
             onSubmit={(event) => {
               event.preventDefault();
-              setSent(true);
+              setSent(enviarFormularioContacto(event.currentTarget, tienda, diseno));
             }}
           >
             <h2 className="text-[28px] font-black leading-tight text-[#151515]">{editable(diseno?.construccionContactTitle, 'Ponte en contacto con nosotros')}</h2>
@@ -122,7 +123,7 @@ export default function ConstruccionContactPage({
               Tu mensaje (opcional)
               <textarea rows={11} className="mt-2 w-full resize-none rounded border border-gray-200 bg-white p-4 text-[13px] font-semibold outline-none focus:border-[#111]" />
             </label>
-            {sent && <p className="mt-4 rounded bg-white px-4 py-3 text-[13px] font-bold text-emerald-700">Mensaje registrado correctamente.</p>}
+            {sent && <p className="mt-4 rounded bg-white px-4 py-3 text-[13px] font-bold text-emerald-700">{textoResultadoContacto(sent)}</p>}
             <button type="submit" className="mt-7 rounded-md px-7 py-3 text-[13px] font-black uppercase text-[#111]" style={{ background: cp }}>
               {editable(diseno?.construccionContactSubmitLabel, 'Enviar')}
             </button>

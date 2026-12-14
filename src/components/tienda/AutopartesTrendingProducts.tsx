@@ -72,7 +72,7 @@ export default function AutopartesTrendingProducts({ cp, slug, productos, diseno
           </div>
           
           <h3 className="text-2xl xl:text-3xl font-black leading-tight mb-6 z-10">
-            Asistencia Experta 24h Soporte
+            Asesoría para tu vehículo
           </h3>
           
           <button 

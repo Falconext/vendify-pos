@@ -5,6 +5,7 @@ import TecnologiaCartModal from '@/components/tienda/TecnologiaCartModal';
 import { ApiculturaFooter, ApiculturaHeader } from './ApiculturaParts';
 import { honeyCard, honeyHover, honeyPage, honeySection, honeyStagger, honeyTap, honeyViewport } from './motion';
 import { useIrEnTienda } from '@/components/tienda/navTienda';
+import { enviarFormularioContacto, textoResultadoContacto, type ResultadoContacto } from '@/templates/shared/contactoTienda';
 
 const honeyPattern = {
   backgroundImage:
@@ -46,7 +47,7 @@ export default function ApiculturaContactPage({
   actualizarCantidad?: (id: any, cantidad: number) => void;
   onNavigate?: (page: 'home' | 'catalogo' | 'producto' | 'checkout' | 'contacto') => void;
 }) {
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<ResultadoContacto | null>(null);
   const contact = pickContact(tienda, diseno);
   const mapQuery = encodeURIComponent(contact.address || tienda?.nombreComercial || tienda?.razonSocial || 'Peru');
   const displayAddress = contact.address || 'Dirección no configurada';
@@ -108,7 +109,7 @@ export default function ApiculturaContactPage({
             className="bg-[#F5F5F5] p-7 md:p-10"
             onSubmit={(event) => {
               event.preventDefault();
-              setSent(true);
+              setSent(enviarFormularioContacto(event.currentTarget, tienda, diseno));
             }}
           >
             <h2 className="text-3xl font-black text-black">{diseno?.apiculturaContactTitle || 'Ponte en contacto con nosotros'}</h2>
@@ -130,7 +131,7 @@ export default function ApiculturaContactPage({
             </label>
             {sent && (
               <p className="mt-4 rounded bg-white px-4 py-3 text-sm font-bold text-emerald-700">
-                Mensaje registrado en esta vista. Para recepción real, configura el canal de contacto de la tienda.
+                {textoResultadoContacto(sent)}
               </p>
             )}
             <motion.button type="submit" className="mt-7 rounded-full px-8 py-4 text-xs font-black uppercase tracking-wide text-black transition-transform hover:scale-[1.03]" style={{ backgroundColor: cp }} whileHover={{ scale: 1.04, y: -2 }} whileTap={honeyTap}>

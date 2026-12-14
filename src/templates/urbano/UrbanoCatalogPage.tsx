@@ -63,7 +63,8 @@ export default function UrbanoCatalogPage(props: UrbanoCatalogPageProps) {
     const [showMobileFilters, setShowMobileFilters] = useState(false);
     const diseno = tienda?.diseno || {};
     const navigate = useIrEnTienda(slug, diseno);
-    const storeLooksEmpty = !loading && productos.length === 0 && total === 0 && allCategorias.length === 0 && allMarcas.length === 0;
+    // Ejemplos solo en la vista previa del editor (antes también en la tienda real vacía).
+    const storeLooksEmpty = slug === 'preview' && !loading && productos.length === 0 && total === 0 && allCategorias.length === 0 && allMarcas.length === 0;
     const displayProducts = storeLooksEmpty ? getUrbanoTemplateProducts(diseno) : productos;
     const displayTotal = storeLooksEmpty ? displayProducts.length : total;
     const fallbackCategories = getUrbanoTemplateCategories(diseno);

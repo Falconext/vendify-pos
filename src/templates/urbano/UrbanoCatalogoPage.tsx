@@ -49,7 +49,9 @@ export default function UrbanoCatalogoPage({
 
   const realProducts = productos || [];
   const templateProducts = getUrbanoTemplateProducts(activeDiseno);
-  const displayProducts = realProducts.length ? realProducts : templateProducts;
+  // Los productos de ejemplo solo en la vista previa del editor: en la tienda real
+  // el comprador los veía como si estuvieran a la venta.
+  const displayProducts = realProducts.length || slug !== 'preview' ? realProducts : templateProducts;
   const fallbackCategories = getUrbanoTemplateCategories(diseno);
   const categoryNameFromProduct = (product: any) =>
     typeof product?.categoria === 'object' ? product.categoria?.nombre : product?.categoria;

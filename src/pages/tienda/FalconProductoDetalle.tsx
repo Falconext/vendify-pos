@@ -343,7 +343,7 @@ export function FalconProductoDetalleView({
         </div>
       </div>
 
-      <FalconCartDrawer isOpen={mostrarCarrito} onClose={() => setMostrarCarrito(false)} carrito={carrito} actualizarCantidad={actualizarCantidad} onCheckout={() => { setMostrarCarrito(false); go(`/tienda/${slug}/checkout`, 'checkout'); }} onViewCart={() => { setMostrarCarrito(false); goCatalog(); }} green={green} diseno={diseno} tienda={tienda} />
+      <FalconCartDrawer slug={slug} isOpen={mostrarCarrito} onClose={() => setMostrarCarrito(false)} carrito={carrito} actualizarCantidad={actualizarCantidad} onCheckout={() => { setMostrarCarrito(false); go(`/tienda/${slug}/checkout`, 'checkout'); }} onViewCart={() => { setMostrarCarrito(false); goCatalog(); }} green={green} diseno={diseno} tienda={tienda} />
       <FalconWishlistDrawer isOpen={showWishlist} onClose={() => setShowWishlist(false)} items={wishlist} onRemove={(id) => setWishlist((prev) => prev.filter((x) => x.id !== id))} onViewAll={() => { setShowWishlist(false); goCatalog(); }} green={green} />
       <FalconCompareModal isOpen={showCompare} onClose={() => setShowCompare(false)} items={compare} onRemove={(id) => setCompare((prev) => prev.filter((x) => x.id !== id))} onRemoveAll={() => { setCompare([]); setShowCompare(false); }} onAdd={(p) => { addCompare(p); setShowCompare(false); }} green={green} />
       <AnimatePresence>

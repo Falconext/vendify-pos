@@ -67,16 +67,7 @@ export default function ProductCardAutopartes({ producto, slug, diseno, onAddToC
                     {producto.descripcion}
                 </h3>
 
-                <div className="flex items-center gap-1.5 mb-3">
-                    <div className="flex text-[#F5B01D] text-[10px]">
-                        <Icon icon="solar:star-bold" />
-                        <Icon icon="solar:star-bold" />
-                        <Icon icon="solar:star-bold" />
-                        <Icon icon="solar:star-bold" />
-                        <Icon icon="solar:star-linear" />
-                    </div>
-                    <span className="text-[10px] text-gray-400 font-medium">135k Reseñas</span>
-                </div>
+                {/* Sin estrellas ni "135k reseñas" inventados. */}
 
                 <div className="mt-auto flex items-baseline gap-2 mb-4">
                     {producto.precioOriginal && Number(producto.precioOriginal) > Number(producto.precioUnitario) ? (

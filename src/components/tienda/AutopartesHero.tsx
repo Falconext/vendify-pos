@@ -13,7 +13,8 @@ export default function AutopartesHero({ cp, slug, diseno, productos }: Autopart
   const navigate = useNavigate();
 
   const heroTitle = diseno?.heroTitle || "Frenos de Motor\nAlta Calidad";
-  const heroSubtitle = diseno?.heroSubtitle || "Instalación de repuestos en los servicios de nuestros socios. Por tiempo limitado para clientes nuevos, obtén envío gratis en tus pedidos.";
+  // Sin "envío gratis por tiempo limitado" inventado.
+  const heroSubtitle = diseno?.heroSubtitle || "Instalación de repuestos en los servicios de nuestros socios.";
   const heroImage = diseno?.autopartesHeroImageUrl || '/assets/templates/autopartes/banner1.png';
   const sideTopImage = diseno?.autopartesSideTopImageUrl || '/assets/templates/autopartes/banner2.png';
   const sideBottomImage = diseno?.autopartesSideBottomImageUrl || '/assets/templates/autopartes/banner3.png';
@@ -143,7 +144,7 @@ export default function AutopartesHero({ cp, slug, diseno, productos }: Autopart
             Selecciona las Piezas de tu Vehículo
           </h3>
           <p className="text-gray-400 text-sm">
-            Colección de más de <span style={{ color: cp }} className="font-bold">40,000+ partes de Autos y Camiones</span>
+            Encuentra <span style={{ color: cp }} className="font-bold">partes de autos y camiones</span>
           </p>
         </div>
 

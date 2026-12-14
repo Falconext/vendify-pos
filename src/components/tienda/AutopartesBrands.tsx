@@ -1,6 +1,7 @@
 import React from 'react';
 import { Icon } from '@iconify/react';
 import { useNavigate } from 'react-router-dom';
+import { listaDelDueno } from '@/templates/shared/contenidoDelDueno';
 
 interface Props {
   cp: string;
@@ -12,23 +13,12 @@ export default function AutopartesBrands({ cp, slug, diseno }: Props) {
   const navigate = useNavigate();
   const brandsImage = diseno?.autopartesBrandsImageUrl || '/assets/templates/autopartes/marcas.png';
 
-  const brands = [
-    { name: 'AYD', logo: '/assets/templates/autopartes/producto.png' },
-    { name: 'Rolex', logo: '/assets/templates/autopartes/producto.png' },
-    { name: 'Xenery', logo: '/assets/templates/autopartes/producto.png' },
-    { name: 'Aqua Plus', logo: '/assets/templates/autopartes/producto.png' },
-    { name: 'APC', logo: '/assets/templates/autopartes/producto.png' },
-    { name: 'Ariete', logo: '/assets/templates/autopartes/producto.png' },
-    { name: 'Arnott', logo: '/assets/templates/autopartes/producto.png' },
-    { name: 'As Catalizadores', logo: '/assets/templates/autopartes/producto.png' },
-    { name: 'Apple', logo: '/assets/templates/autopartes/producto.png' },
-    { name: 'Ashika', logo: '/assets/templates/autopartes/producto.png' },
-    { name: 'Asmet', logo: '/assets/templates/autopartes/producto.png' },
-    { name: 'Axpock', logo: '/assets/templates/autopartes/producto.png' },
-    { name: 'Aster', logo: '/assets/templates/autopartes/producto.png' },
-    { name: 'Autoteile', logo: '/assets/templates/autopartes/producto.png' },
-    { name: 'Auger', logo: '/assets/templates/autopartes/producto.png' },
-  ];
+  // Solo las marcas que el negocio escribió: antes salían "Rolex" y "Apple" en una tienda de autopartes.
+  const brands = listaDelDueno(diseno?.autopartesMarcas).map((name) => ({ name }));
+  const irCatalogo = (search?: string) => {
+    if (slug === 'preview') { window.dispatchEvent(new CustomEvent('preview-nav', { detail: 'catalogo' })); return; }
+    navigate(`/tienda/${slug}/catalogo${search ? `?search=${encodeURIComponent(search)}` : ''}`);
+  };
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 xl:px-8 py-16">
@@ -44,7 +34,7 @@ export default function AutopartesBrands({ cp, slug, diseno }: Props) {
           </div>
           
           <div className="flex items-center gap-2 mb-4 z-10 text-xs relative">
-            <span className="font-bold text-white">Ventas Flash (15%)</span>
+            <span className="font-bold text-white">{diseno?.autopartesFlashLabel || 'Destacados'}</span>
             <div className="h-px bg-white/30 flex-1"></div>
           </div>
           <h3 className="text-3xl font-black leading-tight mb-6 z-10 relative">
@@ -67,7 +57,7 @@ export default function AutopartesBrands({ cp, slug, diseno }: Props) {
         </div>
 
         {/* Right: Brands Grid */}
-        <div className="flex-1 bg-white rounded-2xl p-8 border border-gray-100 shadow-sm">
+        {brands.length > 0 && <div className="flex-1 bg-white rounded-2xl p-8 border border-gray-100 shadow-sm">
           <div className="flex items-center gap-2 mb-1.5">
             <div className="flex gap-[3px]">
               <div className="w-3 h-0.5 transform -skew-x-[30deg]" style={{ backgroundColor: cp }}></div>
@@ -81,7 +71,7 @@ export default function AutopartesBrands({ cp, slug, diseno }: Props) {
               Comprar por Marcas
             </h2>
             
-            <button className="px-5 py-2.5 border border-red-600 text-red-600 rounded text-sm font-bold flex items-center gap-2 hover:bg-red-50 transition-colors">
+            <button type="button" onClick={() => irCatalogo()} className="px-5 py-2.5 border border-red-600 text-red-600 rounded text-sm font-bold flex items-center gap-2 hover:bg-red-50 transition-colors">
               Más Marcas
               <Icon icon="solar:arrow-right-up-linear" className="bg-red-600 text-white rounded-full w-4 h-4 p-0.5" />
             </button>
@@ -89,7 +79,7 @@ export default function AutopartesBrands({ cp, slug, diseno }: Props) {
 
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
             {brands.map((brand, idx) => (
-              <div key={idx} className="flex flex-col items-center justify-center p-4 rounded-xl border border-transparent hover:border-gray-200 hover:shadow-lg transition-all cursor-pointer bg-white group">
+              <div key={idx} role="button" tabIndex={0} onClick={() => irCatalogo(brand.name)} onKeyDown={(e) => { if (e.key === 'Enter') irCatalogo(brand.name); }} className="flex flex-col items-center justify-center p-4 rounded-xl border border-transparent hover:border-gray-200 hover:shadow-lg transition-all cursor-pointer bg-white group">
                 <div className="h-12 w-full flex items-center justify-center mb-3 grayscale group-hover:grayscale-0 transition-all opacity-60 group-hover:opacity-100">
                   <div className="text-2xl font-black tracking-widest text-gray-800">{brand.name.toUpperCase().substring(0,4)}</div>
                 </div>
@@ -97,7 +87,7 @@ export default function AutopartesBrands({ cp, slug, diseno }: Props) {
               </div>
             ))}
           </div>
-        </div>
+        </div>}
 
       </div>
     </div>

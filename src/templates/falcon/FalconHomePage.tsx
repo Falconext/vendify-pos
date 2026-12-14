@@ -136,7 +136,7 @@ export default function FalconHomePage({
                 <span className="text-[#ffc94d]">{editable(diseno?.falconHeroHighlight, '4K')}</span> {editable(diseno?.falconHeroTitleTop, 'LCD')}
                 <br />{editable(diseno?.falconHeroTitle, 'Quantum Vision LCD')}
               </h1>
-              <p className="mt-5 text-sm font-semibold text-white/80 md:text-base">{editable(diseno?.falconHeroSubtitle, 'Tiempo limitado: solo en línea.')}</p>
+              <p className="mt-5 text-sm font-semibold text-white/80 md:text-base">{editable(diseno?.falconHeroSubtitle, 'Compra en línea y recibe en casa.')}</p>
               <button type="button" onClick={() => runAction('falconHeroAction')} className="mt-8 w-fit whitespace-nowrap rounded-md bg-white px-6 py-3.5 text-sm font-black text-[#151515] shadow-xl transition-transform hover:scale-[1.03] sm:px-8">{editable(diseno?.falconHeroButton, 'Comprar ahora')}</button>
             </div>
             {heroImg && (
@@ -156,7 +156,7 @@ export default function FalconHomePage({
                 <div className="relative z-10 flex max-w-[58%] flex-col justify-center text-white">
                   <p className="text-lg font-black">{b.eyebrow}</p>
                   <h3 className="mt-1 text-xl font-black leading-tight">{b.title}</h3>
-                  <p className="mt-4 text-xs font-semibold text-white/70">{editable(diseno?.falconSideNote, 'Tiempo limitado: solo en línea.')}</p>
+                  <p className="mt-4 text-xs font-semibold text-white/70">{editable(diseno?.falconSideNote, 'Compra en línea y recibe en casa.')}</p>
                 </div>
                 {b.img && (
                   b.banner
@@ -340,7 +340,7 @@ export default function FalconHomePage({
       <FalconBenefits green={green} diseno={diseno} />
       <FalconFooter tienda={tienda} slug={slug} green={green} categories={categoryNames} diseno={diseno} />
 
-      <FalconCartDrawer isOpen={mostrarCarrito} onClose={() => setMostrarCarrito(false)} carrito={carrito} actualizarCantidad={actualizarCantidad} onCheckout={() => { setMostrarCarrito(false); irACheckout(); }} onViewCart={() => { setMostrarCarrito(false); goCatalog(); }} green={green} diseno={diseno} tienda={tienda} />
+      <FalconCartDrawer slug={slug} isOpen={mostrarCarrito} onClose={() => setMostrarCarrito(false)} carrito={carrito} actualizarCantidad={actualizarCantidad} onCheckout={() => { setMostrarCarrito(false); irACheckout(); }} onViewCart={() => { setMostrarCarrito(false); goCatalog(); }} green={green} diseno={diseno} tienda={tienda} />
       <FalconWishlistDrawer isOpen={showWishlist} onClose={() => setShowWishlist(false)} items={wishlist} onRemove={(id) => setWishlist((prev) => prev.filter((x) => x.id !== id))} onViewAll={() => { setShowWishlist(false); goCatalog(); }} green={green} />
       <FalconCompareModal isOpen={showCompare} onClose={() => setShowCompare(false)} items={compare} onRemove={(id) => setCompare((prev) => prev.filter((x) => x.id !== id))} onRemoveAll={() => { setCompare([]); setShowCompare(false); }} onAdd={(p) => { agregarAlCarrito(p); setShowCompare(false); setMostrarCarrito(true); }} green={green} />
 

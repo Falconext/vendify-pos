@@ -27,10 +27,6 @@ export default function AutopartesDealsOfTheWeek({ cp, slug, productos, diseno, 
   const widgetTwoImage = diseno?.autopartesWidgetTwoImageUrl || '/assets/templates/autopartes/widget2.png';
   const widgetThreeImage = diseno?.autopartesWidgetThreeImageUrl || '/assets/templates/autopartes/widget3.png';
 
-  const fallbackOfferEndRef = React.useRef<Date | null>(null);
-  if (!fallbackOfferEndRef.current) {
-    fallbackOfferEndRef.current = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  }
 
   React.useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
@@ -67,18 +63,21 @@ export default function AutopartesDealsOfTheWeek({ cp, slug, productos, diseno, 
   const featuredDeal = sliderProducts[activeIndex] || productos[0];
   const dealImage = featuredDeal?.imagenUrl || productImage;
   const precioNormal = Number(featuredDeal?.precioRegular ?? featuredDeal?.precioOriginal ?? featuredDeal?.precioUnitario ?? 0);
-  const precioOferta = featuredDeal?.precioOferta != null ? Number(featuredDeal.precioOferta) : Number(precioNormal * 0.8);
+  // Sin oferta real no se inventa descuento: antes se mostraba (y se llevaba al carrito) el 80% del precio.
+  const precioOferta = featuredDeal?.precioOferta != null && Number(featuredDeal.precioOferta) > 0 ? Number(featuredDeal.precioOferta) : precioNormal;
   const porcentajeDescuento = precioNormal > 0 ? Math.round((1 - (precioOferta / precioNormal)) * 100) : 0;
 
-  const finOferta = parseDate(featuredDeal?.fechaFinOferta, true) || fallbackOfferEndRef.current || now;
-  const timeLeft = Math.max(0, finOferta.getTime() - now.getTime());
+  // La cuenta regresiva solo con fecha de fin real (antes: "7 días" que se reiniciaban en cada visita).
+  const finOferta = parseDate(featuredDeal?.fechaFinOferta, true);
+  const conCuenta = Boolean(finOferta && finOferta.getTime() > now.getTime());
+  const timeLeft = finOferta ? Math.max(0, finOferta.getTime() - now.getTime()) : 0;
   const days = Math.floor(timeLeft / (1000 * 60 * 60 * 24));
   const hours = Math.floor((timeLeft % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
   const minutes = Math.floor((timeLeft % (1000 * 60 * 60)) / (1000 * 60));
   const seconds = Math.floor((timeLeft % (1000 * 60)) / 1000);
 
   const disponibles = Math.max(0, Number(featuredDeal?.stock ?? 0));
-  const vendidos = Math.max(0, Number(featuredDeal?.ventas ?? featuredDeal?.vendidos ?? 12));
+  const vendidos = Math.max(0, Number(featuredDeal?.ventas ?? featuredDeal?.vendidos ?? 0));
   const totalInventario = Math.max(1, disponibles + vendidos);
   const progresoVentas = Math.min(100, Math.max(8, (vendidos / totalInventario) * 100));
   const wished = featuredDeal ? isFavorito(featuredDeal.id, slug) : false;
@@ -183,12 +182,7 @@ export default function AutopartesDealsOfTheWeek({ cp, slug, productos, diseno, 
                   </div>
 
                   <div className="w-full md:w-1/2 flex flex-col">
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className="flex text-[#F5B01D] text-xs">
-                        <Icon icon="solar:star-bold" /><Icon icon="solar:star-bold" /><Icon icon="solar:star-bold" /><Icon icon="solar:star-bold" /><Icon icon="solar:star-linear" />
-                      </div>
-                      <span className="text-xs text-gray-500 font-medium">(126) Reseñas</span>
-                    </div>
+                    {/* Sin "(126) reseñas" inventadas. */}
                     
                     <h3 className="text-2xl md:text-3xl font-black text-gray-900 leading-tight mb-4 line-clamp-2">
                       {featuredDeal.descripcion}
@@ -196,7 +190,7 @@ export default function AutopartesDealsOfTheWeek({ cp, slug, productos, diseno, 
                     
                     <div className="flex items-baseline gap-3 mb-6">
                       <span className="text-2xl font-black text-red-600">S/ {precioOferta.toFixed(2)}</span>
-                      <span className="text-sm font-bold text-gray-400 line-through">S/ {precioNormal.toFixed(2)}</span>
+                      {precioOferta < precioNormal && <span className="text-sm font-bold text-gray-400 line-through">S/ {precioNormal.toFixed(2)}</span>}
                       {porcentajeDescuento > 0 && (
                         <span className="text-[10px] font-black text-white bg-red-600 rounded px-2 py-1">-{porcentajeDescuento}%</span>
                       )}
@@ -210,7 +204,7 @@ export default function AutopartesDealsOfTheWeek({ cp, slug, productos, diseno, 
                       <div className="absolute top-0 left-0 h-full bg-red-600 rounded-full" style={{ width: `${progresoVentas}%` }}></div>
                     </div>
 
-                    <div className="flex gap-3 mb-8">
+                    {conCuenta && <div className="flex gap-3 mb-8">
                       <div className="flex flex-col items-center">
                         <div className="w-12 h-12 border border-gray-200 rounded flex items-center justify-center text-base font-black text-gray-900 mb-1">{days}</div>
                         <span className="text-[9px] text-gray-400 font-bold uppercase">Días</span>
@@ -227,7 +221,7 @@ export default function AutopartesDealsOfTheWeek({ cp, slug, productos, diseno, 
                         <div className="w-12 h-12 border border-gray-200 rounded flex items-center justify-center text-base font-black text-gray-900 mb-1">{seconds}</div>
                         <span className="text-[9px] text-gray-400 font-bold uppercase">Seg</span>
                       </div>
-                    </div>
+                    </div>}
 
                   <div className="flex items-center gap-2">
                     <button onClick={handleAddToCart} className="px-5 py-2.5 bg-[#1A1A1A] text-white font-bold rounded text-xs hover:bg-black transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed" disabled={!actionProduct || sinStock(Number(featuredDeal?.stock ?? 1))}>
@@ -343,7 +337,7 @@ export default function AutopartesDealsOfTheWeek({ cp, slug, productos, diseno, 
             </div>
             <div className="relative z-10 max-w-[70%]">
               <span className="inline-block px-2 py-0.5 bg-[#00C4B5] text-white text-[9px] font-bold rounded mb-2">Top Marcas</span>
-              <h3 className="text-xl md:text-2xl font-black text-white leading-tight mb-1">{diseno?.widgetThreeTitle || 'COMPRA 1 LLEVA 1!'}</h3>
+              <h3 className="text-xl md:text-2xl font-black text-white leading-tight mb-1">{diseno?.widgetThreeTitle || 'OFERTAS DE LA SEMANA'}</h3>
               <p className="text-[10px] text-white/80 mb-4">{diseno?.widgetThreeSubtitle || '¡Aprovecha ahora!'}</p>
               
               <div className="flex items-center gap-3">

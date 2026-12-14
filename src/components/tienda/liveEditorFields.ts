@@ -5,6 +5,7 @@
  */
 
 import { camposDeMenu } from '@/components/tienda/navTienda';
+import { AYUDA_MARCAS, AYUDA_TESTIMONIOS } from '@/templates/shared/contenidoDelDueno';
 import { FALCON_MENU_ATENCION, FALCON_MENU_OFERTAS, FALCON_MENU_PIE } from '@/templates/falcon/menuFalcon';
 import { CONSTRUCCION_MENU, CONSTRUCCION_MENU_PIE } from '@/templates/construccion/menuConstruccion';
 import { URBANO_MENU } from '@/templates/urbano/menu';
@@ -161,6 +162,8 @@ export const URBANO_IMAGE_FIELDS: ImageFieldDef[] = [
 // TEXTOS
 // ─────────────────────────────────────────────────────────────────────────────
 const AUTOPARTES_TEXT_FIELDS: TextFieldDef[] = [
+  { key: 'autopartesMarcas', label: 'Marcas que vendes', placeholder: 'Bosch, NGK, Mobil', group: 'Marcas', hint: AYUDA_MARCAS },
+  { key: 'autopartesFlashLabel', label: 'Banner de marcas: etiqueta', placeholder: 'Destacados', group: 'Marcas' },
   { key: 'heroTitle', label: 'Título del banner', placeholder: 'Repuestos de Alto Rendimiento', group: 'Hero' },
   { key: 'heroSubtitle', label: 'Subtítulo del banner', placeholder: 'Encuentra los mejores repuestos...', group: 'Hero' },
   { key: 'comunidadTitle', label: 'Título de la comunidad', placeholder: 'Sé parte de nuestra comunidad', group: 'Comunidad' },

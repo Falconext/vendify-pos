@@ -242,25 +242,7 @@ export function FalconBlogView({
                 )}
               </div>
 
-              {/* Comment form */}
-              <div className="mt-10">
-                <h3 className="text-2xl font-black text-[#151515]">{editable(diseno?.falconBlogCommentTitle, 'Deja un comentario')}</h3>
-                <p className="mt-2 text-sm text-gray-500">Tu correo electrónico no será publicado. Los campos obligatorios están marcados con *</p>
-                <form className="mt-6 space-y-5" onSubmit={(e) => e.preventDefault()}>
-                  <div className="grid gap-5 md:grid-cols-2">
-                    <div className="flex items-center overflow-hidden rounded-md border border-gray-300">
-                      <input placeholder="Tu nombre" className="min-w-0 flex-1 bg-transparent px-4 py-4 text-sm outline-none placeholder:text-gray-400" />
-                      <Icon icon="solar:user-linear" width={20} className="mr-4 text-gray-400" />
-                    </div>
-                    <div className="flex items-center overflow-hidden rounded-md border border-gray-300">
-                      <input type="email" placeholder="Tu correo" className="min-w-0 flex-1 bg-transparent px-4 py-4 text-sm outline-none placeholder:text-gray-400" />
-                      <Icon icon="solar:letter-linear" width={20} className="mr-4 text-gray-400" />
-                    </div>
-                  </div>
-                  <textarea rows={6} placeholder="Escribe tu comentario..." className="w-full rounded-md border border-gray-300 px-4 py-4 text-sm outline-none placeholder:text-gray-400" />
-                  <motion.button type="submit" whileHover={{ y: -2 }} whileTap={falconTap} className="rounded-md px-8 py-4 text-sm font-black text-white" style={{ background: green }}>{editable(diseno?.falconBlogCommentButton, 'Enviar comentario')}</motion.button>
-                </form>
-              </div>
+              {/* Sin comentarios: no hay dónde guardarlos y el formulario los perdía en silencio. */}
             </motion.article>
           </motion.div>
         </div>
@@ -295,7 +277,7 @@ export function FalconBlogView({
 
       <FalconFooter tienda={tienda} slug={slug} green={green} categories={categoryNames} diseno={diseno} />
 
-      <FalconCartDrawer isOpen={mostrarCarrito} onClose={() => setMostrarCarrito(false)} carrito={carrito} actualizarCantidad={actualizarCantidad} onCheckout={() => { setMostrarCarrito(false); goCheckout(); }} onViewCart={() => { setMostrarCarrito(false); goCatalog(); }} green={green} diseno={diseno} tienda={tienda} />
+      <FalconCartDrawer slug={slug} isOpen={mostrarCarrito} onClose={() => setMostrarCarrito(false)} carrito={carrito} actualizarCantidad={actualizarCantidad} onCheckout={() => { setMostrarCarrito(false); goCheckout(); }} onViewCart={() => { setMostrarCarrito(false); goCatalog(); }} green={green} diseno={diseno} tienda={tienda} />
     </div>
   );
 }

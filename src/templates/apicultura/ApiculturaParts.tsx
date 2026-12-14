@@ -160,7 +160,7 @@ export function ApiculturaFooter({ tienda, slug, diseno, cp, categories = [] }: 
         </div>
         <div>
           <h4 className="mb-4 text-sm font-black uppercase tracking-[0.16em]" style={{ color: cp }}>Contacto</h4>
-          <p className="text-sm font-semibold text-gray-500">{diseno?.apiculturaFooterPhone || tienda?.whatsappTienda || tienda?.telefono || '+51 999 999 999'}</p>
+          <p className="text-sm font-semibold text-gray-500">{diseno?.apiculturaFooterPhone || tienda?.whatsappTienda || tienda?.telefono || ''}</p>
           <p className="mt-3 text-sm font-semibold text-gray-500">{diseno?.apiculturaFooterEmail || tienda?.email || tienda?.correo || 'contacto@tutienda.com'}</p>
         </div>
       </div>

@@ -45,9 +45,9 @@ export default function AutopartesFooter({ tienda, slug, diseno, categories }: P
               <div className="w-14 h-14 bg-red-600 text-white rounded-full flex items-center justify-center mb-4 shadow-lg shadow-red-600/30">
                 <Icon icon="mdi:truck-fast" width={28} />
               </div>
-              <h4 className="text-sm font-bold text-gray-900 mb-2">Envío a Todo el Mundo</h4>
+              <h4 className="text-sm font-bold text-gray-900 mb-2">Envíos</h4>
               <p className="text-[11px] text-gray-500 leading-relaxed max-w-[200px]">
-                Con nuestros socios estratégicos, aseguramos la entrega más rápida a más de 120 destinos mundiales.
+                Coordinamos la entrega de tu pedido contigo.
               </p>
             </div>
 
@@ -67,9 +67,9 @@ export default function AutopartesFooter({ tienda, slug, diseno, categories }: P
               <div className="w-14 h-14 bg-red-600 text-white rounded-full flex items-center justify-center mb-4 shadow-lg shadow-red-600/30">
                 <Icon icon="solar:refresh-circle-bold" width={28} />
               </div>
-              <h4 className="text-sm font-bold text-gray-900 mb-2">Devoluciones Gratis</h4>
+              <h4 className="text-sm font-bold text-gray-900 mb-2">Cambios y devoluciones</h4>
               <p className="text-[11px] text-gray-500 leading-relaxed max-w-[200px]">
-                Nuestra política de devolución flexible garantiza la satisfacción del cliente.
+                Escríbenos y revisamos tu caso.
               </p>
             </div>
 
@@ -78,9 +78,9 @@ export default function AutopartesFooter({ tienda, slug, diseno, categories }: P
               <div className="w-14 h-14 bg-red-600 text-white rounded-full flex items-center justify-center mb-4 shadow-lg shadow-red-600/30">
                 <Icon icon="solar:headphones-round-bold" width={28} />
               </div>
-              <h4 className="text-sm font-bold text-gray-900 mb-2">Centro de Ayuda 24/7</h4>
+              <h4 className="text-sm font-bold text-gray-900 mb-2">Centro de ayuda</h4>
               <p className="text-[11px] text-gray-500 leading-relaxed max-w-[200px]">
-                Nuestro equipo profesional de representantes de ventas está siempre feliz de ayudar.
+                Te ayudamos a encontrar la pieza correcta.
               </p>
             </div>
 

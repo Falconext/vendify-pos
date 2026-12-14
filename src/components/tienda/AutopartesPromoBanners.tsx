@@ -26,7 +26,7 @@ export default function AutopartesPromoBanners({ cp, slug, diseno }: AutopartesP
         <div className="relative z-20 max-w-sm">
           <div className="flex items-center gap-3 mb-4">
             <div className="w-8 h-px" style={{ backgroundColor: '#F5B01D' }}></div>
-            <span className="text-sm font-bold" style={{ color: '#F5B01D' }}>Oferta Black Friday 20%</span>
+            <span className="text-sm font-bold" style={{ color: '#F5B01D' }}>Destacado</span>
           </div>
           
           <h3 className="text-4xl md:text-5xl font-black text-white leading-tight mb-8">

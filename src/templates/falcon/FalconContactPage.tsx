@@ -7,11 +7,12 @@ import {
   FalconHeader, FalconFooter, FalconBenefits, FalconCartDrawer,
   falconFadeUp, falconScaleIn, falconStagger, falconTap,
 } from './FalconShared';
+import { enviarFormularioContacto, textoResultadoContacto, type ResultadoContacto } from '@/templates/shared/contactoTienda';
 
 function pickContact(tienda: any, diseno: any) {
   return {
-    address: editable(diseno?.falconContactAddress, tienda?.direccion || tienda?.direccionTienda || tienda?.direccionFiscal || 'Av. Principal 123, Lima, Perú'),
-    phone: editable(diseno?.falconContactPhone, tienda?.whatsappTienda || tienda?.telefono || tienda?.celular || '+51 999 999 999'),
+    address: editable(diseno?.falconContactAddress, tienda?.direccion || tienda?.direccionTienda || tienda?.direccionFiscal || ''),
+    phone: editable(diseno?.falconContactPhone, tienda?.whatsappTienda || tienda?.telefono || tienda?.celular || ''),
     email: editable(diseno?.falconContactEmail, tienda?.correo || tienda?.email || 'contacto@tutienda.com'),
     hours: editable(diseno?.falconContactHours, tienda?.horarioAtencion || 'Lun a Sáb: 9:00 a.m. – 7:00 p.m.'),
   };
@@ -39,7 +40,7 @@ export default function FalconContactPage({
   const storeName = storeNameOf(tienda);
   const contact = pickContact(tienda, diseno);
   const banner = diseno?.falconCatalogBannerUrl || diseno?.falconDetailBannerUrl || FALCON_DEFAULT_IMAGES.catalog;
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<ResultadoContacto | null>(null);
 
   const cartCount = carrito.reduce((s, i) => s + Number(i?.cantidad || 1), 0);
   const cartTotal = carrito.reduce((s, i) => s + Number(i?.precioUnitario || 0) * Number(i?.cantidad || 1), 0);
@@ -90,7 +91,7 @@ export default function FalconContactPage({
           <motion.form
             variants={falconScaleIn}
             className="min-w-0 rounded-2xl bg-[#ececec] p-8 md:p-10"
-            onSubmit={(e) => { e.preventDefault(); setSent(true); }}
+            onSubmit={(e) => { e.preventDefault(); setSent(enviarFormularioContacto(e.currentTarget, tienda, diseno)); }}
           >
             <h2 className="text-2xl font-black leading-tight text-[#151515] md:text-3xl">{editable(diseno?.falconContactFormTitle, 'Ponte en contacto con nosotros')}</h2>
             <p className="mt-3 max-w-md text-sm font-semibold leading-6 text-gray-500">{editable(diseno?.falconContactFormText, 'Completa el formulario y nuestro equipo te responderá lo antes posible.')}</p>
@@ -105,8 +106,8 @@ export default function FalconContactPage({
             </div>
 
             {sent && (
-              <p className="mt-4 flex items-center gap-2 rounded-md bg-white px-4 py-3 text-sm font-bold text-emerald-700">
-                <Icon icon="solar:check-circle-bold" width={20} /> {editable(diseno?.falconContactSuccessText, '¡Gracias! Tu mensaje ha sido registrado.')}
+              <p role="status" className={`mt-4 flex items-center gap-2 rounded-md bg-white px-4 py-3 text-sm font-bold ${sent === 'sin-canal' ? 'text-amber-700' : 'text-emerald-700'}`}>
+                <Icon icon={sent === 'sin-canal' ? 'solar:info-circle-bold' : 'solar:check-circle-bold'} width={20} /> {sent === 'sin-canal' ? textoResultadoContacto(sent) : editable(diseno?.falconContactSuccessText, textoResultadoContacto(sent))}
               </p>
             )}
 
@@ -147,7 +148,7 @@ export default function FalconContactPage({
       <FalconFooter tienda={tienda} slug={slug} green={green} categories={categoryNames} diseno={diseno} />
 
       {setCarrito && actualizarCantidad && (
-        <FalconCartDrawer
+        <FalconCartDrawer slug={slug}
           isOpen={mostrarCarrito}
           onClose={() => setMostrarCarrito?.(false)}
           carrito={carrito}

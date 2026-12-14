@@ -15,6 +15,7 @@ import { CONSTRUCCION_MENU_PIE } from './menuConstruccion';
 import ConstruccionCartModal from './ConstruccionCartModal';
 
 import { sinStock } from '@/templates/shared/ventaSinStock';
+import FormNewsletter from '@/templates/shared/FormNewsletter';
 const fadeUp = {
   hidden: { opacity: 0, y: 26 },
   show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] as const } },
@@ -356,12 +357,12 @@ export function ConstruccionFooter({ tienda, slug, cp, categories, diseno: disen
             <Icon icon="solar:letter-unread-linear" width={44} />
             <h2 className="text-2xl font-black sm:text-3xl">{editable(diseno?.construccionNewsletterTitle, 'Suscríbete a novedades')}</h2>
           </div>
-          <form className="flex min-h-[58px] flex-col overflow-hidden rounded-md bg-white sm:flex-row" onSubmit={(event) => event.preventDefault()}>
+          <FormNewsletter tienda={tienda} diseno={diseno} className="flex min-h-[58px] flex-col overflow-hidden rounded-md bg-white sm:flex-row" >
             <input className="min-w-0 flex-1 px-5 py-4 text-base font-semibold text-gray-700 outline-none sm:px-6 sm:py-0" placeholder={editable(diseno?.construccionNewsletterPlaceholder, 'Tu correo electrónico')} />
             <button type="submit" className="bg-[#111111] px-8 py-4 text-base font-black text-white sm:py-0">
               {editable(diseno?.construccionNewsletterButton, 'Suscribirme')}
             </button>
-          </form>
+          </FormNewsletter>
         </div>
       </section>
 
@@ -370,8 +371,8 @@ export function ConstruccionFooter({ tienda, slug, cp, categories, diseno: disen
           <HammerLogo storeName={storeName} subtitle={editable(diseno?.construccionLogoSubtitle, 'Herramientas y accesorios')} accent={cp} />
           <p className="mt-6 text-2xl font-black" style={{ color: cp }}>{tienda?.whatsappTienda || tienda?.telefono || '(+51) 999-999-999'}</p>
           <div className="mt-7 space-y-4 text-base font-semibold text-white/75">
-            <p className="flex gap-3"><Icon icon="solar:map-point-linear" width={22} /> {tienda?.direccion || 'Av. Principal 123, Lima, Perú'}</p>
-            <p className="flex gap-3"><Icon icon="solar:phone-linear" width={22} /> {tienda?.telefono || '(+51) 123 456 789'}</p>
+            <p className="flex gap-3"><Icon icon="solar:map-point-linear" width={22} /> {tienda?.direccion || ''}</p>
+            <p className="flex gap-3"><Icon icon="solar:phone-linear" width={22} /> {formatPhone(tienda?.telefono) || '(+51) 123 456 789'}</p>
             <p className="flex gap-3"><Icon icon="solar:letter-linear" width={22} /> {tienda?.email || 'demo@example.com'}</p>
           </div>
         </div>
@@ -513,7 +514,7 @@ export default function ConstruccionHomePage({
                 {editable(diseno?.construccionHeroTitle, 'Herramientas de alto rendimiento')}
               </h1>
               <p className="mt-7 text-2xl font-black uppercase tracking-[0.13em] md:text-4xl" style={{ color: accent }}>
-                {editable(diseno?.construccionHeroSubtitle, 'Aprovecha hasta 15% de descuento')}
+                {editable(diseno?.construccionHeroSubtitle, 'Encuentra todo para tu obra')}
               </p>
               <button
                 type="button"
@@ -564,7 +565,7 @@ export default function ConstruccionHomePage({
             />
             <HammerPromoCard
               tone="blue"
-              eyebrow={editable(diseno?.construccionPromoTwoEyebrow, '15% de descuento')}
+              eyebrow={editable(diseno?.construccionPromoTwoEyebrow, 'Destacado')}
               title={editable(diseno?.construccionPromoTwoTitle, 'Herramientas eléctricas')}
               type="power"
               imageUrl={diseno?.construccionPromoTwoImageUrl || '/assets/templates/ferreteria/widgetferreteria2.png'}
@@ -573,7 +574,7 @@ export default function ConstruccionHomePage({
             />
             <HammerPromoCard
               tone="orange"
-              eyebrow={editable(diseno?.construccionPromoThreeEyebrow, '15% de descuento')}
+              eyebrow={editable(diseno?.construccionPromoThreeEyebrow, 'Destacado')}
               title={editable(diseno?.construccionPromoThreeTitle, 'Pack de maquinaria')}
               type="pack"
               imageUrl={diseno?.construccionPromoThreeImageUrl || '/assets/templates/ferreteria/widgetferreteria3.png'}
@@ -619,7 +620,7 @@ export default function ConstruccionHomePage({
           <div className="mx-auto max-w-7xl px-4 py-8 lg:px-6">
             <WorkshopBanner
               eyebrow={editable(diseno?.construccionWideBannerEyebrow, 'Oferta limitada en herramientas eléctricas')}
-              title={editable(diseno?.construccionWideBannerTitle, 'Obtén S/ 10 extra en herramientas eléctricas')}
+              title={editable(diseno?.construccionWideBannerTitle, 'Herramientas eléctricas para tu obra')}
               imageUrl={diseno?.construccionWideBannerImageUrl || '/assets/templates/ferreteria/oferta.png'}
               buttonLabel={editable(diseno?.construccionBannerButton, 'Comprar ahora')}
               onClick={() => goAction('construccionWideBannerAction')}
@@ -663,7 +664,7 @@ export default function ConstruccionHomePage({
             <WorkshopBanner
               layout="half"
               eyebrow={editable(diseno?.construccionWideBannerEyebrow, 'Oferta limitada en herramientas eléctricas')}
-              title={editable(diseno?.construccionHalfBannerOneTitle, '10% de descuento en herramientas eléctricas')}
+              title={editable(diseno?.construccionHalfBannerOneTitle, 'Herramientas eléctricas para cada trabajo')}
               imageUrl={diseno?.construccionHalfBannerOneImageUrl || '/assets/templates/ferreteria/oferta1.png'}
               buttonLabel={editable(diseno?.construccionBannerButton, 'Comprar ahora')}
               onClick={() => goAction('construccionHalfBannerOneAction')}
@@ -671,7 +672,7 @@ export default function ConstruccionHomePage({
             <WorkshopBanner
               layout="half"
               eyebrow={editable(diseno?.construccionWideBannerEyebrow, 'Oferta limitada en herramientas eléctricas')}
-              title={editable(diseno?.construccionHalfBannerTwoTitle, 'Obtén S/ 10 extra en sierras')}
+              title={editable(diseno?.construccionHalfBannerTwoTitle, 'Sierras para cada corte')}
               imageUrl={diseno?.construccionHalfBannerTwoImageUrl || '/assets/templates/ferreteria/oferta2.png'}
               buttonLabel={editable(diseno?.construccionBannerButton, 'Comprar ahora')}
               onClick={() => goAction('construccionHalfBannerTwoAction')}

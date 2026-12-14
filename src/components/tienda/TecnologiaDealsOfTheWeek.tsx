@@ -183,12 +183,7 @@ export default function TecnologiaDealsOfTheWeek({ cp, slug, productos, diseno, 
                   </div>
 
                   <div className="w-full md:w-1/2 flex flex-col">
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className="flex text-[#F5B01D] text-xs">
-                        <Icon icon="solar:star-bold" /><Icon icon="solar:star-bold" /><Icon icon="solar:star-bold" /><Icon icon="solar:star-bold" /><Icon icon="solar:star-linear" />
-                      </div>
-                      <span className="text-xs text-gray-500 font-medium">(126) Reseñas</span>
-                    </div>
+                    {/* Sin "(126) reseñas" inventadas. */}
                     
                     <h3 className="text-2xl md:text-3xl font-black text-gray-900 leading-tight mb-4 line-clamp-2">
                       {featuredDeal.descripcion}

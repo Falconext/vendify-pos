@@ -121,7 +121,7 @@ export default function ModaHeader({ tienda,
           <Icon icon="solar:arrow-left-linear" width={22} />
         </button>
         <p className="text-[12px] md:text-[15px] font-black tracking-[-0.01em]">
-          {(diseno || tienda?.diseno)?.modaPromoText || 'Oferta de verano: hasta 30% OFF'}
+          {(diseno || tienda?.diseno)?.modaPromoText || 'Nueva colección disponible'}
         </p>
         <button className="justify-self-end text-white/80 hover:text-white" onClick={() => (ofertas ? abrirItem(ofertas) : goCatalog())} aria-label="Promoción siguiente">
           <Icon icon="solar:arrow-right-linear" width={22} />
