@@ -251,6 +251,11 @@ console.log(formValues)
         || 'EFECTIVO'
     ).toUpperCase();
     const saldoCredito = Math.max(0, round2(mtoImpVenta - pagoInicialCredito));
+    // Celular del cliente: el de su ficha; si no lo tiene, el que se anotó al
+    // coordinar el envío de la venta.
+    const celularCliente = String(
+        selectedClient?.telefono?.trim?.() || formValues?.envioDespacho?.celularDest?.trim?.() || ''
+    );
     // Nota EDITADA que ya estaba cobrada (ver utils/cobroEdicion): el vuelto es
     // sobre el saldo, así que se imprime lo pagado antes y lo recibido ahora, y
     // PAGADO pasa a ser el total cubierto (20.80 antes + 50 recibido − 25.80 de
@@ -357,6 +362,7 @@ console.log(formValues)
                             <p style={{ fontSize: tpx('datosCliente') }}><span className="">FECHA/HORA:</span> {moment(formValues?.fechaEmision).format('DD/MM/YYYY HH:mm:ss')}</p>
                             <p style={{ fontSize: tpx('datosCliente') }}><span className="">RAZON SOCIAL:</span> {selectedClient?.nombre?.toUpperCase() || ''}</p>
                             <p style={{ fontSize: tpx('datosCliente') }}><span className="">NÚMERO DE DOCUMENTO:</span> {selectedClient?.nroDoc || ''}</p>
+                            {celularCliente && <p style={{ fontSize: tpx('datosCliente') }} data-testid="ticket-celular-cliente"><span className="">CELULAR:</span> {celularCliente}</p>}
                             <p style={{ fontSize: tpx('datosCliente') }}><span className="">DIRECCION:</span> {selectedClient?.direccion?.toUpperCase() || ''}</p>
                         </div>
                         )}
@@ -482,14 +488,14 @@ console.log(formValues)
                         </p>
                         {isCreditPayment && pagoInicialCredito > 0 && (
                             <p className={`text-[16px] flex justify-between gap-3`}>
-                                <span>PAGO INICIAL:</span>
-                                <span className="text-right">{pagoInicialMetodo} S/ {pagoInicialCredito.toFixed(2)}</span>
+                                <span>ADELANTO:</span>
+                                <span className="text-right">{pagoInicialMetodo} {monedaSimbolo} {pagoInicialCredito.toFixed(2)}</span>
                             </p>
                         )}
                         {isCreditPayment && (
                             <p className={`text-[16px] flex justify-between gap-3`}>
-                                <span>SALDO CRÉDITO:</span>
-                                <span className="text-right">S/ {saldoCredito.toFixed(2)}</span>
+                                <span>SALDO PENDIENTE:</span>
+                                <span className="text-right">{monedaSimbolo} {saldoCredito.toFixed(2)}</span>
                             </p>
                         )}
                         {hasCreditInstallments && (
@@ -558,8 +564,8 @@ console.log(formValues)
                             <span>S/ {(devolucionEdicion > 0 ? devolucionEdicion : displayVuelto).toFixed(2)}</span>
                         </p>
                         <p className={`text-[16px] flex justify-between`}>
-                            <span>PAGADO:</span>
-                            <span>S/ {displayPagado.toFixed(2)}</span>
+                            <span>{saldoContado > 0 && displayPagado > 0 ? 'ADELANTO:' : 'PAGADO:'}</span>
+                            <span>{monedaSimbolo} {displayPagado.toFixed(2)}</span>
                         </p>
                         {saldoContado > 0 && (
                             <p className={`text-[16px] flex justify-between`} data-testid="ticket-saldo">
@@ -656,8 +662,8 @@ console.log(formValues)
                                             <span className="font-bold">EMAIL:</span>
                                             <span className="break-all">{selectedClient?.email || '-'}</span>
 
-                                            <span className="font-bold">TELF:</span>
-                                            <span>{selectedClient?.telefono || '-'}</span>
+                                            <span className="font-bold">CELULAR:</span>
+                                            <span>{celularCliente || '-'}</span>
 
                                             <span className="font-bold">DIR:</span>
                                             <span className="break-words leading-tight">{selectedClient?.direccion?.toUpperCase() || '-'}</span>
@@ -699,11 +705,11 @@ console.log(formValues)
 
                                                 {isCreditPayment ? (<>
                                                     {pagoInicialCredito > 0 && (<>
-                                                        <span className="font-bold">PAGO INICIAL:</span>
-                                                        <span>{pagoInicialMetodo} S/ {pagoInicialCredito.toFixed(2)}</span>
+                                                        <span className="font-bold">ADELANTO:</span>
+                                                        <span>{pagoInicialMetodo} {monedaSimbolo} {pagoInicialCredito.toFixed(2)}</span>
                                                     </>)}
-                                                    <span className="font-bold">SALDO CRÉDITO:</span>
-                                                    <span>S/ {saldoCredito.toFixed(2)}</span>
+                                                    <span className="font-bold">SALDO PENDIENTE:</span>
+                                                    <span>{monedaSimbolo} {saldoCredito.toFixed(2)}</span>
                                                     {formValues?.fechaVencimientoCredito && (<>
                                                         <span className="font-bold">VENCIMIENTO:</span>
                                                         <span>{moment(formValues.fechaVencimientoCredito).format('DD/MM/YYYY')}</span>
@@ -711,6 +717,14 @@ console.log(formValues)
                                                 </>) : (<>
                                                     <span className="font-bold">MEDIO PAGO:</span>
                                                     <span>{isMixedPayment ? 'MIXTO' : paymentMethodLabel}</span>
+                                                    {saldoContado > 0 && (<>
+                                                        {displayPagado > 0 && (<>
+                                                            <span className="font-bold">ADELANTO:</span>
+                                                            <span>{monedaSimbolo} {displayPagado.toFixed(2)}</span>
+                                                        </>)}
+                                                        <span className="font-bold">SALDO PENDIENTE:</span>
+                                                        <span>{monedaSimbolo} {saldoContado.toFixed(2)}</span>
+                                                    </>)}
                                                 </>)}
                                             </>)}
                                         </div>
@@ -1035,8 +1049,8 @@ console.log(formValues)
                                                 <span className="font-bold">EMAIL:</span>
                                                 <span className="break-all">{selectedClient?.email || '-'}</span>
 
-                                                <span className="font-bold">TELF:</span>
-                                                <span>{selectedClient?.telefono || '-'}</span>
+                                                <span className="font-bold">CELULAR:</span>
+                                                <span>{celularCliente || '-'}</span>
 
                                                 <span className="font-bold">DIR:</span>
                                                 <span className="break-words leading-tight">{selectedClient?.direccion?.toUpperCase() || '-'}</span>
@@ -1104,17 +1118,17 @@ console.log(formValues)
                                                 <span className="font-bold">{devolucionEdicion > 0 ? 'DEVOLUCIÓN:' : 'VUELTO:'}</span>
                                                 <span>S/ {(devolucionEdicion > 0 ? devolucionEdicion : displayVuelto).toFixed(2)}</span>
 
-                                                <span className="font-bold">PAGADO:</span>
-                                                <span>S/ {displayPagado.toFixed(2)}</span>
+                                                <span className="font-bold">{(saldoContado > 0 || (isCreditPayment && saldoCredito > 0)) && displayPagado > 0 ? 'ADELANTO:' : 'PAGADO:'}</span>
+                                                <span>{monedaSimbolo} {displayPagado.toFixed(2)}</span>
 
                                                 {saldoContado > 0 && (<>
                                                     <span className="font-bold">SALDO PENDIENTE:</span>
                                                     <span>{monedaSimbolo} {saldoContado.toFixed(2)}</span>
                                                 </>)}
 
-                                                {isCreditPayment && pagoInicialCredito > 0 && (<>
-                                                    <span className="font-bold">SALDO CRÉDITO:</span>
-                                                    <span>S/ {saldoCredito.toFixed(2)}</span>
+                                                {isCreditPayment && saldoCredito > 0 && (<>
+                                                    <span className="font-bold">SALDO PENDIENTE:</span>
+                                                    <span>{monedaSimbolo} {saldoCredito.toFixed(2)}</span>
                                                 </>)}
 
                                                 <span className="font-bold">VENDEDOR:</span>
