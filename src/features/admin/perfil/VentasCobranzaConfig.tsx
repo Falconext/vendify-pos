@@ -22,6 +22,7 @@ const OPCIONES: { flag: OpcionVenta; titulo: string; detalle: string }[] = [
     { flag: 'productoDatosLogisticosPos', titulo: 'Peso y medidas al elegir el producto', detalle: 'En el punto de venta, cada producto muestra su peso y sus medidas (largo × ancho × alto).' },
     { flag: 'whatsappBotonesNota', titulo: 'Botones de WhatsApp en la nota', detalle: 'En el detalle de la nota: pedir una reseña y avisar al cliente que su pedido se recibió o se envió.' },
     { flag: 'filtrosFechaRapidos', titulo: 'Filtros rápidos de fecha', detalle: 'En las listas de ventas: Hoy, Ayer, Esta semana y Este mes, además de las fechas de siempre.' },
+    { flag: 'fotosDespachoObligatorias', titulo: 'Fotos del despacho obligatorias', detalle: 'Un envío por Shalom, Olva u otra agencia no pasa a En camino sin al menos una foto del paquete. La vendedora recibe un aviso y ve las fotos en el detalle de su venta.' },
 ];
 
 const MENSAJES: { tipo: TipoMensajeNota; titulo: string }[] = [

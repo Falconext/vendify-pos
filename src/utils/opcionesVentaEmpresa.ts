@@ -11,6 +11,8 @@ export const OPCIONES_VENTA = [
     'productoDatosLogisticosPos',
     'whatsappBotonesNota',
     'filtrosFechaRapidos',
+    // El almacén sube las fotos del paquete; la vendedora las ve y recibe aviso.
+    'fotosDespachoObligatorias',
     // Nota de pedido o de venta al crédito sin fecha de vencimiento.
     'creditoNotasSinVencimiento',
 ] as const;

@@ -413,8 +413,9 @@ export function usePanelVentasViewModel() {
                 ),
             );
             alert('Estado actualizado', 'success');
-        } catch {
-            alert('Error al actualizar estado', 'error');
+        } catch (e: any) {
+            // El servidor dice por qué (p. ej. "Sube al menos una foto del paquete…").
+            alert(e?.response?.data?.message || 'Error al actualizar estado', 'error');
         }
     }, [alert]);
 
@@ -468,9 +469,9 @@ export function usePanelVentasViewModel() {
         try {
             await apiClient.put(`/envio-despacho/comprobante/${item.comprobanteId}`, { estado, notificar: false });
             marcarEstadoLocal(item, estado);
-        } catch {
+        } catch (e: any) {
             setProcesandoMensaje(false);
-            alert('Error al actualizar estado', 'error');
+            alert(e?.response?.data?.message || 'Error al actualizar estado', 'error');
             return;
         }
         if (!enviar) {

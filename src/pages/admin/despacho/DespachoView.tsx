@@ -789,8 +789,9 @@ export default function DespachoView() {
                 i.tipo === item.tipo && i.id === item.id ? { ...i, estado: nuevoEstado } : i
             ));
             alert('Estado sincronizado correctamente', 'success');
-        } catch {
-            alert('Error al actualizar estado', 'error');
+        } catch (e: any) {
+            // El servidor dice por qué (p. ej. "Sube al menos una foto del paquete…").
+            alert(e?.response?.data?.message || 'Error al actualizar estado', 'error');
         }
     };
 

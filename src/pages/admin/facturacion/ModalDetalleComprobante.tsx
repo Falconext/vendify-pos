@@ -17,6 +17,7 @@ import { lineasPagoConVuelto } from '@/utils/pagoConVuelto';
 import { destinoParaMostrar } from '@/pages/admin/despacho/direccionDomicilio';
 import { tieneOpcionVenta } from '@/utils/opcionesVentaEmpresa';
 import CobranzaNotaBloque from './CobranzaNotaBloque';
+import FotosDespachoNota from './FotosDespachoNota';
 import WhatsappBotonesNota from './WhatsappBotonesNota';
 import { numberToWords } from '@/utils/numberToLetters';
 import { hasPlanFeature } from '@/utils/permissions';
@@ -323,6 +324,9 @@ export default function ModalDetalleComprobante({ comprobanteId, isOpen, onClose
             String(comprobante?.estadoPago || '').toUpperCase(),
         ) ||
         Number(comprobante?.saldo || 0) > 0;
+    // Fotos del paquete (opción `fotosDespachoObligatorias`): las ve también quien no entra al despacho.
+    // Sin el despacho cargado (plan sin el módulo), el bloque pregunta por las fotos y se oculta si la venta no tiene envío.
+    const verFotosDespacho = tieneOpcionVenta(auth, 'fotosDespachoObligatorias') && (envio ? hasRealDespacho(envio) : true);
 
     return (
         <>
@@ -428,6 +432,8 @@ export default function ModalDetalleComprobante({ comprobanteId, isOpen, onClose
                     </div>
 
                     {verCobranza && <CobranzaNotaBloque comprobanteId={comprobante.id} total={total} moneda={monedaSimbolo} />}
+
+                    {verFotosDespacho && <FotosDespachoNota comprobanteId={Number(envio?.comprobanteId) || comprobante.id} />}
 
                     {/* ── Reasignar el vendedor ── */}
                     {puedeCambiarVendedor && (
