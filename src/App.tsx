@@ -279,7 +279,14 @@ function App() {
               </RoleRoute>
             }
           />
-          <Route path="sistema/planes" element={<Planes />} />
+          <Route
+            path="sistema/planes"
+            element={
+              <RoleRoute allowedRoles={["ADMIN_SISTEMA"]} fallbackPath="/administrador">
+                <Planes />
+              </RoleRoute>
+            }
+          />
           <Route
             path="sistema/disenos-tienda"
             element={
@@ -288,7 +295,14 @@ function App() {
               </RoleRoute>
             }
           />
-          <Route path="sistema/modulos" element={<ModulosPage />} />
+          <Route
+            path="sistema/modulos"
+            element={
+              <RoleRoute allowedRoles={["ADMIN_SISTEMA"]} fallbackPath="/administrador">
+                <ModulosPage />
+              </RoleRoute>
+            }
+          />
           <Route
             path="sistema/resellers"
             element={
