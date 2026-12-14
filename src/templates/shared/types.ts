@@ -47,6 +47,16 @@ export interface TemplateCatalogoPageProps {
   total: number;
   page: number;
   cargarProductos: (p: number) => void;
+  /**
+   * "Cargar más": la página siguiente en el orden del servidor (sin pedirla
+   * dos veces). Opcionales: la vista previa del diseño no pagina.
+   */
+  cargarMas?: () => void;
+  cargandoMas?: boolean;
+  hayMas?: boolean;
+  /** "Solo con stock" (`?enStock=true`), filtrado en el servidor. */
+  soloEnStock?: boolean;
+  setSoloEnStock?: (v: boolean) => void;
 
   // Filters
   allCategorías: any[];

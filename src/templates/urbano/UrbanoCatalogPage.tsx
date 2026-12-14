@@ -47,6 +47,10 @@ interface UrbanoCatalogPageProps {
     onOpenCart: () => void;
     onAddToCart: (p: any) => void;
     onProduct: (p: any) => void;
+    /** "Cargar más" en el orden del servidor. Sin él (vista previa) no se pagina. */
+    cargarMas?: () => void;
+    cargandoMas?: boolean;
+    hayMas?: boolean;
 }
 
 export default function UrbanoCatalogPage(props: UrbanoCatalogPageProps) {
@@ -58,6 +62,7 @@ export default function UrbanoCatalogPage(props: UrbanoCatalogPageProps) {
         priceRange, setPriceRange, minPrice, maxPrice,
         sortBy, setSortBy, search, setSearch,
         hasActiveFilters, carritoSize, onOpenCart, onAddToCart, onProduct,
+        cargarMas, cargandoMas, hayMas,
     } = props;
 
     const [showMobileFilters, setShowMobileFilters] = useState(false);
@@ -297,6 +302,7 @@ export default function UrbanoCatalogPage(props: UrbanoCatalogPageProps) {
                                 ))}
                             </div>
                         ) : displayProducts.length > 0 ? (
+                            <>
                             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-x-4 gap-y-10">
                                 {displayProducts.map((producto) => (
                                     <UrbanoProductCard
@@ -314,6 +320,20 @@ export default function UrbanoCatalogPage(props: UrbanoCatalogPageProps) {
                                     />
                                 ))}
                             </div>
+                            {!storeLooksEmpty && hayMas && cargarMas && (
+                                <div className="mt-14 flex justify-center">
+                                    <button
+                                        type="button"
+                                        onClick={cargarMas}
+                                        disabled={cargandoMas}
+                                        className="inline-flex items-center gap-2 border-2 border-black px-10 py-3.5 text-[11px] font-bold tracking-[0.2em] uppercase hover:bg-black hover:text-white transition-colors disabled:opacity-60 disabled:pointer-events-none"
+                                    >
+                                        {cargandoMas && <Icon icon="solar:refresh-linear" width={15} className="animate-spin" />}
+                                        {cargandoMas ? 'Cargando…' : `Cargar más (${productos.length} de ${total})`}
+                                    </button>
+                                </div>
+                            )}
+                            </>
                         ) : (
                             <div className="w-full py-32 flex flex-col items-center justify-center text-center">
                                 <Icon icon="solar:bag-cross-linear" className="text-6xl text-gray-300 mb-4" />

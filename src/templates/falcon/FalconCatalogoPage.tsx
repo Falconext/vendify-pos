@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { productoEnCategoria } from '@/components/tienda/navTienda';
 import { Icon } from '@iconify/react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -21,6 +21,7 @@ const SORT_OPTIONS: [string, string][] = [
 export default function FalconCatalogoPage({
   tienda, slug, diseno, cp, navigate,
   productos, sortedProductos, allProductos, loading,
+  total, cargarMas, cargandoMas, hayMas, soloEnStock, setSoloEnStock,
   allCategorías, selectedCategorías, toggleCategory,
   priceRange, setPriceRange, minPrice, maxPrice,
   sortBy, setSortBy,
@@ -35,7 +36,10 @@ export default function FalconCatalogoPage({
   const banner = diseno?.falconCatalogBannerUrl || diseno?.falconDetailBannerUrl || FALCON_DEFAULT_IMAGES.catalog;
 
   const [view, setView] = useState<'2' | '3' | '4' | 'list'>('4');
-  const [avail, setAvail] = useState<{ in: boolean; out: boolean }>({ in: false, out: false });
+  const [avail, setAvail] = useState<{ in: boolean; out: boolean }>({ in: !!soloEnStock, out: false });
+  // "En stock" solo lo filtra el servidor (todo el catálogo, no lo cargado).
+  const soloStockServidor = avail.in && !avail.out;
+  useEffect(() => { setSoloEnStock?.(soloStockServidor); }, [soloStockServidor, setSoloEnStock]);
   const [quickView, setQuickView] = useState<any | null>(null);
   const [wishlist, setWishlist] = useState<any[]>([]);
   const [showWishlist, setShowWishlist] = useState(false);
@@ -191,7 +195,7 @@ export default function FalconCatalogoPage({
                     <button key={v} type="button" onClick={() => setView(v)} className="transition-colors" style={view === v ? { color: green } : undefined}><Icon icon={ic} width={22} /></button>
                   ))}
                 </div>
-                <span className="text-sm font-semibold text-gray-500">{displayed.length} productos</span>
+                <span className="text-sm font-semibold text-gray-500">{displayed.length}{Number(total) > displayed.length && !avail.out ? ` de ${total}` : ''} productos</span>
               </div>
               <label className="flex items-center gap-2 text-sm text-gray-500">
                 {editable(diseno?.falconCatalogSortLabel, 'Ordenar por:')}
@@ -213,6 +217,19 @@ export default function FalconCatalogoPage({
                   <FalconProductCard key={`${p.id || p.descripcion}-${i}`} producto={p} green={green} diseno={diseno} onOpen={() => openProduct(p)} onAdd={() => handleAgregarProducto(p)} onQuickView={() => setQuickView(p)} onWishlist={() => toggleWishlist(p)} onCompare={() => addCompare(p)} inWishlist={wishlistIds.has(p.id)} />
                 ))}
               </motion.div>
+            )}
+            {!loading && hayMas && cargarMas && (
+              <div className="mt-10 flex justify-center">
+                <button
+                  type="button"
+                  onClick={cargarMas}
+                  disabled={cargandoMas}
+                  className="inline-flex h-12 items-center gap-2 rounded-md bg-[#151515] px-8 text-sm font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                >
+                  {cargandoMas && <Icon icon="solar:refresh-linear" width={18} className="animate-spin" />}
+                  {cargandoMas ? 'Cargando…' : 'Cargar más productos'}
+                </button>
+              </div>
             )}
           </div>
         </div>

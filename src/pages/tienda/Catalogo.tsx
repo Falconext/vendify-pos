@@ -21,6 +21,7 @@ import AutopartesCartModal from '@/components/tienda/AutopartesCartModal';
 import { useCompareStore } from '@/zustand/compare';
 import { onTiendaCartCleared, persistTiendaCart, tiendaCartKey } from '@/utils/tiendaCart';
 import { withPricingList } from '@/templates/shared/pricing';
+import { filtrarEnStockLocal, hayMasProductos, ordenarLocal, paramsOrdenCatalogo, servidorAplicoOrden, unirPagina } from '@/lib/catalogoOrden';
 import { useStorePreviewNavigation } from '@/utils/useStorePreviewNavigation';
 
 import { getRubroDemo } from '@/data/rubroDemo';
@@ -69,6 +70,14 @@ export default function Catalogo() {
     const [cargaError, setCargaError] = useState(false);
     const [page, setPage] = useState(1);
     const limit = 30;
+    // El servidor ordenó/filtró como se pidió (backend nuevo): no se reordena
+    // lo cargado. Con un backend viejo se ordena en el navegador, como antes.
+    const [ordenDelServidor, setOrdenDelServidor] = useState(false);
+    const [cargandoMas, setCargandoMas] = useState(false);
+    // Cada recarga (filtro/orden nuevo) invalida las respuestas en vuelo: un
+    // "Cargar más" viejo no debe sumarse a la lista del orden nuevo.
+    const generacionRef = useRef(0);
+    const cargandoMasRef = useRef(false);
 
     const [carrito, setCarrito] = useState<any[]>([]);
     const [isCartLoaded, setIsCartLoaded] = useState(false);
@@ -92,6 +101,7 @@ export default function Catalogo() {
     const [minPrice, setMinPrice] = useState(0);
     const [maxPrice, setMaxPrice] = useState(1000);
     const [sortBy, setSortBy] = useState(searchParams.get('sort') || 'relevance');
+    const [soloEnStock, setSoloEnStock] = useState(searchParams.get('enStock') === 'true');
     const [wholesaleOnly, setWholesaleOnly] = useState(searchParams.get('wholesale') === 'true');
     const [brandSearch, setBrandSearch] = useState('');
     const [openSections, setOpenSections] = useState({ categories: true, price: true, brands: true });
@@ -135,7 +145,8 @@ export default function Catalogo() {
             cargarProductos(1, true);
         }, 350);
         return () => clearTimeout(t);
-    }, [search, selectedMarcas, selectedCategorías, priceRange, wholesaleOnly]);
+        // Cambiar el orden también reinicia la paginación: el servidor ordena todo el catálogo.
+    }, [search, selectedMarcas, selectedCategorías, priceRange, wholesaleOnly, sortBy, soloEnStock]);
 
     // Sincroniza el parámetro ?category de la URL con el filtro seleccionado.
     // Así los círculos de categoría (que solo navegan a ?category=X) y los enlaces
@@ -156,14 +167,15 @@ export default function Catalogo() {
         const marcas = b ? b.split(',').map(s => s.trim()).filter(Boolean) : [];
         setSelectedMarcas(prev => (prev.join('||') === marcas.join('||') ? prev : marcas));
         setSortBy(searchParams.get('sort') || 'relevance');
+        setSoloEnStock(searchParams.get('enStock') === 'true');
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [searchParams.get('search'), searchParams.get('brand'), searchParams.get('sort')]);
+    }, [searchParams.get('search'), searchParams.get('brand'), searchParams.get('sort'), searchParams.get('enStock')]);
 
     useEffect(() => {
         // Se parte de la URL actual para no perder lo que no es un filtro
         // (vista previa de plantilla, ?wholesale, …).
         const params = new URLSearchParams(window.location.search);
-        ['search', 'brand', 'category', 'minPrice', 'maxPrice', 'sort', 'attrs'].forEach(k => params.delete(k));
+        ['search', 'brand', 'category', 'minPrice', 'maxPrice', 'sort', 'enStock', 'attrs'].forEach(k => params.delete(k));
         const normalizedSearch = search.trim();
 
         if (normalizedSearch) params.set('search', normalizedSearch);
@@ -172,9 +184,10 @@ export default function Catalogo() {
         if (priceRange[0] !== minPrice) params.set('minPrice', String(priceRange[0]));
         if (priceRange[1] !== maxPrice) params.set('maxPrice', String(priceRange[1]));
         if (sortBy !== 'relevance') params.set('sort', sortBy);
+        if (soloEnStock) params.set('enStock', 'true');
 
         setSearchParams(params, { replace: true });
-    }, [search, selectedMarcas, selectedCategorías, priceRange, minPrice, maxPrice, sortBy, setSearchParams]);
+    }, [search, selectedMarcas, selectedCategorías, priceRange, minPrice, maxPrice, sortBy, soloEnStock, setSearchParams]);
 
     const cargarTienda = async () => {
         setEstadoTienda('cargando');
@@ -219,19 +232,36 @@ export default function Catalogo() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [slug, necesitaTodos]);
 
+    // El servidor da hasta 100 por página (pedir 200 traía 100): se piden las
+    // páginas que falten, hasta TOPE_TODOS, para que las facetas vean el catálogo.
     const cargarTodosProductos = async () => {
+        const POR_PAGINA = 100;
+        const TOPE_TODOS = 1000;
+        const pedir = async (p: number) => {
+            const { data } = await axios.get(`${BASE_URL}/public/store/${slug}/products`, { params: { page: p, limit: POR_PAGINA } });
+            const items: any[] = Array.isArray(data?.data?.data) ? data.data.data : Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+            const totalItems = Number(data?.data?.total ?? data?.total ?? items.length) || items.length;
+            return { items, totalItems };
+        };
         try {
-            const { data } = await axios.get(`${BASE_URL}/public/store/${slug}/products`, { params: { page: 1, limit: 200 } });
-            const items = Array.isArray(data?.data?.data) ? data.data.data : Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
-            setAllProductos(withPricingList(items));
+            const primera = await pedir(1);
+            setAllProductos(withPricingList(primera.items));
+            const paginas = Math.min(Math.ceil(primera.totalItems / POR_PAGINA), TOPE_TODOS / POR_PAGINA);
+            if (paginas <= 1 || primera.items.length < POR_PAGINA) return;
+            const resto = await Promise.all(
+                Array.from({ length: paginas - 1 }, (_, i) => pedir(i + 2).then(r => r.items).catch(() => [] as any[])),
+            );
+            setAllProductos(withPricingList(resto.reduce((acc, items) => unirPagina(acc, items), primera.items)));
         } catch { }
     };
 
     const cargarProductos = async (p = 1, reset = false) => {
+        const generacion = reset ? ++generacionRef.current : generacionRef.current;
         try {
             const { data } = await axios.get(`${BASE_URL}/public/store/${slug}/products`, {
                 params: {
                     page: p, limit,
+                    ...paramsOrdenCatalogo(sortBy, soloEnStock),
                     search: search.trim() || undefined,
                     brand: selectedMarcas.length > 0 ? selectedMarcas.join(',') : undefined,
                     category: selectedCategorías.length > 0 ? selectedCategorías.join(',') : undefined,
@@ -246,16 +276,30 @@ export default function Catalogo() {
             if (Array.isArray(data?.data?.data)) { items = data.data.data; totalItems = data.data.total ?? items.length; currentPage = data.data.page ?? p; }
             else if (Array.isArray(data?.data)) { items = data.data; totalItems = data.total ?? items.length; currentPage = data.page ?? p; }
             else if (Array.isArray(data)) { items = data; totalItems = data.length; }
+            if (generacion !== generacionRef.current) return; // llegó tarde: ya cambió el filtro/orden
             items = withPricingList(items);
             setTotal(totalItems); setPage(currentPage);
-            if (reset) setProductos(items); else setProductos(prev => [...prev, ...items]);
+            if (reset) {
+                setOrdenDelServidor(servidorAplicoOrden(data, sortBy, soloEnStock));
+                setProductos(items);
+            } else setProductos(prev => unirPagina(prev, items));
             setCargaError(false);
         } catch {
             // No tragar el error en silencio: marcarlo para mostrar un estado
             // de "no se pudo cargar / reintentar" en vez de un catálogo vacío.
-            if (reset) setCargaError(true);
+            if (reset && generacion === generacionRef.current) setCargaError(true);
         }
-        finally { setLoading(false); }
+        finally { if (generacion === generacionRef.current) setLoading(false); }
+    };
+
+    const hayMas = hayMasProductos(productos.length, total);
+    // "Cargar más": la página siguiente del mismo orden. Un doble clic no la pide dos veces.
+    const cargarMas = async () => {
+        if (cargandoMasRef.current || !hayMas) return;
+        cargandoMasRef.current = true;
+        setCargandoMas(true);
+        try { await cargarProductos(page + 1); }
+        finally { cargandoMasRef.current = false; setCargandoMas(false); }
     };
 
     const cargarModificadores = async (productoId: number) => {
@@ -299,28 +343,13 @@ export default function Catalogo() {
         return !brandSearch || name.toLowerCase().includes(brandSearch.toLowerCase());
     });
 
+    // Con un backend que ya ordena (sortAplicado) se respeta su orden; si no,
+    // se ordena (y filtra por stock) lo cargado, como antes.
     const sortedProductos = useMemo(() => {
-        const list = [...productos];
-
-        if (sortBy === 'price-asc') {
-            return list.sort((a, b) => Number(a.precioUnitario || 0) - Number(b.precioUnitario || 0));
-        }
-
-        if (sortBy === 'price-desc') {
-            return list.sort((a, b) => Number(b.precioUnitario || 0) - Number(a.precioUnitario || 0));
-        }
-
-        if (sortBy === 'name-asc') {
-            return list.sort((a, b) => String(a.descripcion || '').localeCompare(String(b.descripcion || '')));
-        }
-
-        // "Novedades": lo último que se cargó primero.
-        if (sortBy === 'new' || sortBy === 'novedades' || sortBy === 'newest') {
-            return list.sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
-        }
-
-        return list;
-    }, [productos, sortBy]);
+        if (ordenDelServidor) return productos;
+        const base = soloEnStock ? filtrarEnStockLocal(productos) : productos;
+        return ordenarLocal(base, sortBy);
+    }, [productos, sortBy, soloEnStock, ordenDelServidor]);
 
     const hasActiveFilters = selectedMarcas.length > 0 || selectedCategorías.length > 0 || priceRange[0] !== minPrice || priceRange[1] !== maxPrice;
     const pageTitle = selectedCategorías[0] || selectedMarcas[0] || 'Todos los productos';
@@ -431,6 +460,11 @@ export default function Catalogo() {
         total,
         page,
         cargarProductos: (nextPage: number) => cargarProductos(nextPage),
+        cargarMas,
+        cargandoMas,
+        hayMas,
+        soloEnStock,
+        setSoloEnStock,
         allCategorías,
         allMarcas,
         filteredMarcas,
@@ -933,7 +967,8 @@ export default function Catalogo() {
                                         {productos.length < total && (
                                             <div className="mt-10 flex justify-center">
                                                 <button
-                                                    onClick={() => { const next = page + 1; setPage(next); cargarProductos(next); }}
+                                                    onClick={cargarMas}
+                                                    disabled={cargandoMas}
                                                     className="px-8 py-3 rounded-full font-bold text-sm border-2 transition-colors"
                                                     style={{ color: cp, borderColor: cp }}
                                                 >
@@ -1180,7 +1215,8 @@ export default function Catalogo() {
                     {productos.length < total && !loading && (
                         <div className="flex justify-center mb-20">
                             <button
-                                onClick={() => { const next = page + 1; setPage(next); cargarProductos(next); }}
+                                onClick={cargarMas}
+                                                    disabled={cargandoMas}
                                 className="px-8 py-3.5 rounded-full font-bold text-sm border-2 border-gray-900 text-gray-900 hover:bg-gray-900 hover:text-white transition-all"
                             >
                                 Cargar más
@@ -1370,6 +1406,9 @@ export default function Catalogo() {
                     onOpenCart={() => setMostrarCarrito(!mostrarCarrito)}
                     onAddToCart={(p) => agregarAlCarritoDirecto(p, [])}
                     onProduct={(p) => navigate(`/tienda/${slug}/producto/${p.id}`)}
+                    cargarMas={cargarMas}
+                    cargandoMas={cargandoMas}
+                    hayMas={hayMas}
                 />
                 <UrbanoCartModal
                     isOpen={mostrarCarrito}
@@ -1559,7 +1598,8 @@ export default function Catalogo() {
                                     {productos.length < total && (
                                         <div className="mt-12 flex justify-center">
                                             <button
-                                                onClick={() => { const next = page + 1; setPage(next); cargarProductos(next); }}
+                                                onClick={cargarMas}
+                                                    disabled={cargandoMas}
                                                 className="px-8 py-3.5 rounded-md font-black text-sm text-white transition-transform hover:scale-[1.02] shadow-md"
                                                 style={{ backgroundColor: cp }}
                                             >
@@ -1756,11 +1796,8 @@ export default function Catalogo() {
                                     {productos.length < total && (
                                         <div className="mt-8 flex justify-center">
                                             <button
-                                                onClick={() => {
-                                                    const next = page + 1;
-                                                    setPage(next);
-                                                    cargarProductos(next);
-                                                }}
+                                                onClick={cargarMas}
+                                                disabled={cargandoMas}
                                                 className="px-8 py-3 rounded-full font-bold text-sm border-2 border-[#FF9500] text-[#FF9500] hover:bg-[#FF9500] hover:text-white transition-colors"
                                             >
                                                 Cargar más productos
