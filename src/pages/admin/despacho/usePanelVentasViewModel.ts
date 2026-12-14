@@ -6,6 +6,7 @@ import useAlertStore from '@/zustand/alert';
 import { useSedesStore } from '@/zustand/sedes';
 import { useAuthStore } from '@/zustand/auth';
 import type { MensajeEstadoPendiente } from './ModalMensajeEstado';
+import { NOTA_DEVOLUCION } from './ModalDevolucion';
 import { FECHA_INICIO_TODO, LIMITE_TODAS, periodoGuardado, rangoDePeriodo } from './filtrosDespacho';
 import { pideConfirmarLlegada } from './llegadaAgencia';
 
@@ -340,7 +341,16 @@ export function usePanelVentasViewModel() {
     // que el paquete de verdad llegó (llegadaAgencia.ts).
     const [llegadaPorConfirmar, setLlegadaPorConfirmar] = useState<{ item: VentaPanelItem; estado: string } | null>(null);
 
+    // "Devuelto" en una venta: se pregunta si el cliente no se quedó el pedido
+    // para anularla y devolver el stock ahí mismo (ModalDevolucion).
+    const [devolucionPorConfirmar, setDevolucionPorConfirmar] = useState<VentaPanelItem | null>(null);
+    const [procesandoDevolucion, setProcesandoDevolucion] = useState(false);
+
     const actualizarEstado = useCallback(async (item: VentaPanelItem, nuevoEstado: string, llegadaConfirmada = false) => {
+        if (nuevoEstado === 'DEVUELTO' && item.comprobanteId && item.estadoDespacho !== 'DEVUELTO') {
+            setDevolucionPorConfirmar(item);
+            return;
+        }
         if (!llegadaConfirmada && item.comprobanteId && pideConfirmarLlegada(item.estadoDespacho, nuevoEstado)) {
             setLlegadaPorConfirmar({ item, estado: nuevoEstado });
             return;
@@ -392,6 +402,42 @@ export function usePanelVentasViewModel() {
             alert('Error al actualizar estado', 'error');
         }
     }, [alert]);
+
+    /**
+     * Marca el envío como devuelto (sin aviso al cliente) y, si se pidió, anula
+     * la venta con la anulación de siempre: esa devuelve el stock y respeta
+     * quién puede anular.
+     */
+    const confirmarDevolucion = useCallback(async (anular: boolean) => {
+        const item = devolucionPorConfirmar;
+        if (!item?.comprobanteId) return;
+        setProcesandoDevolucion(true);
+        try {
+            await apiClient.patch(`/envio-despacho/comprobante/${item.comprobanteId}/devuelto`, anular ? { nota: NOTA_DEVOLUCION } : {});
+        } catch (e: any) {
+            setProcesandoDevolucion(false);
+            alert(e?.response?.data?.message || 'No se pudo marcar como devuelto', 'error');
+            return;
+        }
+        marcarEstadoLocal(item, 'DEVUELTO');
+        if (!anular) {
+            setProcesandoDevolucion(false);
+            setDevolucionPorConfirmar(null);
+            alert('Envío marcado como devuelto', 'success');
+            return;
+        }
+        try {
+            await apiClient.patch(`/comprobante/${item.comprobanteId}/anular`, { motivo: NOTA_DEVOLUCION });
+            alert(`Venta ${item.referencia} anulada: los productos volvieron al stock`, 'success');
+            // La venta anulada sale del panel, como cualquier venta anulada.
+            void cargar();
+        } catch (e: any) {
+            alert(`El envío quedó como devuelto, pero no se pudo anular la venta: ${e?.response?.data?.message || 'intenta desde Comprobantes'}`, 'warning');
+        } finally {
+            setProcesandoDevolucion(false);
+            setDevolucionPorConfirmar(null);
+        }
+    }, [devolucionPorConfirmar, marcarEstadoLocal, alert, cargar]);
 
     const confirmarLlegada = useCallback(async () => {
         const pendiente = llegadaPorConfirmar;
@@ -591,6 +637,7 @@ export function usePanelVentasViewModel() {
 
     return {
         llegadaPorConfirmar, setLlegadaPorConfirmar, confirmarLlegada,
+        devolucionPorConfirmar, setDevolucionPorConfirmar, confirmarDevolucion, procesandoDevolucion,
         cambiarCanalVenta,
         fecha, setFecha,
         fechaFin, setFechaFin,

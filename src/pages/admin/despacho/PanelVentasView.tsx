@@ -14,6 +14,7 @@ import {
 } from './usePanelVentasViewModel';
 import { EditarDespachoModal } from './EditarDespachoModal';
 import { ModalMensajeEstado } from './ModalMensajeEstado';
+import { ModalDevolucion } from './ModalDevolucion';
 import { OperacionesLogisticasBar } from './OperacionesLogisticasBar';
 import { ModalTrazabilidad } from './ModalTrazabilidad';
 import ShalomTrackingModal from '@/components/ShalomTrackingModal';
@@ -2051,6 +2052,17 @@ export default function PanelVentasView() {
                 formato={rotuloFormato}
                 onImpresos={vm.preguntarRotulosImpresos}
             />
+
+            {vm.devolucionPorConfirmar && (
+                <ModalDevolucion
+                    referencia={vm.devolucionPorConfirmar.referencia}
+                    cliente={vm.devolucionPorConfirmar.cliente}
+                    procesando={vm.procesandoDevolucion}
+                    onSoloDevuelto={() => { void vm.confirmarDevolucion(false); }}
+                    onAnular={() => { void vm.confirmarDevolucion(true); }}
+                    onCancelar={() => vm.setDevolucionPorConfirmar(null)}
+                />
+            )}
 
             <ModalConfirm
                 isOpenModal={!!vm.llegadaPorConfirmar}
