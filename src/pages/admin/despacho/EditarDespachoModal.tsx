@@ -17,6 +17,8 @@ import { shalomService, mensajeErrorShalom } from "@/services/shalom.service";
 import { olvaService, mensajeErrorOlva } from "@/services/olva.service";
 import { EstablecimientoCombobox } from "@/components/EstablecimientoCombobox";
 import { GuiaRemisionDespacho } from '@/components/GuiaRemisionDespacho';
+import { GuiaCourierEstado, type GuiaPendienteInfo } from '@/components/GuiaCourierEstado';
+import { esCaidaCourier } from '@/utils/rastreoPublico';
 import { guardarGreConGuia, leerGreConGuia } from '@/services/guiaDespacho.service';
 import { useAuthStore } from '@/zustand/auth';
 import { hasPermission, type IUserPermissions } from '@/utils/permissions';
@@ -136,6 +138,8 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [generandoGuia, setGenerandoGuia] = useState(false);
+    // Guía pendiente: el courier no respondió y el backend la reintenta solo.
+    const [guiaPend, setGuiaPend] = useState<GuiaPendienteInfo | null>(null);
     // Regenerar en Olva crea otra guía real que su API no deja anular: se pregunta antes.
     const [confirmarOtraGuiaOlva, setConfirmarOtraGuiaOlva] = useState(false);
     const { alert } = useAlertStore();
@@ -199,6 +203,12 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                 }
                 const adelantoComprobante = Number(comprobantePayload?.adelanto ?? 0);
                 setClienteNombreFicha(String(comprobantePayload?.cliente?.nombre ?? '').trim());
+                setGuiaPend(payload?.guiaPendiente ? {
+                    pendiente: true,
+                    intentos: Number(payload.guiaIntentos ?? 0),
+                    proximo: payload.guiaProximoIntento ?? null,
+                    error: payload.guiaUltimoError ?? null,
+                } : null);
                 if (payload) {
                     setEnvioData({
                         transportista: payload.transportista || '',
@@ -314,13 +324,20 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                 claveOrden: guia.claveOrden ?? prev.claveOrden,
                 claveEnvio: guia.claveEnvio ?? prev.claveEnvio,
             }));
+            setGuiaPend(null);
             alert(guia.nroOrden ? `Guía ${guia.nroOrden} generada en Shalom` : 'Envío registrado en Shalom', 'success');
             if (guia.nroOrden && puedeGre && greConGuia) setGreAuto((n) => n + 1);
             if (guia.claveReemplazada) {
                 alert(`Shalom no aceptó la clave ${guia.claveReemplazada.solicitada} (${guia.claveReemplazada.motivo || 'clave rechazada'}). La guía salió con la clave ${guia.claveReemplazada.usada}: esa es la que le mandas al cliente.`, 'warning');
             }
         } catch (error: unknown) {
-            alert(mensajeErrorShalom(error, 'No se pudo generar la guía en Shalom'), 'error');
+            // Shalom caído: la guía quedó pendiente y se reintenta sola.
+            if (esCaidaCourier(error)) {
+                setGuiaPend({ pendiente: true, intentos: 0, proximo: new Date(Date.now() + 10 * 60_000).toISOString(), error: null });
+                alert(mensajeErrorShalom(error, 'Shalom no está respondiendo. La guía quedó pendiente.'), 'warning');
+            } else {
+                alert(mensajeErrorShalom(error, 'No se pudo generar la guía en Shalom'), 'error');
+            }
         } finally {
             setGenerandoGuia(false);
         }
@@ -350,10 +367,16 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                 olvaAgenciaDestinoCodigo: guia.olvaAgenciaDestinoCodigo ?? prev.olvaAgenciaDestinoCodigo,
             }));
             const claveOlva = guia.claveEnvio ? ` · Clave de retiro: ${guia.claveEnvio}` : '';
+            setGuiaPend(null);
             alert(guia.nroOrden ? `Guía ${guia.nroOrden} generada en Olva${claveOlva}` : 'Envío registrado en Olva', 'success');
             if (guia.nroOrden && puedeGre && greConGuia) setGreAuto((n) => n + 1);
         } catch (error: unknown) {
-            alert(mensajeErrorOlva(error, 'No se pudo generar la guía en Olva'), 'error');
+            if (esCaidaCourier(error)) {
+                setGuiaPend({ pendiente: true, intentos: 0, proximo: new Date(Date.now() + 10 * 60_000).toISOString(), error: null });
+                alert(mensajeErrorOlva(error, 'Olva no está respondiendo. La guía quedó pendiente.'), 'warning');
+            } else {
+                alert(mensajeErrorOlva(error, 'No se pudo generar la guía en Olva'), 'error');
+            }
         } finally {
             setGenerandoGuia(false);
         }
@@ -571,6 +594,15 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                                         ? <>Solo esta guía sale desde <b>{origenGuia.nombre}</b>; la de tu perfil no cambia.</>
                                         : <>Si hoy dejas el paquete en otra agencia, elígela aquí. Por defecto sale desde la de tu perfil.</>}
                                 </p>
+                                <GuiaCourierEstado
+                                    courier="SHALOM"
+                                    transportista={envioData.transportista}
+                                    nroOrden={envioData.nroOrden}
+                                    claveOrden={envioData.claveOrden}
+                                    pendiente={guiaPend}
+                                    onReintentar={handleGenerarGuia}
+                                    reintentando={generandoGuia}
+                                />
                                 <button
                                     type="button"
                                     onClick={handleGenerarGuia}
@@ -707,6 +739,14 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                                         data-testid="olva-clave-retiro"
                                     />
                                 </Field>}
+                                <GuiaCourierEstado
+                                    courier="OLVA"
+                                    transportista={envioData.transportista}
+                                    nroOrden={envioData.nroOrden}
+                                    pendiente={guiaPend}
+                                    onReintentar={handleGenerarGuiaOlva}
+                                    reintentando={generandoGuia}
+                                />
                                 {confirmarOtraGuiaOlva ? (
                                     // Regenerar crea otra guía real y Olva no deja anular la anterior por API.
                                     <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-900/60 dark:bg-amber-900/20" data-testid="olva-confirmar-otra-guia">

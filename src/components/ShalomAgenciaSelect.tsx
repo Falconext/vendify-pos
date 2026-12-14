@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import ReactDOM from 'react-dom';
 import { Icon } from '@iconify/react';
 import apiClient from '@/utils/apiClient';
+import { avisoCatalogo, leerCatalogo, vigenciaCatalogoMs, type MetaCatalogo } from '@/utils/catalogoCourier';
 
 export interface ShalomAgencia {
     terId: string;
@@ -28,21 +29,24 @@ interface Props {
 }
 
 let _cache: ShalomAgencia[] | null = null;
+let _vence = 0;
+let _meta: MetaCatalogo | null = null;
 let _fetching: Promise<ShalomAgencia[]> | null = null;
 
+// Lista vacía o de respaldo no se queda para toda la sesión (catalogoCourier.ts).
 async function fetchAgencias(): Promise<ShalomAgencia[]> {
-    if (_cache) return _cache;
+    if (_cache && Date.now() < _vence) return _cache;
     if (_fetching) return _fetching;
     _fetching = apiClient
         .get<any>('/shalom/agencias')
         .then((res) => {
-            // ResponseInterceptor envuelve: { code:1, data: { success:true, data:[...], total:N } }
-            const wrapper = res.data?.data ?? res.data ?? {};
-            const raw = Array.isArray(wrapper) ? wrapper : (wrapper?.data ?? []);
-            _cache = Array.isArray(raw) ? raw : [];
-            return _cache!;
+            const { data, meta } = leerCatalogo<ShalomAgencia>(res);
+            _meta = meta;
+            _cache = data;
+            _vence = Date.now() + vigenciaCatalogoMs(meta, data.length);
+            return data;
         })
-        .catch(() => [])
+        .catch(() => _cache ?? [])
         .finally(() => { _fetching = null; });
     return _fetching;
 }
@@ -132,7 +136,7 @@ export function ShalomAgenciaSelect({ value, onChange, onSelectAgencia, invalid,
     } else if (agencias.length === 0) {
         dropContent = (
             <div className="px-4 py-3 text-xs text-red-500">
-                No se pudieron cargar las agencias. Verifica que el backend esté corriendo.
+                Shalom no responde ahora y no hay lista guardada. Escribe el nombre de la agencia (por ejemplo "Ilo - Pampa Inalámbrica"): la guía la busca sola cuando Shalom vuelva.
             </div>
         );
     } else if (results.length === 0) {
@@ -194,6 +198,11 @@ export function ShalomAgenciaSelect({ value, onChange, onSelectAgencia, invalid,
             {elegida?.direccion && (
                 <p data-testid="agencia-elegida-direccion" className="mt-1 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
                     {elegida.direccion}
+                </p>
+            )}
+            {avisoCatalogo('Shalom', _meta ?? { origen: null, guardadoEn: null, caido: false, mensaje: null }) && (
+                <p data-testid="agencias-respaldo" className="mt-1 text-[11px] leading-snug text-amber-600 dark:text-amber-400">
+                    {avisoCatalogo('Shalom', _meta!)}
                 </p>
             )}
             {dropdown}
