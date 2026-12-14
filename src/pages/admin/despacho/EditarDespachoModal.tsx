@@ -16,6 +16,10 @@ import { OlvaAgenciaSelect } from "@/components/OlvaAgenciaSelect";
 import { shalomService, mensajeErrorShalom } from "@/services/shalom.service";
 import { olvaService, mensajeErrorOlva } from "@/services/olva.service";
 import { EstablecimientoCombobox } from "@/components/EstablecimientoCombobox";
+import { GuiaRemisionDespacho } from '@/components/GuiaRemisionDespacho';
+import { guardarGreConGuia, leerGreConGuia } from '@/services/guiaDespacho.service';
+import { useAuthStore } from '@/zustand/auth';
+import { hasPermission, type IUserPermissions } from '@/utils/permissions';
 
 export const COURIERS = [
     { value: 'SHALOM_PRO', label: 'Shalom PRO' },
@@ -135,6 +139,20 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
     // Regenerar en Olva crea otra guía real que su API no deja anular: se pregunta antes.
     const [confirmarOtraGuiaOlva, setConfirmarOtraGuiaOlva] = useState(false);
     const { alert } = useAlertStore();
+    // Guía de remisión a un toque (GuiaRemisionDespacho): la casilla se recuerda
+    // por empresa; `greAuto` avisa a la tarjeta que acaba de salir la guía del
+    // courier con la casilla marcada.
+    const { auth } = useAuthStore();
+    const empresaIdAuth = (auth as any)?.empresaId ?? (auth as any)?.empresa?.id ?? null;
+    // En Vendify la guía de remisión es un módulo propio (guias-remision).
+    const puedeGre = hasPermission(auth as unknown as IUserPermissions, 'guias-remision');
+    const [greConGuia, setGreConGuia] = useState(() => leerGreConGuia(empresaIdAuth));
+    const [greAuto, setGreAuto] = useState(0);
+    const [ventaRef, setVentaRef] = useState<{ serie?: string; correlativo?: number }>({});
+    const cambiarGreConGuia = (v: boolean) => { setGreConGuia(v); guardarGreConGuia(empresaIdAuth, v); };
+    // Agencia Shalom de origen solo para esta guía: en ruta dejan el paquete en
+    // la agencia que tengan cerca. Vacía = la del perfil.
+    const [origenGuia, setOrigenGuia] = useState<{ id: string; nombre: string } | null>(null);
     const [pidiendoDatos, setPidiendoDatos] = useState(false);
 
     // Lo que llene el cliente llega al despacho guardado, no a este
@@ -176,6 +194,9 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                 setEsNV(!FORMALES.includes(tipoComp) || tipoComp === '');
                 const extra = notasIncluidas?.ids.length ? notasIncluidas : null;
                 setSaldoVenta(extra ? extra.saldo : Number(comprobantePayload?.saldo ?? 0));
+                if (comprobantePayload) {
+                    setVentaRef({ serie: comprobantePayload.serie, correlativo: Number(comprobantePayload.correlativo) || undefined });
+                }
                 const adelantoComprobante = Number(comprobantePayload?.adelanto ?? 0);
                 setClienteNombreFicha(String(comprobantePayload?.cliente?.nombre ?? '').trim());
                 if (payload) {
@@ -278,6 +299,7 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
         try {
             await guardarAntesDeGuia();
             const guia = await shalomService.crearGuia(comprobanteId, {
+                ...(origenGuia?.id ? { origenId: origenGuia.id, origenNombre: origenGuia.nombre } : {}),
                 destinoId: envioData.shalomAgenciaDestinoId || undefined,
                 destinoNombre: envioData.agenciaDestino || undefined,
                 clave: envioData.claveEnvio || undefined,
@@ -293,6 +315,7 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                 claveEnvio: guia.claveEnvio ?? prev.claveEnvio,
             }));
             alert(guia.nroOrden ? `Guía ${guia.nroOrden} generada en Shalom` : 'Envío registrado en Shalom', 'success');
+            if (guia.nroOrden && puedeGre && greConGuia) setGreAuto((n) => n + 1);
             if (guia.claveReemplazada) {
                 alert(`Shalom no aceptó la clave ${guia.claveReemplazada.solicitada} (${guia.claveReemplazada.motivo || 'clave rechazada'}). La guía salió con la clave ${guia.claveReemplazada.usada}: esa es la que le mandas al cliente.`, 'warning');
             }
@@ -328,6 +351,7 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
             }));
             const claveOlva = guia.claveEnvio ? ` · Clave de retiro: ${guia.claveEnvio}` : '';
             alert(guia.nroOrden ? `Guía ${guia.nroOrden} generada en Olva${claveOlva}` : 'Envío registrado en Olva', 'success');
+            if (guia.nroOrden && puedeGre && greConGuia) setGreAuto((n) => n + 1);
         } catch (error: unknown) {
             alert(mensajeErrorOlva(error, 'No se pudo generar la guía en Olva'), 'error');
         } finally {
@@ -534,6 +558,19 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                                         destinoId={envioData.shalomAgenciaDestinoId || null}
                                     />
                                 </Field>
+                                <Field label="Sale de (agencia Shalom de origen)">
+                                    <ShalomAgenciaSelect
+                                        value={origenGuia?.nombre ?? ''}
+                                        onChange={(v) => setOrigenGuia(v ? { id: '', nombre: v } : null)}
+                                        onSelectAgencia={(a) => setOrigenGuia({ id: a.terId, nombre: [a.nombre, a.provincia, a.departamento].filter(Boolean).join(' - ') })}
+                                        placeholder="La de tu perfil"
+                                    />
+                                </Field>
+                                <p className="-mt-1 text-[11px] leading-4 text-slate-500 dark:text-slate-400" data-testid="origen-guia-ayuda">
+                                    {origenGuia?.id
+                                        ? <>Solo esta guía sale desde <b>{origenGuia.nombre}</b>; la de tu perfil no cambia.</>
+                                        : <>Si hoy dejas el paquete en otra agencia, elígela aquí. Por defecto sale desde la de tu perfil.</>}
+                                </p>
                                 <button
                                     type="button"
                                     onClick={handleGenerarGuia}
@@ -545,6 +582,15 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                                     <Icon icon={generandoGuia ? 'svg-spinners:180-ring' : 'solar:document-add-bold-duotone'} className="text-base" />
                                     {envioData.nroOrden ? 'Regenerar guía en Shalom' : 'Generar guía en Shalom'}
                                 </button>
+                                {puedeGre && (
+                                    <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300" data-testid="gre-con-guia">
+                                        <input type="checkbox" checked={greConGuia} onChange={(e) => cambiarGreConGuia(e.target.checked)} className="h-3.5 w-3.5 rounded" />
+                                        Emitir también la guía de remisión (SUNAT) al generar la guía
+                                    </label>
+                                )}
+                                {puedeGre && envioData.nroOrden && (
+                                    <GuiaRemisionDespacho key={`gre-${envioData.nroOrden}`} comprobanteId={comprobanteId} serie={ventaRef.serie} correlativo={ventaRef.correlativo} autoEmitir={greAuto} />
+                                )}
                                 {/* Fecha + monto COD */}
                                 <div className={`grid gap-3 ${envioData.transportista === 'SHALOM_COD' ? 'grid-cols-2' : 'grid-cols-1'}`}>
                                     <Calendar
@@ -689,6 +735,15 @@ export function EditarDespachoModal({ comprobanteId, onClose, onSuccess, notasIn
                                     <Icon icon={generandoGuia ? 'svg-spinners:180-ring' : 'solar:document-add-bold-duotone'} className="text-base" />
                                     {envioData.nroOrden ? 'Regenerar guía en Olva' : 'Generar guía en Olva'}
                                 </button>
+                                )}
+                                {puedeGre && (
+                                    <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300" data-testid="gre-con-guia">
+                                        <input type="checkbox" checked={greConGuia} onChange={(e) => cambiarGreConGuia(e.target.checked)} className="h-3.5 w-3.5 rounded" />
+                                        Emitir también la guía de remisión (SUNAT) al generar la guía
+                                    </label>
+                                )}
+                                {puedeGre && envioData.nroOrden && (
+                                    <GuiaRemisionDespacho key={`gre-${envioData.nroOrden}`} comprobanteId={comprobanteId} serie={ventaRef.serie} correlativo={ventaRef.correlativo} autoEmitir={greAuto} />
                                 )}
                             </div>
                         )}
