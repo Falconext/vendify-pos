@@ -77,8 +77,10 @@ describe('WhatsApp por defecto (servicio, envíos)', () => {
   });
   it('número de la tienda: agrega 51 a celulares de 9 dígitos y descarta basura', () => {
     expect(whatsappDeTienda({ whatsappTienda: '965 274 360' })).toBe('51965274360');
-    expect(whatsappDeTienda({ telefono: '+51 965-274-360' })).toBe('51965274360');
-    expect(whatsappDeTienda({ telefono: '123' })).toBeNull();
+    expect(whatsappDeTienda({ whatsappTienda: '+51 965-274-360' })).toBe('51965274360');
+    expect(whatsappDeTienda({ whatsappTienda: '123' })).toBeNull();
+    // Un fijo no es WhatsApp: el teléfono no se usa como número de WhatsApp.
+    expect(whatsappDeTienda({ telefono: '+51 965-274-360' })).toBeNull();
     expect(whatsappDeTienda(null)).toBeNull();
   });
 });

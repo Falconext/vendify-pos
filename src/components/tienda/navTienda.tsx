@@ -15,6 +15,7 @@ import { forwardRef, useCallback, type AnchorHTMLAttributes, type MouseEvent } f
 import { useNavigate } from 'react-router-dom';
 import type { LinkFieldDef, LinkFieldTarget, TextFieldDef } from '@/components/tienda/liveEditorFields';
 import { getStoreLinkAction, type StoreLinkAction } from '@/components/tienda/storeLinkActions';
+import { numeroWhatsappTienda } from '@/templates/shared/waTienda';
 
 // ─── Vista previa ────────────────────────────────────────────────────────────
 
@@ -176,9 +177,8 @@ export interface ItemMenu {
  */
 /** Solo dígitos del WhatsApp de la tienda (con 51 si viene sin código de país), o null. */
 export function whatsappDeTienda(tienda: any): string | null {
-  const d = String(tienda?.whatsappTienda || tienda?.whatsapp || tienda?.telefono || '').replace(/\D/g, '');
-  if (d.length === 9) return `51${d}`;
-  return d.length >= 10 ? d : null;
+  // Misma fuente que los botones de las plantillas: el fijo (`telefono`) no es WhatsApp.
+  return numeroWhatsappTienda(tienda);
 }
 
 export function itemsDeMenu(defs: DefItemMenu[], { diseno, slug, categorias, whatsapp }: { diseno: any; slug: string | undefined; categorias: any[] | undefined; whatsapp?: string | null }): ItemMenu[] {
