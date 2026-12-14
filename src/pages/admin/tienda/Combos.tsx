@@ -318,7 +318,7 @@ export default function CombosAdmin() {
                   <div className="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800">
                     <div className="p-4">
                       <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Por separado</p>
-                      <p className="mt-1 text-2xl font-bold text-slate-400 line-through decoration-slate-300 dark:text-slate-500">{soles(precioRegular)}</p>
+                      <p className={`mt-1 text-2xl font-bold text-slate-400 dark:text-slate-500 ${descuento > 0 || !(precioPack > 0) ? 'line-through decoration-slate-300' : ''}`}>{soles(precioRegular)}</p>
                       <p className="mt-0.5 text-xs text-slate-400">Suma de precios de venta</p>
                     </div>
                     <div className="p-4">
@@ -337,8 +337,12 @@ export default function CombosAdmin() {
                         />
                       </div>
                       {precioPack > 0 && precioRegular > 0 && (
-                        <span className={`mt-1.5 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${descuento > 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400'}`}>
-                          {descuento > 0 ? `Cliente ahorra ${soles(precioRegular - precioPack)} (${descuento.toFixed(0)}%)` : 'Debe ser menor al precio por separado'}
+                        <span className={`mt-1.5 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${descuento > 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
+                          {descuento > 0
+                            ? `Cliente ahorra ${soles(precioRegular - precioPack)} (${descuento.toFixed(0)}%)`
+                            : precioPack > precioRegular
+                              ? `${soles(precioPack - precioRegular)} más que por separado · sin descuento en la tienda`
+                              : 'Mismo precio que por separado · sin descuento en la tienda'}
                         </span>
                       )}
                     </div>

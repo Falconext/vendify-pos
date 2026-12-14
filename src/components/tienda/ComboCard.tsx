@@ -9,7 +9,9 @@ interface ComboCardProps {
 
 export default function ComboCard({ combo, onAddToCart, diseno }: ComboCardProps) {
     const descuento = Math.round(Number(combo.descuentoPorcentaje || 0));
-    const ahorro = Number(combo.precioRegular) - Number(combo.precioCombo);
+    // Un kit puede costar lo mismo o más que por separado: sin ahorro no se muestra descuento.
+    const ahorro = Math.max(0, Number(combo.precioRegular) - Number(combo.precioCombo));
+    const conDescuento = ahorro > 0.004 && descuento > 0;
     // `stockDisponible` llega desde el stock por sede; sin el dato (combos antiguos) no se bloquea.
     const agotado = combo.stockDisponible !== undefined && sinStock(combo.stockDisponible);
 
@@ -51,10 +53,10 @@ export default function ComboCard({ combo, onAddToCart, diseno }: ComboCardProps
                 )}
 
                 {/* Badge de Descuento */}
-                <div className="absolute top-3 right-3 bg-red-500 text-white px-4 py-2 rounded-full text-sm font-bold shadow-lg flex items-center gap-1 animate-pulse">
+                {conDescuento && <div className="absolute top-3 right-3 bg-red-500 text-white px-4 py-2 rounded-full text-sm font-bold shadow-lg flex items-center gap-1 animate-pulse">
                     <Icon icon="mdi:tag" />
                     -{descuento}%
-                </div>
+                </div>}
 
                 {/* Badge "COMBO" */}
                 <div className="absolute top-3 left-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider shadow-lg">
@@ -93,19 +95,23 @@ export default function ComboCard({ combo, onAddToCart, diseno }: ComboCardProps
                 <div className="mb-4 border-t border-gray-200 pt-4">
                     <div className="flex items-center justify-between mb-2">
                         <div>
-                            <p className="text-xs text-gray-500 line-through">
-                                Precio normal: S/ {Number(combo.precioRegular).toFixed(2)}
-                            </p>
+                            {conDescuento && (
+                                <p className="text-xs text-gray-500 line-through">
+                                    Precio normal: S/ {Number(combo.precioRegular).toFixed(2)}
+                                </p>
+                            )}
                             <p className="text-3xl font-bold" style={{ color: diseno.colorPrimario || '#f97316' }}>
                                 S/ {Number(combo.precioCombo).toFixed(2)}
                             </p>
                         </div>
+                        {conDescuento && (
                         <div className="text-right">
                             <p className="text-xs text-gray-600 font-semibold">Ahorras</p>
                             <p className="text-lg font-bold text-green-600">
                                 S/ {ahorro.toFixed(2)}
                             </p>
                         </div>
+                        )}
                     </div>
                 </div>
 

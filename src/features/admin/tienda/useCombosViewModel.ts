@@ -123,7 +123,8 @@ export const useCombosViewModel = () => {
             .map((i) => String(buscarEnCatalogo(i.productoId)?.descripcion || '').toUpperCase());
         if (sinTalla.length) return useAlertStore.getState().alert(`Elige la talla o color de: ${sinTalla.join(', ')}`, 'error');
         if (form.precioCombo <= 0) return useAlertStore.getState().alert('El precio del kit debe ser mayor a 0', 'error');
-        if (form.precioCombo >= calcularPrecioRegular()) return useAlertStore.getState().alert('El precio del kit debe ser menor al precio regular', 'error');
+        // El precio del kit es libre: puede costar más que por separado (pedido de
+        // PUNTO FERRETERO, 03-12). Sin descuento, la tienda no lo muestra tachado.
 
         const payload = {
             nombre: form.nombre, descripcion: form.descripcion || undefined,

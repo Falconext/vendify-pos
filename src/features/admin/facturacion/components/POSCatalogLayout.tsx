@@ -812,7 +812,7 @@ export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?
                                     </div>
                                     <div className="rounded-xl bg-violet-50 dark:bg-violet-900/20 p-3">
                                         <p className="text-xs text-violet-700 dark:text-violet-300">Ahorro</p>
-                                        <p className="text-lg font-bold text-violet-700 dark:text-violet-300">-{Number(infoProduct.descuentoPorcentaje || 0).toFixed(1)}%</p>
+                                        <p className="text-lg font-bold text-violet-700 dark:text-violet-300">{Number(infoProduct.descuentoPorcentaje || 0) > 0 ? `-${Number(infoProduct.descuentoPorcentaje).toFixed(1)}%` : 'Sin descuento'}</p>
                                     </div>
                                 </div>
                                 <div className="rounded-xl border border-gray-200 dark:border-slate-700 overflow-hidden">
