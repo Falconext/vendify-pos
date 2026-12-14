@@ -3,6 +3,7 @@ import { ChangeEvent, useEffect, useState, useMemo, useRef } from "react";
 import { etiquetaMedio, MEDIOS_PAGO_EXTRA, medioExtra, METODOS_BASE } from '@/utils/mediosPago';
 import { armarPagoEdicion, calcularCobro, pagoPrevioDeNota, type PagoPrevio } from './utils/cobroEdicion';
 import { envioAlCambiarCliente, envioParaSiguienteVenta, envioTieneDestino, envioVacio } from './envioDeVenta';
+import { creditoSinVencimientoPermitido } from '@/utils/opcionesVentaEmpresa';
 import { guardarObservacionesRecordadas, leerObservacionesRecordadas } from '@/utils/observacionesVenta';
 import { IInvoicesState, useInvoiceStore } from "@/zustand/invoices";
 import { IExtentionsState, useExtentionsStore } from "@/zustand/extentions";
@@ -3036,7 +3037,10 @@ export const useFacturacionViewModel = () => {
                     : []))
             : [];
 
-        if (esPagoCredito && totalCredito > 0) {
+        // Nota al crédito sin vencimiento (opción de la empresa): sin cuotas va
+        // como una sola deuda abierta; el servidor ya lo acepta en las notas.
+        const creditoAbierto = cuotasCredito.length === 0 && creditoSinVencimientoPermitido(auth, formValues.tipoDoc);
+        if (esPagoCredito && totalCredito > 0 && !creditoAbierto) {
             if (cuotasCredito.length === 0) {
                 return useAlertStore.getState().alert("Configura la fecha de vencimiento o el cronograma de cuotas para la venta al crédito.", "error");
             }
@@ -3568,6 +3572,7 @@ export const useFacturacionViewModel = () => {
         // Cobranza en campo: vendedor de campo atribuido a la venta
         cobranzaCampo,
         vendedoresCampo: usuarios,
+        vencimientoOpcional: creditoSinVencimientoPermitido(auth, formValues.tipoDoc),
         vendedorCampoId, setVendedorCampoId,
         canalVenta, setCanalVenta,
 

@@ -434,7 +434,7 @@ export const POSOptionsForm = ({ vm, onOpenComprobanteModal }: { vm: any; onOpen
                     </div>
                     {vm.formValues?.medioPago === 'Crédito' && (
                         <div>
-                            <label className="block text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Fecha de Vencimiento / Cuota única</label>
+                            <label className="block text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Fecha de Vencimiento / Cuota única{vm.vencimientoOpcional ? ' (opcional)' : ''}</label>
                             <Calendar
                                 value={vm.fechaVencimientoCredito ? moment(vm.fechaVencimientoCredito, 'YYYY-MM-DD').format('DD/MM/YYYY') : ''}
                                 withOutFormat={true}

@@ -967,6 +967,22 @@ export default function PerfilIndex() {
                                         {vm.savingControlFlag === 'preciosSinIgv' && <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">Guardando configuración...</p>}
                                     </div>
                                 </label>
+                                <label data-testid="config-credito-notas-sin-vencimiento" className="mt-3 flex items-start gap-3 p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors">
+                                    <input
+                                        type="checkbox"
+                                        checked={Boolean((perfil.empresa as any).creditoNotasSinVencimiento)}
+                                        disabled={vm.savingControlFlag === 'creditoNotasSinVencimiento'}
+                                        onChange={(e) => vm.handleControlFlagToggle('creditoNotasSinVencimiento', e.target.checked)}
+                                        className="mt-1 w-4 h-4 text-violet-600 rounded border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-violet-500"
+                                    />
+                                    <div>
+                                        <p className="text-sm font-semibold text-gray-900 dark:text-white">Notas al crédito sin fecha de vencimiento</p>
+                                        <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                                            La nota de pedido y la nota de venta al crédito se pueden emitir sin fecha de vencimiento. La boleta y la factura la siguen pidiendo.
+                                        </p>
+                                        {vm.savingControlFlag === 'creditoNotasSinVencimiento' && <p className="text-xs text-violet-600 dark:text-violet-400 mt-1">Guardando configuración...</p>}
+                                    </div>
+                                </label>
                                 <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
                                     <p className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-1 flex items-center gap-1.5">
                                         <Icon icon="solar:chart-2-bold-duotone" width={14} />
