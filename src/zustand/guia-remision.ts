@@ -154,6 +154,8 @@ export interface IGuiaRemisionState {
     createGuiaRemision: (data: IGuiaRemision) => Promise<{ success: boolean; error?: string; data?: any }>;
     updateGuiaRemision: (id: number, data: Partial<IGuiaRemision>) => Promise<{ success: boolean; error?: string }>;
     deleteGuiaRemision: (id: number) => Promise<{ success: boolean; error?: string }>;
+    /** Baja en Krezka con motivo: el stock que movió la guía vuelve. */
+    darDeBajaGuia: (id: number, motivo: string) => Promise<{ success: boolean; error?: string }>;
     enviarSunat: (id: number) => Promise<{ success: boolean; error?: string }>;
     getSiguienteCorrelativo: (serie: string) => Promise<{ success: boolean; error?: string }>;
     getSugerencias: () => Promise<ISugerenciasGuia>;
@@ -315,6 +317,33 @@ export const useGuiaRemisionStore = create<IGuiaRemisionState>()(devtools((set, 
             useAlertStore.setState({ loading: false });
             useAlertStore.getState().alert(error.message || 'Error al eliminar la guía de remisión', 'error');
             return { success: false, error: error.message || 'Error al eliminar la guía de remisión' };
+        }
+    },
+
+    darDeBajaGuia: async (id: number, motivoBaja: string) => {
+        try {
+            useAlertStore.setState({ loading: true });
+            const resp: any = await post(`guia-remision/${id}/baja`, { motivo: motivoBaja });
+            useAlertStore.setState({ loading: false });
+            if (fallo(resp)) {
+                const detalle = motivo(resp, 'No se pudo dar de baja la guía');
+                useAlertStore.getState().alert(detalle, 'error');
+                return { success: false, error: detalle };
+            }
+            const actualizada = resp?.data?.data ?? resp?.data ?? {};
+            set((state) => ({
+                guiasRemision: state.guiasRemision.map((g: any) => g.id === id ? { ...g, ...actualizada } : g),
+            }), false, 'BAJA_GUIA_REMISION');
+            if (actualizada?.aviso) {
+                useAlertStore.getState().alert(`Guía dada de baja y stock devuelto. ${actualizada.aviso}`, 'warning');
+            } else {
+                useAlertStore.getState().alert('Guía dada de baja. El stock que movió ya volvió al inventario.', 'success');
+            }
+            return { success: true };
+        } catch (error: any) {
+            useAlertStore.setState({ loading: false });
+            useAlertStore.getState().alert(error.message || 'No se pudo dar de baja la guía', 'error');
+            return { success: false, error: error.message };
         }
     },
 

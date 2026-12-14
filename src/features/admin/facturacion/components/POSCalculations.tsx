@@ -676,8 +676,8 @@ const simboloPreview = vm.monedaSimbolo || 'S/';
                         )}
                         </>)}
 
-                        {/* Descontar stock: solo para Nota de Pedido */}
-                        {vm.formValues.tipoDoc === 'NP' && (
+                        {/* Descontar stock: solo para Nota de Pedido y solo el administrador */}
+                        {vm.formValues.tipoDoc === 'NP' && vm.puedeDescontarStockNP && (
                             <label className="mt-3 flex items-start gap-2 cursor-pointer select-none">
                                 <input
                                     type="checkbox"

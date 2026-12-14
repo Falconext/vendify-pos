@@ -21,6 +21,8 @@ import { useClientsStore } from "@/zustand/clients";
 import { useProductsStore } from "@/zustand/products";
 import useAlertStore from "@/zustand/alert";
 import ComprobanteSearchModal from "./ComprobanteSearchModal";
+import { EditarDespachoModal } from "@/pages/admin/despacho/EditarDespachoModal";
+import { mensajeErrorShalom, shalomService } from "@/services/shalom.service";
 import { faltaDatoDelConductor, limpiarLicencia } from "./datosConductor";
 import { faltantesGuiaSunat } from "./reglasSunatGuia";
 import { bultosSugeridos, codigoUnidad, pesoEnUnidad, pesoSugeridoKg, UNIDADES_BIEN } from "./pesoGuia";
@@ -236,6 +238,14 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
     const [isComprobanteModalOpen, setIsComprobanteModalOpen] = useState(false);
     // Referencia del comprobante importado (p.ej. "F001-00000333") para feedback visual
     const [importedRef, setImportedRef] = useState<string | null>(null);
+    // Documento del que sale la guía. Desde una nota de pedido el backend
+    // descuenta el stock con la guía (PUNTO FERRETERO 19-11).
+    const [origenId, setOrigenId] = useState<number | null>(null);
+    // "Generar también la guía Shalom": usa el envío coordinado del documento;
+    // si no tiene, se abre Editar despacho para completarlo.
+    const [shalomDisponible, setShalomDisponible] = useState(false);
+    const [generarShalom, setGenerarShalom] = useState(false);
+    const [despachoShalomId, setDespachoShalomId] = useState<number | null>(null);
 
     // ── Datos de guías anteriores (GONBAQUI 16-11) ──
     // Transportistas ya usados para elegirlos al escribir, y puntos de partida
@@ -348,6 +358,12 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
             resetProducts();
             setCurrentStep(1);
             setImportedRef(null);
+            setOrigenId(guiaToEdit?.id ? (guiaToEdit as any)?.comprobanteOrigenId ?? null : null);
+            setGenerarShalom(false);
+            setDespachoShalomId(null);
+            shalomService.getInstancia()
+                .then((i) => setShalomDisponible(!!(i?.habilitadoPorPlan && i?.conectada)))
+                .catch(() => setShalomDisponible(false));
             setVerSugTransportista(false);
             // Una guía guardada conserva su peso y bultos; una nueva los calcula.
             setPesoManual(!!guiaToEdit?.id);
@@ -738,6 +754,8 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
         // El peso y los bultos vuelven a salir de los bienes importados.
         setPesoManual(false);
         setBultosManual(false);
+        setOrigenId(Number(comprobante.id));
+        if (/shalom/i.test(String(d?.transportista ?? d?.envio?.transportista ?? ''))) setGenerarShalom(true);
         if (comprobante.serie && comprobante.correlativo != null) {
             setImportedRef(`${comprobante.serie}-${String(comprobante.correlativo).padStart(8, '0')}`);
             useAlertStore.getState().alert(`Datos importados de ${comprobante.serie}-${comprobante.correlativo}`, "success");
@@ -1064,6 +1082,7 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                 // El código que trae la sede (o el que escribió el usuario) se respeta.
                 partidaCodigoEstablecimiento: isTrasladoMismaEmpresa ? (String(formValues.partidaCodigoEstablecimiento || '').trim() || '0700') : formValues.partidaCodigoEstablecimiento,
                 llegadaCodigoEstablecimiento: isTrasladoMismaEmpresa ? (String(formValues.llegadaCodigoEstablecimiento || '').trim() || '0700') : formValues.llegadaCodigoEstablecimiento,
+                comprobanteOrigenId: origenId ?? undefined,
                 sedeOrigenId: isTrasladoMismaEmpresa ? (formValues.sedeOrigenId || null) : null,
                 sedeDestinoId: isTrasladoMismaEmpresa ? (formValues.sedeDestinoId || null) : null,
                 // Un campo de fecha que el usuario no llenó vale "" en el form, y
@@ -1088,6 +1107,11 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                 // queda guardada y se reintenta desde "Enviar a SUNAT".
                 const nuevaId = !guiaToEdit?.id ? Number((res as any).data?.data?.id) : 0;
                 if (nuevaId) await enviarSunat(nuevaId);
+                if (nuevaId && generarShalom && origenId) {
+                    const r = await crearGuiaShalom(origenId);
+                    // Sin envío coordinado: se completa en Editar despacho y se reintenta.
+                    if (r === 'falta-envio') { setDespachoShalomId(origenId); return; }
+                }
                 onClose();
                 onSuccess?.();
             }
@@ -1096,6 +1120,31 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
         } finally {
             setIsSubmitting(false);
         }
+    };
+
+    /** Registra la guía Shalom del documento. 'falta-envio' = no hay despacho que usar. */
+    const crearGuiaShalom = async (comprobanteId: number): Promise<'ok' | 'falta-envio' | 'error'> => {
+        try {
+            const g = await shalomService.crearGuia(comprobanteId);
+            useAlertStore.getState().alert(`Guía Shalom registrada${g?.nroOrden ? `: N° ${g.nroOrden}` : ''}`, 'success');
+            return 'ok';
+        } catch (error: unknown) {
+            const msg = mensajeErrorShalom(error, 'No se pudo registrar la guía Shalom');
+            if (/despacho|env[ií]o|agencia/i.test(msg)) {
+                useAlertStore.getState().alert('Completa el envío Shalom (agencia de destino y quién recibe) para generar su guía.', 'warning');
+                return 'falta-envio';
+            }
+            useAlertStore.getState().alert(`La guía de remisión se guardó, pero Shalom respondió: ${msg}`, 'error');
+            return 'error';
+        }
+    };
+
+    // Editar despacho llama onSuccess y luego onClose: se cierra una sola vez.
+    const cerrarTrasShalom = () => {
+        if (despachoShalomId == null) return;
+        setDespachoShalomId(null);
+        onClose();
+        onSuccess?.();
     };
 
     const STEPS = [
@@ -1209,10 +1258,10 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                         <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl border border-dashed border-indigo-200 dark:border-indigo-800/40 bg-indigo-50/40 dark:bg-indigo-900/10">
                                             <Icon icon="solar:bill-list-bold-duotone" className="text-indigo-600 dark:text-indigo-400 text-xl shrink-0" />
                                             <p className="text-xs text-indigo-800 dark:text-indigo-300 flex-1 min-w-[200px]">
-                                                <span className="font-bold">¿El traslado viene de una venta?</span> Importa la Factura/Boleta y precargamos destinatario, dirección de llegada y bienes.
+                                                <span className="font-bold">¿El traslado viene de una venta o un pedido?</span> Importa la factura, boleta o nota de pedido y precargamos destinatario, dirección de llegada y bienes. Desde una nota de pedido, el stock sale con la guía.
                                             </p>
                                             <Button type="button" size="sm" outline color="primary" onClick={() => setIsComprobanteModalOpen(true)}>
-                                                <Icon icon="solar:magnifer-linear" className="mr-1" /> Buscar comprobante
+                                                <Icon icon="solar:magnifer-linear" className="mr-1" /> Buscar documento
                                             </Button>
                                         </div>
                                     )
@@ -1820,7 +1869,7 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                     </div>
                                     <div>
                                         <h3 className="text-base font-bold text-gray-900 dark:text-white">Bienes a Trasladar</h3>
-                                        <p className="text-xs text-gray-500 dark:text-gray-400">Agrega productos manualmente o impórtalos desde una factura o un Excel</p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">Agrega productos manualmente o impórtalos desde una factura, nota de pedido o un Excel</p>
                                     </div>
                                 </div>
 
@@ -1939,6 +1988,23 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                                     </h4>
                                     <InputPro autocomplete="off" label="Notas" name="observaciones" value={formValues.observaciones || ""} onChange={handleChange} isLabel />
                                 </div>
+
+                                {!guiaToEdit?.id && origenId && shalomDisponible && (
+                                    <label className="flex items-start gap-3 p-4 rounded-xl border border-red-100 dark:border-red-900/40 bg-red-50/40 dark:bg-red-900/10 cursor-pointer select-none">
+                                        <input
+                                            type="checkbox"
+                                            checked={generarShalom}
+                                            onChange={(e) => setGenerarShalom(e.target.checked)}
+                                            className="mt-0.5 h-4 w-4 rounded border-gray-300 text-red-600 focus:ring-red-500"
+                                        />
+                                        <span className="text-sm text-gray-800 dark:text-gray-200">
+                                            <span className="font-semibold">Generar también la guía Shalom</span>
+                                            <span className="block text-xs text-gray-500 dark:text-gray-400">
+                                                Con el envío coordinado de {importedRef || "este documento"}. Si todavía no tiene, te pedimos la agencia de destino y quién recibe.
+                                            </span>
+                                        </span>
+                                    </label>
+                                )}
                             </div>
                         )}
 
@@ -1966,6 +2032,14 @@ const ModalGuiaRemision = ({ isOpen, onClose, onSuccess, guiaToEdit, prefillComp
                     </div>
                 </form>
             </Modal>
+
+            {despachoShalomId && (
+                <EditarDespachoModal
+                    comprobanteId={despachoShalomId}
+                    onClose={cerrarTrasShalom}
+                    onSuccess={() => { void crearGuiaShalom(despachoShalomId); }}
+                />
+            )}
 
             <ComprobanteSearchModal
                 isOpen={isComprobanteModalOpen}

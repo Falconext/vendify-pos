@@ -12,19 +12,29 @@ interface IProps {
 }
 
 /**
- * Selector de comprobantes (Factura/Boleta) emitidos para precargar los datos
- * de la guía de remisión (destinatario, punto de llegada e ítems).
+ * Documentos de los que sale la guía: factura/boleta, y también la nota de
+ * pedido o de venta (PUNTO FERRETERO 19-11: al cliente que no pide boleta se le
+ * despacha con la guía desde su nota de pedido). Se busca por serie-número,
+ * nombre o DNI/RUC del cliente.
  */
+const TIPOS = [
+    { key: "FORMAL", label: "Factura / Boleta", params: { tipoComprobante: "FORMAL" } },
+    { key: "NP", label: "Nota de pedido", params: { tipoComprobante: "INFORMAL", tipoDoc: "NP" } },
+    { key: "NV", label: "Nota de venta", params: { tipoComprobante: "INFORMAL", tipoDoc: "NV" } },
+] as const;
+
+/** Selector de documentos para precargar la guía (destinatario, llegada e ítems). */
 const ComprobanteSearchModal = ({ isOpen, onClose, onSelect }: IProps) => {
     const { getAllInvoices, invoices } = useInvoiceStore();
     const [searchTerm, setSearchTerm] = useState("");
+    const [tipo, setTipo] = useState<(typeof TIPOS)[number]["key"]>("FORMAL");
     const debouncedSearchTerm = useDebounce(searchTerm, 500);
     const [isLoading, setIsLoading] = useState(false);
 
     const handleSearch = async (query: string) => {
         setIsLoading(true);
         await getAllInvoices({
-            tipoComprobante: "FORMAL",
+            ...(TIPOS.find((t) => t.key === tipo)?.params ?? TIPOS[0].params),
             search: query,
             page: 1,
             limit: 20,
@@ -33,30 +43,39 @@ const ComprobanteSearchModal = ({ isOpen, onClose, onSelect }: IProps) => {
     };
 
     useEffect(() => {
-        if (isOpen) handleSearch("");
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isOpen]);
-
-    useEffect(() => {
         if (isOpen) handleSearch(debouncedSearchTerm);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [debouncedSearchTerm]);
+    }, [isOpen, debouncedSearchTerm, tipo]);
 
     return (
         <Modal
             isOpenModal={isOpen}
             closeModal={onClose}
-            title="Importar desde Factura / Boleta"
+            title="Importar desde un documento"
             width="640px"
         >
             <div className="p-4">
+                <div className="flex flex-wrap gap-2 mb-3">
+                    {TIPOS.map((t) => (
+                        <button
+                            key={t.key}
+                            type="button"
+                            onClick={() => setTipo(t.key)}
+                            className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${tipo === t.key
+                                ? "bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900 dark:border-white"
+                                : "bg-white text-gray-600 border-gray-200 hover:bg-gray-50 dark:bg-slate-900 dark:text-gray-300 dark:border-slate-700"}`}
+                        >
+                            {t.label}
+                        </button>
+                    ))}
+                </div>
                 <div className="mb-4">
                     <InputPro
-                        label="Buscar por serie-correlativo, cliente o documento"
+                        label="Buscar por número, nombre o DNI/RUC del cliente"
                         name="search"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        placeholder="Ej: F001-123 o razón social..."
+                        placeholder="Ej: NP01-25, Juan Pérez o 45879632"
                         isLabel
                     />
                 </div>
@@ -104,7 +123,7 @@ const ComprobanteSearchModal = ({ isOpen, onClose, onSelect }: IProps) => {
                         </div>
                     ) : (
                         <div className="p-4 text-center text-gray-500 dark:text-gray-400">
-                            No se encontraron comprobantes
+                            No se encontraron documentos
                         </div>
                     )}
                 </div>

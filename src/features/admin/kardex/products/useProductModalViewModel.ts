@@ -1383,6 +1383,10 @@ export const useProductModalViewModel = (props: IPropsProducts) => {
   // del producto lo rechazaría el backend.
   const soloImagenes =
     auth?.rol === "USUARIO_EMPRESA" && Boolean((auth as any)?.soloImagenesProductos);
+  // Usuarios → "Inventario solo lectura": ve el stock pero no lo cambia (el
+  // backend ignora el stock que llegue de este usuario).
+  const stockSoloLectura =
+    auth?.rol === "USUARIO_EMPRESA" && Boolean((auth as any)?.inventarioSoloLectura);
 
   const guardarSoloImagenes = async () => {
     const productoId = Number(formValues.productoId);
@@ -2170,6 +2174,7 @@ export const useProductModalViewModel = (props: IPropsProducts) => {
 
   return {
     soloImagenes,
+    stockSoloLectura,
     guardarSoloImagenes,
     // Properties & State
     sedeStock: props.sedeStock,

@@ -11,6 +11,7 @@ import useAlertStore from '@/zustand/alert';
 import { useNavigate } from 'react-router-dom';
 import { useReactToPrint } from 'react-to-print';
 import TrasladoPrintPage from './TrasladoPrintPage';
+import { AVISO_INVENTARIO_SOLO_LECTURA, useInventarioSoloLectura } from "@/utils/inventarioSoloLectura";
 
 const ACCENT = 'var(--accent, #7551FF)';
 
@@ -25,6 +26,7 @@ interface SelectedProduct {
 }
 
 export default function TrasladoSedesView() {
+    const soloLectura = useInventarioSoloLectura();
     const navigate = useNavigate();
     const { auth, sedeActiva } = useAuthStore();
     const { sedes, listarSedes } = useSedesStore();
@@ -609,9 +611,12 @@ export default function TrasladoSedesView() {
                                     </div>
                                 )}
 
+                                {soloLectura && (
+                                    <p className="text-xs text-amber-600 dark:text-amber-400 mb-2">{AVISO_INVENTARIO_SOLO_LECTURA}</p>
+                                )}
                                 <button
                                     onClick={handleTraslado}
-                                    disabled={isSubmitting || selectedProducts.length === 0}
+                                    disabled={soloLectura || isSubmitting || selectedProducts.length === 0}
                                     className="w-full h-12 rounded-2xl text-white text-sm font-bold flex items-center justify-center gap-2 shadow-lg shadow-violet-500/30 hover:brightness-105 transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none"
                                     style={{ background: ACCENT }}
                                 >

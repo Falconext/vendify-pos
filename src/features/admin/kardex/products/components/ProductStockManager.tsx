@@ -116,6 +116,7 @@ export const ProductStockManager: React.FC<{ vm: ViewProps }> = ({ vm }) => {
                                 error={errors.stock}
                                 name="stock"
                                 onChange={handleChange}
+                                readOnly={(vm as any).stockSoloLectura}
                                 isLabel
                                 label="Cantidad disponible"
                                 placeholder="Ej. 50"
@@ -248,7 +249,7 @@ export const ProductStockManager: React.FC<{ vm: ViewProps }> = ({ vm }) => {
                 ) : (
                     <div className={hasSedePolicy ? 'grid grid-cols-1 lg:grid-cols-4 gap-6' : ''}>
                         <div className={hasSedePolicy ? 'lg:col-span-1' : ''}>
-                            <InputPro autocomplete="off" type="number" readOnly={esFarmaceutico} value={formValues?.stock} error={errors.stock} name="stock" onChange={handleChange} isLabel label="Stock Inicial" placeholder="Cantidad inicial en inventario" />
+                            <InputPro autocomplete="off" type="number" readOnly={esFarmaceutico || (vm as any).stockSoloLectura} value={formValues?.stock} error={errors.stock} name="stock" onChange={handleChange} isLabel label="Stock Inicial" placeholder="Cantidad inicial en inventario" />
                             {esFarmaceutico && <p className="text-[11px] text-amber-500 dark:text-amber-400 mt-1"><Icon icon="mdi:information" className="inline mr-1" />En farmacia, ingresa el stock inicial usando el botón "Gestión de Lotes".</p>}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
                                 <InputPro autocomplete="off" type="number" value={formValues?.stockMinimo ?? ''} name="stockMinimo" onChange={handleChange} isLabel label="Stock mínimo" placeholder="Ej. 5" />

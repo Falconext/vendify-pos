@@ -16,6 +16,7 @@ import {
 } from '../shared/InventoryChrome';
 import { TITULO, etiquetaVariante, stockEnSede, sugiereCompra, varianteQueFalta, type DetalleDocumento, type TipoDocumento } from './EntradasSalidasModel';
 import { useEntradasSalidasViewModel, type EntradasSalidasVM } from './useEntradasSalidasViewModel';
+import { AVISO_INVENTARIO_SOLO_LECTURA, useInventarioSoloLectura } from "@/utils/inventarioSoloLectura";
 import DocumentoInventarioPrint from './DocumentoInventarioPrint';
 
 const campo =
@@ -28,6 +29,7 @@ const ESTILO_TIPO: Record<TipoDocumento, { icono: string; chip: string }> = {
 
 export default function EntradasSalidasView() {
     const vm = useEntradasSalidasViewModel();
+    const soloLectura = useInventarioSoloLectura();
     const navigate = useNavigate();
     const { auth } = useAuthStore();
     const papel = useRef<HTMLDivElement>(null);
@@ -46,10 +48,14 @@ export default function EntradasSalidasView() {
                         title="Entradas y salidas"
                         subtitle="Mueve varios productos de una vez cuando no es compra ni venta: inventario inicial, devoluciones, mermas, consumo propio."
                         actions={
-                            <>
-                                <InventoryToolbarButton icon="solar:import-bold" label="Nueva entrada" tone="primary" onClick={() => vm.nuevo('ENTRADA')} />
-                                <InventoryToolbarButton icon="solar:export-bold" label="Nueva salida" onClick={() => vm.nuevo('SALIDA')} />
-                            </>
+                            soloLectura ? (
+                                <span className="text-xs text-gray-500 dark:text-gray-400">{AVISO_INVENTARIO_SOLO_LECTURA}</span>
+                            ) : (
+                                <>
+                                    <InventoryToolbarButton icon="solar:import-bold" label="Nueva entrada" tone="primary" onClick={() => vm.nuevo('ENTRADA')} />
+                                    <InventoryToolbarButton icon="solar:export-bold" label="Nueva salida" onClick={() => vm.nuevo('SALIDA')} />
+                                </>
+                            )
                         }
                     />
                     <Historial vm={vm} />

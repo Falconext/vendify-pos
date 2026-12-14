@@ -423,7 +423,11 @@ export const useFacturacionViewModel = () => {
     // boleta el POS se quedaba en boleta y salían boletas que no correspondían).
     // Una empresa RUS no emite Factura: se cae a Boleta.
     const posComprobanteDefault = String((auth?.empresa as any)?.posComprobanteDefault || 'MANTENER_ULTIMO').toUpperCase();
+    // Usuarios → "Solo notas de pedido" (PUNTO FERRETERO 19-11): la vendedora
+    // solo levanta pedidos; la boleta/factura la emite el administrador.
+    const soloNotasPedido = String((auth as any)?.rol ?? '').toUpperCase() === 'USUARIO_EMPRESA' && !!(auth as any)?.soloNotasPedido;
     const comprobanteInicialConfigurado = ((): { comprobante: string; tipoDoc: string } | null => {
+        if (soloNotasPedido && !isQuotationRoute) return { comprobante: 'NOTA DE PEDIDO', tipoDoc: 'NP' };
         if (isQuotationRoute || tipoEmpresa === "INFORMAL") return null;
         if (posComprobanteDefault === 'NOTA_DE_VENTA') return { comprobante: 'NOTA DE VENTA', tipoDoc: 'NV' };
         if (posComprobanteDefault === 'BOLETA') return { comprobante: 'BOLETA', tipoDoc: '03' };
@@ -433,6 +437,7 @@ export const useFacturacionViewModel = () => {
 
     const initialDocumentType = isQuotationRoute
         ? "COTIZACIÓN"
+        : soloNotasPedido ? "NOTA DE PEDIDO"
         : (_stateDefaultType
             ? (_comprobanteLabelInitMap[_stateDefaultType] ?? _stateDefaultType)
             : (comprobanteInicialConfigurado
@@ -467,6 +472,9 @@ export const useFacturacionViewModel = () => {
     // Nota de Pedido: si el usuario marca esto, la NP descuenta stock al emitirse.
     // Por defecto false → la NP no toca stock hasta convertirse en comprobante formal.
     const [descontarStockNP, setDescontarStockNP] = useState<boolean>(false);
+    // "Descontar del stock ahora" lo decide el administrador (PUNTO FERRETERO
+    // 19-11); el backend lo ignora si viene de una vendedora.
+    const puedeDescontarStockNP = ['ADMIN_EMPRESA', 'ADMIN_SISTEMA'].includes(String((auth as any)?.rol ?? '').toUpperCase());
     const [adelantoError, _setAdelantoError] = useState<string>('');
 
     // ID del comprobante informal de origen (cuando se convierte NV/Ticket → Formal)
@@ -1412,6 +1420,11 @@ export const useFacturacionViewModel = () => {
     let comprobantesGenerar = isQuotationRoute
         ? tiposCotizacion
         : (tipoEmpresa === "INFORMAL" ? tiposComprobantesInformales : tipoEmpresa === "FORMAL" ? tiposComprobanteFormales : tiposComprobanteFormales.concat(tiposComprobantesInformales))
+
+    if (soloNotasPedido && !isQuotationRoute) {
+        comprobantesGenerar = comprobantesGenerar.filter((t: any) => t.id === "NP");
+        if (comprobantesGenerar.length === 0) comprobantesGenerar = [{ id: "NP", value: "NOTA DE PEDIDO" }];
+    }
 
     useEffect(() => {
         if (!formValues.currencyCode) setFormValues({ ...formValues, currencyCode: "PEN" })
@@ -3060,7 +3073,7 @@ export const useFacturacionViewModel = () => {
                 return adelantoFinal > 0 ? adelantoFinal : undefined;
             })(),
             fechaRecojo: (formValues.tipoDoc === "NP" || formValues.tipoDoc === "OT") && fechaRecojoFinal ? fechaRecojoFinal : undefined,
-            descontarStock: formValues.tipoDoc === "NP" ? descontarStockNP : undefined,
+            descontarStock: formValues.tipoDoc === "NP" && puedeDescontarStockNP ? descontarStockNP : undefined,
             cotizIncluirImagenes: isQuotationRoute ? includeProductImages : undefined,
             cotizDescuento: isQuotationRoute ? quotationDiscount : undefined,
             cotizVigencia: isQuotationRoute ? quotationValidity : undefined,
@@ -3436,7 +3449,7 @@ export const useFacturacionViewModel = () => {
         adelanto, setAdelanto,
         adelantoMetodo, setAdelantoMetodo,
         fechaRecojo, setFechaRecojo,
-        descontarStockNP, setDescontarStockNP,
+        descontarStockNP, setDescontarStockNP, puedeDescontarStockNP,
         fechaEmisionManual, setFechaEmisionManual,
         fechaEmisionMinDate: (() => {
             // Misma regla que `fechaEmisionDiasAtras`. Estaba duplicada a mano:

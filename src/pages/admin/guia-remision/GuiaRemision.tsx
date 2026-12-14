@@ -2,6 +2,9 @@ import { useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Icon } from "@iconify/react";
 import moment from "moment";
+import Button from "@/components/Button";
+import Modal from "@/components/Modal";
+import InputPro from "@/components/InputPro";
 import { Calendar } from "@/components/Date";
 import DataTable from "@/components/Datatable";
 import TableActionMenu from "@/components/TableActionMenu";
@@ -42,7 +45,7 @@ const MOTIVOS_TRASLADO: Record<string, string> = {
 const GuiaRemision = () => {
     const navigate = useNavigate();
     const location = useLocation();
-    const { getAllGuiasRemision, guiasRemision, enviarSunat, deleteGuiaRemision, downloadPdf } = useGuiaRemisionStore();
+    const { getAllGuiasRemision, guiasRemision, enviarSunat, deleteGuiaRemision, darDeBajaGuia, downloadPdf } = useGuiaRemisionStore();
     const [searchTerm, setSearchTerm] = useState("");
     const debouncedSearchTerm = useDebounce(searchTerm, 500);
 
@@ -69,6 +72,9 @@ const GuiaRemision = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [location.state]);
     const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+    const [isBajaOpen, setIsBajaOpen] = useState(false);
+    const [motivoBaja, setMotivoBaja] = useState("");
+    const [isProcessingBaja, setIsProcessingBaja] = useState(false);
     const [isSendConfirmOpen, setIsSendConfirmOpen] = useState(false);
     const [isProcessingSend, setIsProcessingSend] = useState(false);
     const [isProcessingDelete, setIsProcessingDelete] = useState(false);
@@ -268,6 +274,24 @@ const GuiaRemision = () => {
         }
     };
 
+    const handleBaja = () => {
+        if (!selectedRow) return;
+        handleCloseMenu(false);
+        setMotivoBaja("");
+        setIsBajaOpen(true);
+    };
+
+    const confirmBaja = async () => {
+        if (!selectedRow || motivoBaja.trim().length < 3) return;
+        try {
+            setIsProcessingBaja(true);
+            const r = await darDeBajaGuia(selectedRow.id, motivoBaja.trim());
+            if (r.success) setIsBajaOpen(false);
+        } finally {
+            setIsProcessingBaja(false);
+        }
+    };
+
     const handleEditar = async () => {
         if (!selectedRow) return;
         setGuiaToEdit(selectedRow);
@@ -285,9 +309,12 @@ const GuiaRemision = () => {
     ];
 
     const selectedEstadoSunat = selectedRow?.estadoSunat || 'PENDIENTE';
-    const canEditGuia = ['PENDIENTE', 'FALLIDO_ENVIO', 'RECHAZADO'].includes(selectedEstadoSunat);
-    const canDeleteGuia = ['PENDIENTE', 'FALLIDO_ENVIO', 'RECHAZADO'].includes(selectedEstadoSunat);
-    const canSendGuia = ['PENDIENTE', 'FALLIDO_ENVIO'].includes(selectedEstadoSunat);
+    // Dada de baja en Krezka: ya no se edita, envía ni elimina.
+    const selectedDeBaja = !!(selectedRow as any)?.bajaEn;
+    const canEditGuia = !selectedDeBaja && ['PENDIENTE', 'FALLIDO_ENVIO', 'RECHAZADO'].includes(selectedEstadoSunat);
+    const canDeleteGuia = !selectedDeBaja && ['PENDIENTE', 'FALLIDO_ENVIO', 'RECHAZADO'].includes(selectedEstadoSunat);
+    const canSendGuia = !selectedDeBaja && ['PENDIENTE', 'FALLIDO_ENVIO'].includes(selectedEstadoSunat);
+    const canBajaGuia = !!selectedRow && !selectedDeBaja;
     const isRetryGuia = selectedEstadoSunat === 'FALLIDO_ENVIO';
 
     const bodyData = guiasRemision.map((guia: any) => ({
@@ -295,7 +322,14 @@ const GuiaRemision = () => {
         fechaEmision: `${moment.utc(guia.fechaEmision).format("DD/MM/YYYY")} ${guia.horaEmision || ''}`,
         documento: `${guia.serie}-${guia.correlativo}`,
         destinatario: guia.destinatarioRazonSocial,
-        motivo: guia.stockTrasladado ? (
+        motivo: guia.stockDescontado ? (
+            <span className="inline-flex flex-col">
+                <span>{MOTIVOS_TRASLADO[guia.tipoTraslado] || guia.tipoTraslado}</span>
+                <span className="mt-0.5 inline-flex w-fit items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-300" title="El stock de la nota de pedido salió con esta guía">
+                    <Icon icon="solar:box-minimalistic-bold" width={11} /> Descontó stock
+                </span>
+            </span>
+        ) : guia.stockTrasladado ? (
             <span className="inline-flex flex-col">
                 <span>{MOTIVOS_TRASLADO[guia.tipoTraslado] || guia.tipoTraslado}</span>
                 <span className="mt-0.5 inline-flex w-fit items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-semibold text-violet-700 dark:bg-violet-900/30 dark:text-violet-300" title="Esta guía movió stock entre tus sedes">
@@ -308,6 +342,16 @@ const GuiaRemision = () => {
             // 'ACEPTADO' — ese es propio de Comprobante), por eso antes una guía
             // emitida caía al color por defecto en vez de verde.
             const estado = guia.estadoSunat || 'PENDIENTE';
+            if (guia.bajaEn) {
+                return (
+                    <span className="inline-flex flex-col items-center gap-0.5" title={guia.bajaMotivo || ''}>
+                        <span className="inline-flex items-center justify-center px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide border shadow-sm bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-slate-700">
+                            <span className="w-1.5 h-1.5 rounded-full mr-1.5 bg-gray-400"></span>De baja
+                        </span>
+                        {guia.bajaMotivo && <span className="max-w-[160px] truncate text-[10px] text-gray-500">{guia.bajaMotivo}</span>}
+                    </span>
+                );
+            }
             const tone =
                 estado === 'EMITIDO' || estado === 'REGISTRADO'
                     ? { badge: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400', dot: 'bg-emerald-500' }
@@ -502,6 +546,15 @@ const GuiaRemision = () => {
                             </>
                         )}
 
+                        {canBajaGuia && (
+                            <button
+                                onClick={handleBaja}
+                                className="w-full flex items-center gap-2 px-3 py-2 text-xs text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20"
+                            >
+                                <Icon icon="solar:archive-down-minimlistic-bold" width={16} height={16} /> <span>Dar de baja</span>
+                            </button>
+                        )}
+
                         {canDeleteGuia && (
                             <button
                                 onClick={handleEliminar}
@@ -558,6 +611,32 @@ const GuiaRemision = () => {
                     confirmLoading={isProcessingDelete}
                     confirmDisabled={isProcessingSend}
                 />
+                <Modal
+                    isOpenModal={isBajaOpen}
+                    closeModal={() => setIsBajaOpen(false)}
+                    title={`Dar de baja la guía ${selectedRow ? `${selectedRow.serie}-${selectedRow.correlativo}` : ''}`}
+                    width="460px"
+                >
+                    <div className="p-4 space-y-3">
+                        <p className="text-sm text-gray-600 dark:text-gray-300">
+                            La guía queda dada de baja en Krezka y el stock que movió vuelve al inventario. Ante SUNAT no cambia: una guía aceptada no se anula.
+                        </p>
+                        <InputPro
+                            label="Motivo"
+                            name="motivoBaja"
+                            value={motivoBaja}
+                            onChange={(e: any) => setMotivoBaja(e.target.value)}
+                            placeholder="Ej: Retorno de mercadería, el cliente no recibió"
+                            isLabel
+                        />
+                        <div className="flex justify-end gap-2 pt-2">
+                            <Button color="gray" onClick={() => setIsBajaOpen(false)}>Cancelar</Button>
+                            <Button color="primary" onClick={confirmBaja} disabled={isProcessingBaja || motivoBaja.trim().length < 3}>
+                                {isProcessingBaja ? 'Dando de baja…' : 'Dar de baja'}
+                            </Button>
+                        </div>
+                    </div>
+                </Modal>
                 {/* Componente oculto para impresión */}
                 <div style={{ display: "none" }}>
                     <GuiaRemisionPrint
