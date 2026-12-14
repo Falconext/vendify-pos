@@ -24,6 +24,7 @@ import { tiposCotizacion } from "@/features/admin/facturacion/FacturacionModel";
 import { ModalRecetaMedica } from "@/pages/admin/facturacion/ModalRecetaMedica";
 import ModalCuotas from "@/pages/admin/facturacion/ModalCuotas";
 import { buildComprobantePrintPageStyle } from "@/utils/printStyles";
+import { useCongeladoMientras } from "@/features/admin/facturacion/utils/ticketCongelado";
 
 export const FacturacionNuevoView = () => {
     const vm = useFacturacionViewModel();
@@ -292,6 +293,32 @@ export const FacturacionNuevoView = () => {
         } : {})
     };
 
+    // El ticket de emisión es la venta tal como se envió al pulsar EMITIR. Con la
+    // ventana de "emitido" abierta el carrito sigue vivo, y un escaneo o una
+    // cantidad tecleada cambiaban el papel sin cambiar la venta (DEMENVER
+    // NV01-10268: guardada con 2 adornos, impresa con 11). Lo único que se toma
+    // en vivo es lo que responde el servidor: serie, número, fecha y PDF.
+    const ticketFijo = useCongeladoMientras(Boolean(vm.IsOpenModalSuccessInvoice), {
+        productsInvoice: vm.productsInvoice,
+        total: vm.totalAdjusted,
+        formValues: printFormValues,
+        discount: String(vm.finalDiscount ?? 0),
+        receipt: vm.formValues?.comprobante,
+        totalInWords: vm.totalInWords,
+        observation: vm.formValues?.observaciones || vm.formValues?.motivo,
+        retencionData: vm.retencionData,
+    });
+    const ticket = {
+        ...ticketFijo,
+        formValues: {
+            ...ticketFijo.formValues,
+            fechaEmision: printFormValues.fechaEmision,
+            s3PdfUrl: printFormValues.s3PdfUrl,
+            serie: printFormValues.serie,
+            correlativo: printFormValues.correlativo,
+        },
+    };
+
     return (
         <div className={`flex flex-col md:flex-row min-h-screen md:min-h-0 md:overflow-hidden pb-8 gap-4 md:gap-6 font-inter text-gray-800 dark:text-gray-200 transition-all duration-300 ${!vm.showMobileCart && vm.isMobile ? 'pb-24' : 'pb-0'}`}
             style={{ height: !vm.isMobile ? (vm.zoomLevel > 0 ? 'calc(125vh - 100px)' : 'calc(100vh - 85px)') : 'auto' }}
@@ -302,8 +329,8 @@ export const FacturacionNuevoView = () => {
                     id="print-root"
                     company={vm.authWithBranding}
                     qrCodeDataUrl={vm.qrCodeDataUrl}
-                    productsInvoice={vm.productsInvoice}
-                    total={vm.totalAdjusted}
+                    productsInvoice={ticket.productsInvoice}
+                    total={ticket.total}
                     mode={"vista previa"}
                     componentRef={componentRef}
                     size={localPrintSize}
@@ -315,15 +342,15 @@ export const FacturacionNuevoView = () => {
                     quotationPaymentType={vm.quotationPaymentType}
                     quotationAdvance={vm.quotationAdvance}
                     quotationCurrency={vm.quotationCurrency}
-                    formValues={printFormValues}
+                    formValues={ticket.formValues}
                     serie={vm.serie}
                     correlative={vm.correlative}
-                    discount={vm.finalDiscount.toString()}
-                    receipt={vm.formValues?.comprobante}
+                    discount={ticket.discount}
+                    receipt={ticket.receipt}
                     selectedClient={vm.snapshotClient ?? vm.selectedClient}
-                    totalInWords={vm.totalInWords}
-                    observation={vm.formValues?.observaciones || vm.formValues?.motivo}
-                    retencionData={vm.retencionData}
+                    totalInWords={ticket.totalInWords}
+                    observation={ticket.observation}
+                    retencionData={ticket.retencionData}
                 />
             </div>
 
@@ -575,7 +602,7 @@ export const FacturacionNuevoView = () => {
                     </div>
                 </div>
                 <POSCartLayout vm={vm} />
-                <POSCalculations vm={vm} printFn={printFn} handleOpenNewTab={handleOpenNewTab} printFormValues={printFormValues} />
+                <POSCalculations vm={vm} printFn={printFn} handleOpenNewTab={handleOpenNewTab} printFormValues={printFormValues} ticketEmitido={ticket} />
             </div>
 
             {isSaleConfigOpen && (

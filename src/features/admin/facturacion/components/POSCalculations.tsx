@@ -198,7 +198,7 @@ const PREVIEW_DIMS: Record<FormatoImpresion, { width: number; scale: number }> =
     TICKET: { width: 302, scale: 1 },
 };
 
-export const POSCalculations = ({ vm, printFn, handleOpenNewTab, printFormValues }: { vm: any, printFn: any, handleOpenNewTab: any, printFormValues?: any }) => {
+export const POSCalculations = ({ vm, printFn, handleOpenNewTab, printFormValues, ticketEmitido }: { vm: any, printFn: any, handleOpenNewTab: any, printFormValues?: any, ticketEmitido?: any }) => {
     const total: number = vm.totalAdjusted ?? 0;
     const { cuentas, listar } = useCuentasBancariasStore();
     const cuentasActivas = cuentas.filter((cuenta) => cuenta.activo !== false);
@@ -1139,9 +1139,10 @@ const simboloPreview = vm.monedaSimbolo || 'S/';
                             dataReceipt={vm.dataReceipt}
                             client={vm.snapshotClient ?? vm.selectedClient}
                             company={vm.authWithBranding}
-                            productsInvoice={vm.productsInvoice}
-                            formValues={{ ...vm.formValues, mtoImpVenta: vm.totalAdjusted }}
-                            observation={vm.formValues?.observaciones}
+                            // Lo emitido, no el carrito en vivo (ver ticketCongelado.ts).
+                            productsInvoice={ticketEmitido?.productsInvoice ?? vm.productsInvoice}
+                            formValues={{ ...vm.formValues, mtoImpVenta: ticketEmitido?.total ?? vm.totalAdjusted }}
+                            observation={ticketEmitido?.observation ?? vm.formValues?.observaciones}
                             isPendiente={vm.isComprobantePendiente}
                             pendienteMensaje={vm.pendienteMensaje}
                             isUpdate={vm.isEditMode && !vm.editaHaciaFormal}

@@ -328,7 +328,17 @@ export const useFacturacionViewModel = () => {
     //    el buscador, así teclear otra cosa lo reemplaza sin borrar.
     const mantenerBusquedaAlAgregar = Boolean((auth as any)?.empresa?.posMantenerBusqueda);
     const searchInputRef = useRef<HTMLInputElement | null>(null);
+    // Con la ventana de "emitido" abierta, la venta ya salió: lo que se escanee
+    // o agregue ahí no entra a esa venta y antes cambiaba el ticket impreso
+    // (DEMENVER NV01-10268). Se avisa y se espera a "Nueva venta".
+    const ticketAbiertoRef = useRef(false);
+    const carritoBloqueadoPorTicket = () => {
+        if (!ticketAbiertoRef.current) return false;
+        useAlertStore.getState().alert('La venta ya se emitió. Para la siguiente, pulsa el botón "Nueva…" de la ventana del comprobante.', 'warning');
+        return true;
+    };
     const addProductsInvoice: IInvoicesState['addProductsInvoice'] = (product: any) => {
+        if (carritoBloqueadoPorTicket()) return;
         addProductsInvoiceStore(product);
         if (!mantenerBusquedaAlAgregar) {
             setSearchTerm(prev => (prev ? "" : prev));
@@ -501,6 +511,7 @@ export const useFacturacionViewModel = () => {
     const [receiptNote, setReceiptNote] = useState<string>("FACTURA")
     const [serie, setSerie] = useState<string>("");
     const [IsOpenModalSuccessInvoice, setIsOpenModalSuccessInvoice] = useState<boolean>(false);
+    ticketAbiertoRef.current = IsOpenModalSuccessInvoice;
     const [isComprobantePendiente, setIsComprobantePendiente] = useState<boolean>(false);
     // Texto real del backend para el estado "pendiente" (varía si SUNAT está caída
     // vs. si el proveedor de facturación rechazó por cuenta/config — este último
@@ -1449,6 +1460,7 @@ export const useFacturacionViewModel = () => {
             .reduce((acc: number, item: any) => acc + Number(item?.cantidad || 0), 0);
 
     const mergeOrAddProductToCart = (product: any, quantityToAdd: number, unitPrice: number, origin: string) => {
+        if (carritoBloqueadoPorTicket()) return;
         const existingIndex = productsInvoice.findIndex((p: any) => Number(p?.productoId || p?.id) === Number(product.id));
 
         if (existingIndex >= 0) {
