@@ -295,6 +295,8 @@ export function useCotizacionesViewModel() {
                 isEdit: true,
                 quotationId: cotizacion.id,
                 quotationData: {
+                    serie: c.serie,
+                    correlativo: c.correlativo,
                     cliente: cotizacion.cliente,
                     productos: cotizacion.detalles,
                     observaciones: cotizacion.observaciones,

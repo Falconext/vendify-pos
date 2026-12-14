@@ -14,7 +14,7 @@ import ModalClient from "@/features/admin/clients/shared/ModalClient";
 import useAlertStore from "@/zustand/alert";
 import { useClientsStore } from "@/zustand/clients";
 import ModalConfirm from "@/components/ModalConfirm";
-import { ModalConfirmarEdicion } from "@/features/admin/facturacion/components/EdicionNotaAvisos";
+import { ModalClienteCotizacion, ModalConfirmarEdicion } from "@/features/admin/facturacion/components/EdicionNotaAvisos";
 import ComprobantePrintPage from "@/pages/admin/facturacion/comprobanteImprimir";
 import ModalEditLineItem from "@/pages/admin/facturacion/ModalEditLineItem";
 import ModalDetraccion from "@/pages/admin/facturacion/ModalDetraccion";
@@ -367,6 +367,7 @@ export const FacturacionNuevoView = () => {
             </div>
 
             <ModalConfirmarEdicion vm={vm} />
+            <ModalClienteCotizacion vm={vm} />
 
             {/* LEFT PANEL */}
             <POSCatalogLayout vm={vm} layout={posLayout} />

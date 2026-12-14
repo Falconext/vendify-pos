@@ -1,4 +1,5 @@
 import { lineasDelCarrito, type NotaEnEdicion } from './utils/notaEnEdicion';
+import { cambiaElCliente, resumenCotizacionEnEdicion, type CotizacionEnEdicion } from './utils/cotizacionEnEdicion';
 import { ChangeEvent, useEffect, useState, useMemo, useRef } from "react";
 import { etiquetaMedio, MEDIOS_PAGO_EXTRA, medioExtra, METODOS_BASE } from '@/utils/mediosPago';
 import { armarPagoEdicion, calcularCobro, pagoPrevioDeNota, type PagoPrevio } from './utils/cobroEdicion';
@@ -629,6 +630,9 @@ export const useFacturacionViewModel = () => {
     const [notaEnEdicion, setNotaEnEdicion] = useState<NotaEnEdicion | null>(null);
     const [confirmarEdicionAbierto, setConfirmarEdicionAbierto] = useState(false);
     const edicionConfirmadaRef = useRef(false);
+    const [cotizacionEnEdicion, setCotizacionEnEdicion] = useState<CotizacionEnEdicion | null>(null);
+    const [confirmarClienteCotAbierto, setConfirmarClienteCotAbierto] = useState(false);
+    const clienteCotConfirmadoRef = useRef(false);
     // Navegación en la que se entró a editar. Si el POS cambia de navegación sin
     // venir de "Editar comprobante" (p. ej. "Crear comprobantes" del menú), se
     // sale de la edición: antes seguía editando la nota con otra cara.
@@ -952,6 +956,7 @@ export const useFacturacionViewModel = () => {
             if (state.isEdit && state.quotationId) {
                 setIsEditMode(true);
                 setEditQuotationId(state.quotationId);
+                setCotizacionEnEdicion(resumenCotizacionEnEdicion(state.quotationId, state.quotationData));
                 setHasOpenedConfigModal(true); // evita que el modal de config se abra automáticamente
                 if (cotizConfig.cotizIncluirImagenes !== undefined) setIncludeProductImages(cotizConfig.cotizIncluirImagenes);
                 if (cotizConfig.cotizDescuento !== undefined) setQuotationDiscount(cotizConfig.cotizDescuento);
@@ -2881,6 +2886,14 @@ export const useFacturacionViewModel = () => {
     const ventaPendienteRef = useRef<{ firma: string; clave: string } | null>(null);
     const addInvoiceReceipt = async () => {
         if (emitiendoRef.current) return;
+        // Guardar una cotización en edición con OTRO cliente la reemplaza (SITEMIM
+        // COT2-165): se pregunta si es la misma o una nueva.
+        if (isEditMode && editQuotationId != null && !clienteCotConfirmadoRef.current
+            && cambiaElCliente(cotizacionEnEdicion, selectedClient?.id ?? formValues?.clienteId)) {
+            setConfirmarClienteCotAbierto(true);
+            return;
+        }
+        clienteCotConfirmadoRef.current = false;
         // Editar una nota ya emitida reemplaza esa venta: lo que tenía vuelve al
         // stock y lo cobrado se descuenta del cobro nuevo. Antes de hacerlo se
         // muestra qué nota es y qué cambia; ahí también se puede pasar a venta nueva.
@@ -3446,6 +3459,22 @@ export const useFacturacionViewModel = () => {
         useAlertStore.getState().alert('Listo: ahora es una venta nueva. La nota anterior no se modificó. Revisa el cobro y pulsa EMITIR.', 'info');
     };
 
+    const confirmarClienteCot = () => {
+        setConfirmarClienteCotAbierto(false);
+        clienteCotConfirmadoRef.current = true;
+        return addInvoiceReceipt();
+    };
+
+    /** "No, es otra cotización": lo armado se guarda como cotización NUEVA. */
+    const cotizacionNuevaDesdeEdicion = () => {
+        setConfirmarClienteCotAbierto(false);
+        clienteCotConfirmadoRef.current = false;
+        setIsEditMode(false);
+        setEditQuotationId(null);
+        setCotizacionEnEdicion(null);
+        useAlertStore.getState().alert(`Listo: se guardará como cotización nueva. La ${cotizacionEnEdicion?.numero || 'cotización anterior'} no se modificó. Pulsa guardar.`, 'info');
+    };
+
     const closeModalResponse = () => {
         setIsOpenModalSuccessInvoice(false);
         setEmittedDataReceipt(null);
@@ -3461,6 +3490,8 @@ export const useFacturacionViewModel = () => {
         edicionConfirmadaRef.current = false;
         llaveEdicionRef.current = null;
         setEditQuotationId(null);
+        setCotizacionEnEdicion(null);
+        clienteCotConfirmadoRef.current = false;
         setOrigenComprobanteId(null);
         setOrigenComprobanteIds(null);
         const ventaInterna = tiposOperacion.find((op: any) => op.codigo === '0101');
@@ -3768,9 +3799,12 @@ export const useFacturacionViewModel = () => {
         confirmarEdicion, convertirEnVentaNueva,
         // "Salir y hacer una venta nueva": deja el POS limpio, como "Nueva venta".
         salirDeEdicion: () => {
+            const eraCotizacion = editQuotationId != null;
             closeModalResponse();
-            useAlertStore.getState().alert('Saliste de la edición. La nota no se modificó.', 'info');
+            useAlertStore.getState().alert(`Saliste de la edición. La ${eraCotizacion ? 'cotización' : 'nota'} no se modificó.`, 'info');
         },
+        cotizacionEnEdicion, confirmarClienteCotAbierto, setConfirmarClienteCotAbierto,
+        confirmarClienteCot, cotizacionNuevaDesdeEdicion,
         editNotaVentaId,
         alCorregirMedioPago,
         editaHaciaFormal,

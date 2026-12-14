@@ -170,3 +170,99 @@ export const ModalConfirmarEdicion = ({ vm }: { vm: any }) => {
         document.body,
     );
 };
+
+/**
+ * Lo mismo para cotizaciones: editar una la reemplaza con el mismo número.
+ * SITEMIM COT2-165 (11-12): la de Mexichem quedó convertida en la de Textil
+ * Santa Clara sin que nadie lo notara.
+ */
+export const AvisoEditandoCotizacion = ({ vm }: { vm: any }) => {
+    const cot = vm.cotizacionEnEdicion;
+    if (!cot) return null;
+    return (
+        <div
+            data-testid="aviso-editando-cotizacion"
+            className="sticky top-0 z-20 -mx-1 mb-1 rounded-2xl border-2 border-amber-400 bg-amber-50 px-3.5 py-3 shadow-sm dark:border-amber-500/70 dark:bg-amber-950/60"
+        >
+            <div className="flex items-start gap-2.5">
+                <Icon icon="solar:pen-new-square-bold" className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" width={22} />
+                <div className="min-w-0 flex-1">
+                    <p className="text-sm font-extrabold uppercase tracking-wide text-amber-800 dark:text-amber-200">
+                        Editando {cot.numero || 'la cotización'}
+                    </p>
+                    <p className="mt-0.5 text-xs leading-snug text-amber-800/90 dark:text-amber-100/80">
+                        {cot.clienteNombre ? `De ${cot.clienteNombre}. ` : ''}No es una cotización nueva: si guardas, esta se reemplaza.
+                    </p>
+                </div>
+            </div>
+            <button
+                type="button"
+                data-testid="salir-de-edicion-cotizacion"
+                data-enter-nativo
+                onClick={() => vm.salirDeEdicion()}
+                className="mt-2.5 w-full rounded-xl bg-white px-3 py-2 text-xs font-bold text-amber-800 ring-1 ring-amber-300 transition-colors hover:bg-amber-100 dark:bg-amber-900/40 dark:text-amber-100 dark:ring-amber-600 dark:hover:bg-amber-900/70"
+            >
+                Salir y hacer una cotización nueva
+            </button>
+        </div>
+    );
+};
+
+/** Antes de guardar una cotización en edición con otro cliente. */
+export const ModalClienteCotizacion = ({ vm }: { vm: any }) => {
+    const botonNo = useRef<HTMLButtonElement>(null);
+    const abierto = Boolean(vm.confirmarClienteCotAbierto && vm.cotizacionEnEdicion);
+    // El foco arranca en "No": un Enter de más crea una nueva, no pisa la anterior.
+    useEffect(() => {
+        if (abierto) setTimeout(() => botonNo.current?.focus(), 0);
+    }, [abierto]);
+    if (!abierto) return null;
+
+    const cot = vm.cotizacionEnEdicion;
+    const numero = cot.numero || 'la cotización';
+    const nuevoCliente = String(vm.selectedClient?.nombre || '').trim() || 'otro cliente';
+
+    return createPortal(
+        <div className="fixed inset-0 z-[100010] flex items-center justify-center bg-black/50 p-4" data-testid="modal-cliente-cotizacion">
+            <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-[#111c44]">
+                <div className="border-b border-amber-200 bg-amber-50 px-5 py-4 dark:border-amber-500/30 dark:bg-amber-950/50">
+                    <p className="flex items-center gap-2 text-base font-extrabold text-amber-900 dark:text-amber-100">
+                        <Icon icon="solar:danger-triangle-bold" width={22} className="text-amber-600" />
+                        ¿Reemplazar la {numero}?
+                    </p>
+                    <p className="mt-1 text-xs leading-snug text-amber-900/80 dark:text-amber-100/80">
+                        Estás editando la {numero}{cot.clienteNombre ? ` de ${cot.clienteNombre}` : ''} y cambiaste el cliente a {nuevoCliente}.
+                    </p>
+                </div>
+                <div className="px-5 py-4">
+                    <p className="text-xs leading-snug text-gray-600 dark:text-gray-300">
+                        Si es una cotización distinta, elige <b>“No, es otra cotización”</b>: se guarda con un número nuevo y la {numero} queda como estaba.
+                        Si la reemplazas, la {numero}{cot.clienteNombre ? ` de ${cot.clienteNombre}` : ''} deja de existir.
+                    </p>
+                </div>
+                <div className="flex flex-col-reverse gap-2 border-t border-gray-100 px-5 py-3.5 sm:flex-row sm:justify-end dark:border-white/10">
+                    <button
+                        type="button"
+                        data-testid="cliente-cotizacion-reemplazar"
+                        data-enter-nativo
+                        onClick={() => vm.confirmarClienteCot()}
+                        className="rounded-xl px-4 py-2.5 text-sm font-bold text-amber-800 ring-1 ring-amber-300 transition-colors hover:bg-amber-50 dark:text-amber-200 dark:ring-amber-600 dark:hover:bg-amber-900/40"
+                    >
+                        Sí, reemplazar {numero}
+                    </button>
+                    <button
+                        ref={botonNo}
+                        type="button"
+                        data-testid="cliente-cotizacion-nueva"
+                        data-enter-nativo
+                        onClick={() => vm.cotizacionNuevaDesdeEdicion()}
+                        className="rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-500/30 transition-colors hover:bg-violet-700"
+                    >
+                        No, es otra cotización
+                    </button>
+                </div>
+            </div>
+        </div>,
+        document.body,
+    );
+};
