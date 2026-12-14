@@ -34,6 +34,7 @@ import HeaderMoreMenu from "@/components/HeaderMoreMenu";
 import { useSedesStore } from "@/zustand/sedes";
 import ModalDetalleComprobante from "./ModalDetalleComprobante";
 import ModalConfigCotizacion from "@/features/admin/cotizaciones/ModalConfigCotizacion";
+import ModalBajaSunat from "./ModalBajaSunat";
 import { useUsersStore } from "@/zustand/users";
 import { buildComprobantePrintPageStyle } from "@/utils/printStyles";
 import { monedaDeCotizacion } from '@/features/admin/cotizaciones/monedaCotizacion';
@@ -152,6 +153,8 @@ const Comprobantes = () => {
         const searchParams = new URLSearchParams(window.location.search);
         return searchParams.get('soloPendientesSunat') === 'true';
     });
+    // Baja en SUNAT sin nota de crédito (boleta/factura no entregada, dentro de 7 días).
+    const [bajaSunatRow, setBajaSunatRow] = useState<any | null>(null);
 
     const handleOpenMenu = (event: React.MouseEvent<HTMLElement>, row: any) => {
         setMenuAnchor(event.currentTarget);
@@ -332,6 +335,9 @@ const Comprobantes = () => {
             }
         }
     }, [currentPage, itemsPerPage, debounce, fechaInicio, fechaFin, stateInvoice, soloPendientesSunat, effectiveSedeId, selectedUsuarioId, canFilterByUsuario]);
+
+    // Estable: el modal de baja lo llama al ver la baja aceptada.
+    const recargarTrasBaja = useCallback(() => { void fetchFormalInvoices(); }, [fetchFormalInvoices]);
 
     useEffect(() => {
         fetchFormalInvoices();
@@ -1118,6 +1124,13 @@ const Comprobantes = () => {
             />
 
             {/* Modal error SUNAT */}
+            {bajaSunatRow && (
+                <ModalBajaSunat
+                    comprobante={bajaSunatRow}
+                    onClose={() => setBajaSunatRow(null)}
+                    onAnulado={recargarTrasBaja}
+                />
+            )}
             {errorSunatModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50  ">
                     <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl w-full max-w-lg border border-orange-200 dark:border-orange-800/40">
@@ -1173,6 +1186,10 @@ const Comprobantes = () => {
                     const sinLlegarASunat = ['ANULADO', 'RECHAZADO', 'PENDIENTE', 'FALLIDO_ENVIO'];
                     const canNC = ['FACTURA', 'BOLETA'].includes(rowBase.comprobante) && !sinLlegarASunat.includes(rowBase.estado);
                     const canBaja = !sinLlegarASunat.includes(rowBase.estado);
+                    // SUNAT da 7 días calendario desde la emisión; el servidor vuelve a validar.
+                    const bajaSunatEnPlazo = !moment().startOf('day').isAfter(moment(rowBase.fechaEmisión, 'DD/MM/YYYY HH:mm:ss').startOf('day').add(7, 'days'));
+                    const canBajaSunat = canAnularOEliminar && ['FACTURA', 'BOLETA'].includes(rowBase.comprobante)
+                        && rowBase.estadoSunatRaw === 'EMITIDO' && !rowBase.anulacionEnTramite && bajaSunatEnPlazo;
 
                     return (
                         <>
@@ -1367,8 +1384,23 @@ const Comprobantes = () => {
                                 </>
                             )}
 
+                            {canBajaSunat && (
+                                <>
+                                    <div className="border-t border-gray-100 dark:border-slate-700 my-1" />
+                                    <button
+                                        type="button"
+                                        onClick={() => { setBajaSunatRow(rowBase); handleCloseMenu(); }}
+                                        className="w-full flex items-center gap-2 px-3 py-2 text-xs whitespace-nowrap text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                                        data-accion="baja-sunat"
+                                    >
+                                        <Icon icon="solar:close-circle-bold-duotone" width={16} height={16} />
+                                        <span>Dar de baja en SUNAT</span>
+                                    </button>
+                                </>
+                            )}
+
                             <>
-                                <div className="border-t border-gray-100 dark:border-slate-700 my-1" />
+                                <div className={canBajaSunat ? '' : 'border-t border-gray-100 dark:border-slate-700 my-1'} />
                                 <button
                                     type="button"
                                     disabled={!canNC}
