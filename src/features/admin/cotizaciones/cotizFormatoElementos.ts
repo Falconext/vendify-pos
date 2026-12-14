@@ -58,7 +58,7 @@ export const COTIZ_ELEMENTOS: ElemDef[] = [
   // Modo: imprime la columna de precio como VALOR unitario (sin IGV) y el importe
   // de línea como valor de venta. El bloque de totales no cambia — ya muestra
   // Op. gravadas (sin IGV) + IGV + Total.
-  { key: 'preciosSinIgv', label: 'Precios unitarios sin IGV', hasVisible: true, defaultVisible: false, esModo: true, defaultSize: 12, min: 12, max: 12, grupo: 'Cuerpo', soloEn: ['cotizFormatoConfig', 'notaVentaFormatoConfig'] },
+  { key: 'preciosSinIgv', label: 'Precios unitarios sin IGV', hasVisible: true, defaultVisible: false, esModo: true, defaultSize: 12, min: 12, max: 12, grupo: 'Cuerpo', soloEn: ['cotizFormatoConfig', 'notaVentaFormatoConfig', 'facturaFormatoConfig', 'boletaFormatoConfig'] },
   // Opciones on/off del bloque de pago (GONBAQUI): en transferencia el vuelto
   // siempre es 0.00 y no quieren ni los últimos dígitos de su cuenta impresos.
   { key: 'vuelto', label: 'Vuelto', hasVisible: true, esModo: true, defaultSize: 12, min: 12, max: 12, grupo: 'Cuerpo' },

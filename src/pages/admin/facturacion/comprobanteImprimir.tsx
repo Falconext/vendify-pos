@@ -108,9 +108,10 @@ const ComprobantePrintPage = ({
     const mostrarUsuarioPdf = (company?.empresa as any)?.mostrarUsuarioPdf !== false;
     // Ticket: tamaño configurado escalado a la base del ticket (ver ticketPx).
     const tpx = (key: string, base?: number) => `${ticketPx(formatoConfig, key, esFormatoFiscal, base)}px`;
-    // Modo "precios unitarios sin IGV" — solo aplica al diseño de cotización /
-    // nota de venta, no a los comprobantes fiscales.
+    // Modo "precios unitarios sin IGV": la columna pasa a ser el VALOR unitario.
+    // También en factura/boleta, para quien vende "precio + IGV".
     const sinIgv = fc('preciosSinIgv').visible;
+    const fValor = (item: any) => (sinIgv ? factorSinIgv(item) : 1);
 
     const round2 = (n: any) => parseFloat(n?.toFixed(2)) || 0;
     const parseAmount = (value: any, fallback = 0): number => {
@@ -402,7 +403,7 @@ console.log(formValues)
                             <div className="flex text-center">
                                 <span className="basis-[16%] shrink-0 text-center" style={{ fontSize: tpx('productos') }}>CANT.</span>
                                 <span className="basis-[44%] shrink-0 text-left" style={{ fontSize: tpx('productos') }}>DESCRIPCION</span>
-                                <span className="basis-[20%] shrink-0 text-center" style={{ fontSize: tpx('productos') }}>P.U.</span>
+                                <span className="basis-[20%] shrink-0 text-center" style={{ fontSize: tpx('productos') }}>{sinIgv ? 'V.U.' : 'P.U.'}</span>
                                 <span className="basis-[20%] shrink-0 text-center" style={{ fontSize: tpx('productos') }}>IMP.</span>
                             </div>
                             {productsInvoice?.map((item: any, i: any) => (
@@ -435,16 +436,16 @@ console.log(formValues)
                                             </div>
                                         )}
                                     </span>
-                                    <span className="basis-[20%] shrink-0 text-center" style={{ fontSize: tpx('productos') }}>{Number(
+                                    <span className="basis-[20%] shrink-0 text-center" style={{ fontSize: tpx('productos') }}>{(Number(
                                         item?.precioUnitario != null
                                             ? item.precioUnitario
                                             : Number(item?.mtoPrecioUnitario || item?.producto?.precioUnitario || 0) + (Number(item?.mtoDescuento || 0) / Number(item?.cantidad || 1))
-                                    ).toFixed(2)}</span>
+                                    ) * (sinIgv ? factorSinIgv(item) : 1)).toFixed(2)}</span>
                                     <span className="basis-[20%] shrink-0 text-center" style={{ fontSize: tpx('productos') }}>{Number(
                                         (item?.precioUnitario != null
                                             ? Number(item.precioUnitario)
                                             : Number(item?.mtoPrecioUnitario || item?.producto?.precioUnitario || 0) + (Number(item?.mtoDescuento || 0) / Number(item?.cantidad || 1))
-                                        ) * Number(item?.cantidad || 0)
+                                        ) * Number(item?.cantidad || 0) * (sinIgv ? factorSinIgv(item) : 1)
                                     ).toFixed(2)}</span>
                                 </div>
                             ))}
@@ -1196,8 +1197,8 @@ console.log(formValues)
                                         {includeProductImages && <div className="w-[10%] text-center border-r border-gray-400">IMAGEN</div>}
                                         <div className="flex-1 text-center border-r border-gray-400 px-2">DESCRIPCIÓN</div>
                                         <div className="w-[9%] text-center border-r border-gray-400">MONEDA</div>
-                                        <div className="w-[10%] text-center border-r border-gray-400">P.UNIT.</div>
-                                        <div className="w-[10%] text-center">TOTAL</div>
+                                        <div className="w-[10%] text-center border-r border-gray-400">{sinIgv ? 'V.UNIT.' : 'P.UNIT.'}</div>
+                                        <div className="w-[10%] text-center">{sinIgv ? 'V.VENTA' : 'TOTAL'}</div>
                                     </div>
 
                                     {productsInvoice?.map((item: any, i: number) => {
@@ -1248,8 +1249,8 @@ console.log(formValues)
                                                     )}
                                                 </div>
                                                 <div className="w-[9%] text-center border-r border-gray-300 py-1">S/</div>
-                                                <div className="w-[10%] text-right border-r border-gray-300 px-1 py-1">{pUnit.toFixed(2)}</div>
-                                                <div className="w-[10%] text-right px-1 py-1">{totalItem.toFixed(2)}</div>
+                                                <div className="w-[10%] text-right border-r border-gray-300 px-1 py-1">{(pUnit * fValor(item)).toFixed(2)}</div>
+                                                <div className="w-[10%] text-right px-1 py-1">{(totalItem * fValor(item)).toFixed(2)}</div>
                                             </div>
                                         );
                                     })}
