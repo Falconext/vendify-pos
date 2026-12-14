@@ -89,7 +89,7 @@ describe('Coordinación de Envío (POS) · Reparto propio', () => {
         expect(screen.getByText('Coordenadas (opcional)')).toBeInTheDocument();
         expect(screen.getByText('El cliente puede revisar el producto antes de pagar.')).toBeInTheDocument();
         expect(ultimo.tipoEnvio).toBe('DOMICILIO');
-        expect(screen.getByDisplayValue('A domicilio')).toBeInTheDocument();
+        expect(screen.getByDisplayValue('Entrega a domicilio')).toBeInTheDocument();
     });
 
     it('venta pagada en caja → propone "Solo entrega" y no cobra en destino', async () => {
@@ -134,7 +134,7 @@ describe('Coordinación de Envío (POS) · Reparto propio', () => {
 
     it('dirección, nombre de quien recibe, coordenadas, monto, forma de pago y revisar producto viajan al envioData', async () => {
         await abrirPropio({ medioPago: 'Crédito', totalCredito: 35 });
-        fireEvent.change(screen.getByPlaceholderText(/Calle, número, referencia/), { target: { value: 'Av. Perú 123' } });
+        fireEvent.change(screen.getByPlaceholderText(/Calle, número, piso/), { target: { value: 'Av. Perú 123' } });
         fireEvent.change(screen.getByPlaceholderText(/Si queda vacío se usa el cliente: ROSA QA/), { target: { value: 'JUAN RECIBE' } });
         fireEvent.change(screen.getByPlaceholderText(/pegar de Google Maps/), { target: { value: '-12.1,-77.0' } });
         fireEvent.change(screen.getByPlaceholderText(/lo que falta por pagar/), { target: { value: '20' } });

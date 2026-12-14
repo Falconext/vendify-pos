@@ -100,6 +100,10 @@ type EnvioDespachoFormData = {
     montoCOD?: number;
     // Peso del paquete: Olva lo exige para registrar la guía.
     pesoKg?: number;
+    // Medidas del paquete en cm (salen de la ficha de los productos).
+    altoCm?: number;
+    anchoCm?: number;
+    largoCm?: number;
     shalomTipoProducto?: number;
     /** ter_id de la agencia Shalom de destino (para cotizar el flete y crear la guía sin resolver por nombre). */
     shalomAgenciaDestinoId?: string;
@@ -108,6 +112,10 @@ type EnvioDespachoFormData = {
     distritoUbigeo?: string;
     distrito?: string;
     coordenadas?: string;
+    // Entrega a domicilio
+    provincia?: string;
+    departamento?: string;
+    referencia?: string;
     formaPagoCobro?: string;
     revisarProducto?: boolean;
 };
@@ -230,6 +238,9 @@ const buildEnvioDespachoPayload = (data: EnvioDespachoFormData) => {
         aplicacionMontoCliente: data.aplicacionMontoCliente ?? ((Number(data.costoEnvio) > 0 && data.pagarFlete === 'CLIENTE') ? 'ITEM_ENVIO' : 'NEGOCIO'),
         ...(Number(data.montoCOD) > 0 ? { montoCOD: Number(data.montoCOD) } : {}),
         ...(Number(data.pesoKg) > 0 ? { pesoKg: Number(data.pesoKg) } : {}),
+        ...(Number(data.altoCm) > 0 ? { altoCm: Number(data.altoCm) } : {}),
+        ...(Number(data.anchoCm) > 0 ? { anchoCm: Number(data.anchoCm) } : {}),
+        ...(Number(data.largoCm) > 0 ? { largoCm: Number(data.largoCm) } : {}),
         ...(Number(data.shalomTipoProducto) > 0 ? { shalomTipoProducto: Number(data.shalomTipoProducto) } : {}),
         ...(cleanText(data.shalomAgenciaDestinoId) ? { shalomAgenciaDestinoId: cleanText(data.shalomAgenciaDestinoId) } : {}),
         // Reparto propio: los selects vacíos no se mandan (el DTO valida @IsIn).
@@ -238,6 +249,12 @@ const buildEnvioDespachoPayload = (data: EnvioDespachoFormData) => {
         distrito: cleanText(data.distrito),
         distritoUbigeo: cleanText(data.distritoUbigeo),
         coordenadas: cleanText(data.coordenadas),
+        // Entrega a domicilio: en agencia no van (ahí el destino es la agencia).
+        ...(tipoEnvio === 'DOMICILIO' ? {
+            provincia: cleanText(data.provincia),
+            departamento: cleanText(data.departamento),
+            referencia: cleanText(data.referencia),
+        } : {}),
         revisarProducto: Boolean(data.revisarProducto),
     };
 };

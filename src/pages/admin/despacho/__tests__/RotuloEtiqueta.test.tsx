@@ -32,6 +32,21 @@ it('sin datos opcionales no rompe y usa la dirección como destino', () => {
     expect(el).not.toHaveTextContent('CLAVE');
 });
 
+it('a domicilio dice el tipo, la zona y la referencia en una sola línea; en agencia no', () => {
+    const { rerender } = render(<RotuloEtiqueta d={{ nombreDestinatario: 'ROSA QUISPE', destino: 'LOCAL', agenciaNombre: 'Av. Los Olivos 123', direccion: 'Av. Los Olivos 123', distrito: 'Comas', provincia: 'Lima', referenciaDireccion: 'Frente al parque, portón verde' }} />);
+    const el = screen.getByTestId('rotulo-etiqueta');
+    expect(el).toHaveTextContent('DESTINO · DOMICILIO');
+    expect(screen.getByTestId('rotulo-etiqueta-zona')).toHaveTextContent('Comas · Lima');
+    const ref = screen.getByTestId('rotulo-etiqueta-como-llegar');
+    expect(ref).toHaveTextContent('Ref.: Frente al parque, portón verde');
+    // Alto fijo: una línea y lo que sobra se corta.
+    expect(ref.style.whiteSpace).toBe('nowrap');
+    expect(ref.style.textOverflow).toBe('ellipsis');
+    rerender(<RotuloEtiqueta d={{ nombreDestinatario: 'ROSA QUISPE', destino: 'AGENCIA', agenciaNombre: 'PAITA', referenciaDireccion: 'no aplica' }} />);
+    expect(screen.getByTestId('rotulo-etiqueta')).toHaveTextContent('DESTINO · AGENCIA');
+    expect(screen.queryByTestId('rotulo-etiqueta-como-llegar')).toBeNull();
+});
+
 it('el formato se recuerda por empresa y define el @page', () => {
     expect(leerRotuloFormato(63)).toBe('TICKET');
     guardarRotuloFormato(63, 'ETIQUETA_80X50');

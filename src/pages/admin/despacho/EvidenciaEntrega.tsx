@@ -5,7 +5,7 @@
  * el margen, o discute y pierde al cliente. Acá se sube la foto del paquete
  * entregado, queda con su hora y se puede mandar al cliente en un toque.
  */
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@iconify/react';
 import moment from 'moment';
 import apiClient from '@/utils/apiClient';
@@ -20,10 +20,14 @@ export interface Evidencia {
     id: number;
     url: string;
     tipo?: string | null;
+    /** DESPACHO = foto del paquete antes de salir; ENTREGA (o nada) = prueba de entrega. */
+    etapa?: string | null;
     nota?: string | null;
     tomadaEn: string;
     usuarioNombre?: string | null;
 }
+
+export type EtapaEvidencia = 'DESPACHO' | 'ENTREGA';
 
 interface Props {
     comprobanteId: number;
@@ -33,6 +37,14 @@ interface Props {
     onCambio: (evidencias: Evidencia[]) => void;
     /** Avisa que el despacho cambió de estado, para refrescar la ficha. */
     onEntregado?: () => void;
+    /**
+     * Qué fotos maneja este bloque. `evidencias` y `onCambio` son solo las de
+     * esa etapa. DESPACHO son las del paquete antes de salir: se pueden subir
+     * en cualquier estado y nunca marcan entregado.
+     */
+    etapa?: EtapaEvidencia;
+    /** Acciones propias del bloque, debajo de las fotos (p. ej. compartirlas). */
+    children?: ReactNode;
 }
 
 const MAXIMO = 6;
@@ -44,18 +56,46 @@ const TIPO_LABEL: Record<string, string> = {
     DOCUMENTO: 'Documento',
 };
 
+/** Lo que cambia de un bloque al otro: los textos. El comportamiento es uno. */
+const TEXTOS: Record<EtapaEvidencia, {
+    titulo: string; vacio: string; foto: string; lleno: string; guardada: string; guardadas: string;
+}> = {
+    ENTREGA: {
+        titulo: 'Evidencia de entrega',
+        vacio: 'Sin foto de la entrega. Si el cliente reclama que no le llegó, no hay nada que mostrarle.',
+        foto: 'Evidencia de entrega',
+        lleno: 'Esta entrega ya tiene',
+        guardada: 'Evidencia guardada',
+        guardadas: 'evidencias guardadas',
+    },
+    DESPACHO: {
+        titulo: 'Fotos antes del despacho',
+        vacio: 'Sin fotos del paquete. Tómalas antes de despachar: el cliente ve cómo sale su pedido y quedan como constancia si reclama.',
+        foto: 'Foto antes del despacho',
+        lleno: 'Este envío ya tiene',
+        guardada: 'Foto guardada',
+        guardadas: 'fotos guardadas',
+    },
+};
+
 export function EvidenciaEntrega({
     comprobanteId,
     evidencias,
     yaEntregado,
     onCambio,
     onEntregado,
+    etapa = 'ENTREGA',
+    children,
 }: Props) {
     const { alert } = useAlertStore();
     const rol = useAuthStore((s) => s.auth?.rol);
     const puedeAnular = rol === 'ADMIN_EMPRESA' || rol === 'ADMIN_SISTEMA';
     // Con "No cambia el estado del despacho" sube la foto pero no lo da por entregado.
     const estadoBloqueado = useEstadoDespachoBloqueado();
+    const esDespacho = etapa === 'DESPACHO';
+    const txt = TEXTOS[etapa];
+    // La foto del paquete antes de salir nunca marca entregado: todavía no salió.
+    const ofreceMarcar = !esDespacho && !yaEntregado && !estadoBloqueado;
 
     const inputRef = useRef<HTMLInputElement>(null);
     const [subiendo, setSubiendo] = useState(false);
@@ -71,7 +111,7 @@ export function EvidenciaEntrega({
         if (!archivos?.length) return;
         const seleccionados = Array.from(archivos).slice(0, Math.max(0, quedan));
         if (!seleccionados.length) {
-            alert(`Esta entrega ya tiene ${MAXIMO} fotos.`, 'warning');
+            alert(`${txt.lleno} ${MAXIMO} fotos.`, 'warning');
             return;
         }
 
@@ -83,22 +123,29 @@ export function EvidenciaEntrega({
 
             const form = new FormData();
             for (const f of listas) form.append('fotos', f);
-            if (marcarEntregado && !yaEntregado) form.append('marcarEntregado', 'true');
+            if (marcarEntregado && ofreceMarcar) form.append('marcarEntregado', 'true');
+            // Sin etapa el servidor la guarda como prueba de entrega, lo de siempre.
+            if (esDespacho) form.append('etapa', 'DESPACHO');
 
             const { data } = await apiClient.post<any>(
                 `/envio-despacho/comprobante/${comprobanteId}/evidencias`,
                 form,
             );
             const payload = data?.data ?? data;
-            onCambio(payload?.evidencias ?? []);
+            // El servidor devuelve las de las dos etapas: acá van solo las de este bloque.
+            onCambio(
+                ((payload?.evidencias ?? []) as Evidencia[]).filter(
+                    (e) => (e.etapa === 'DESPACHO') === esDespacho,
+                ),
+            );
             if (payload?.despacho) onEntregado?.();
             alert(
-                listas.length === 1 ? 'Evidencia guardada' : `${listas.length} evidencias guardadas`,
+                listas.length === 1 ? txt.guardada : `${listas.length} ${txt.guardadas}`,
                 'success',
             );
         } catch (e: any) {
             alert(
-                e?.response?.data?.message ?? 'No se pudo guardar la evidencia',
+                e?.response?.data?.message ?? (esDespacho ? 'No se pudo guardar la foto' : 'No se pudo guardar la evidencia'),
                 'error',
             );
         } finally {
@@ -113,7 +160,7 @@ export function EvidenciaEntrega({
             await apiClient.delete(`/envio-despacho/evidencias/${ev.id}`);
             onCambio(evidencias.filter((x) => x.id !== ev.id));
             setAmpliada(null);
-            alert('Evidencia anulada', 'success');
+            alert(esDespacho ? 'Foto anulada' : 'Evidencia anulada', 'success');
         } catch (e: any) {
             alert(e?.response?.data?.message ?? 'No se pudo anular', 'error');
         }
@@ -123,11 +170,11 @@ export function EvidenciaEntrega({
         <div>
             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-1.5">
                 <Icon
-                    icon="solar:camera-bold-duotone"
+                    icon={esDespacho ? 'solar:box-bold-duotone' : 'solar:camera-bold-duotone'}
                     className="text-sm"
                     style={{ color: ACCENT }}
                 />
-                Evidencia de entrega
+                {txt.titulo}
                 {evidencias.length > 0 && (
                     <span className="text-emerald-600 dark:text-emerald-400">· {evidencias.length}</span>
                 )}
@@ -137,7 +184,7 @@ export function EvidenciaEntrega({
                 <div className="flex items-start gap-2.5 px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-200 dark:border-slate-700 mb-3">
                     <Icon icon="solar:info-circle-bold-duotone" className="text-slate-400 text-lg mt-0.5 flex-shrink-0" />
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Sin foto de la entrega. Si el cliente reclama que no le llegó, no hay nada que mostrarle.
+                        {txt.vacio}
                     </p>
                 </div>
             ) : (
@@ -147,12 +194,12 @@ export function EvidenciaEntrega({
                             key={ev.id}
                             type="button"
                             onClick={() => setAmpliada(ev)}
-                            title={`${TIPO_LABEL[ev.tipo ?? ''] ?? 'Evidencia'} · ${moment(ev.tomadaEn).format('DD/MM HH:mm')}`}
+                            title={`${esDespacho ? txt.foto : TIPO_LABEL[ev.tipo ?? ''] ?? 'Evidencia'} · ${moment(ev.tomadaEn).format('DD/MM HH:mm')}`}
                             className="relative group aspect-square rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800"
                         >
                             <img
                                 src={ev.url}
-                                alt={TIPO_LABEL[ev.tipo ?? ''] ?? 'Evidencia de entrega'}
+                                alt={esDespacho ? txt.foto : TIPO_LABEL[ev.tipo ?? ''] ?? 'Evidencia de entrega'}
                                 loading="lazy"
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                             />
@@ -166,7 +213,7 @@ export function EvidenciaEntrega({
 
             {quedan > 0 && (
                 <>
-                    {!yaEntregado && (
+                    {ofreceMarcar && (
                         <label className="flex items-center gap-2 mb-2 cursor-pointer select-none">
                             <input
                                 type="checkbox"
@@ -185,8 +232,10 @@ export function EvidenciaEntrega({
                         type="file"
                         accept="image/*"
                         // En el celular abre la cámara directo: el repartidor
-                        // registra en la puerta, no al volver al local.
-                        capture="environment"
+                        // registra en la puerta, no al volver al local. Antes
+                        // del despacho no se fuerza: la foto puede venir de la
+                        // galería (la tomó otro, o llegó por WhatsApp).
+                        capture={esDespacho ? undefined : 'environment'}
                         multiple
                         hidden
                         onChange={(e) => subir(e.target.files)}
@@ -207,13 +256,15 @@ export function EvidenciaEntrega({
                 </>
             )}
 
+            {children}
+
             {ampliada && (
                 <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
                     <div className="absolute inset-0 bg-black/80" onClick={() => setAmpliada(null)} />
                     <div className="relative max-w-md w-full">
                         <img
                             src={ampliada.url}
-                            alt="Evidencia de entrega"
+                            alt={txt.foto}
                             className="w-full rounded-2xl shadow-2xl"
                         />
                         <div className="mt-3 flex items-center gap-2 text-white text-xs">

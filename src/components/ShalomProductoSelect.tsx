@@ -11,7 +11,7 @@ const soles = (n: number) => `S/ ${n.toFixed(2)}`;
  * dejaba el selector vacío y todo salía XS). Si se conoce la agencia de destino
  * se cotiza la ruta y cada tamaño muestra cuánto pagará el cliente al recoger.
  */
-export function ShalomProductoSelect({ value, onChange, destinoId, onTarifa, onProductos }: {
+export function ShalomProductoSelect({ value, onChange, destinoId, onTarifa, onProductos, disabled }: {
     value?: number | string | null;
     onChange: (id: number | undefined) => void;
     /** ter_id de la agencia de destino: con él se muestran los precios. */
@@ -20,6 +20,8 @@ export function ShalomProductoSelect({ value, onChange, destinoId, onTarifa, onP
     onTarifa?: (t: ShalomTarifa | null) => void;
     /** La lista de tamaños, para quien necesite el nombre del elegido. */
     onProductos?: (p: ShalomProducto[]) => void;
+    /** Tamaño ya guardado que este usuario no puede cambiar. */
+    disabled?: boolean;
 }) {
     const [productos, setProductos] = useState<ShalomProducto[]>([]);
     const [cargando, setCargando] = useState(true);
@@ -58,7 +60,7 @@ export function ShalomProductoSelect({ value, onChange, destinoId, onTarifa, onP
         <div>
             <select
                 value={seleccionado != null ? String(seleccionado) : ''}
-                disabled={cargando}
+                disabled={cargando || disabled}
                 onChange={e => onChange(e.target.value ? Number(e.target.value) : undefined)}
                 className={inp}
                 data-testid="shalom-tamano"

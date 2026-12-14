@@ -1,4 +1,5 @@
 import { IFormProduct, IProduct } from "@/interfaces/products";
+import { medidasEnvioDeProducto } from './medidasEnvio';
 
 export type { IFormProduct, IProduct };
 
@@ -99,6 +100,11 @@ export const initialProductForm: IFormProduct = {
     codigoBarras: "",
     codigosBarrasExtra: [],
     codProdSunat: "",
+    // Datos para envío (opcionales): vacío = sin dato.
+    pesoGramos: "",
+    altoCm: "",
+    anchoCm: "",
+    largoCm: "",
     unidadCompra: "",
     unidadVenta: "",
     factorConversion: 1,
@@ -160,6 +166,8 @@ export const buildEditFormValues = (originalProduct: any): IFormProduct => {
         unidadVenta: (originalProduct as any).unidadVenta || '',
         factorConversion: Number((originalProduct as any).factorConversion || 1),
         localizacion: originalProduct.localizacion || '',
+        // Datos para envío: si el listado no los trae quedan sin tocar.
+        ...medidasEnvioDeProducto(originalProduct),
         porcentajeVenta: Number((originalProduct as any).porcentajeVenta ?? 100),
         porcentajeProvision: Number((originalProduct as any).porcentajeProvision ?? 0),
         preciosMayorista: Array.isArray((originalProduct as any).preciosMayorista)

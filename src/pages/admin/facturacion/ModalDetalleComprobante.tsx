@@ -14,6 +14,7 @@ import useAlertStore from '@/zustand/alert';
 import ComprobantePrintPage from './comprobanteImprimir';
 import { etiquetaMedioPago, lineasCobroCredito, lineasPagoMixto } from '@/utils/pagoMixto';
 import { lineasPagoConVuelto } from '@/utils/pagoConVuelto';
+import { destinoParaMostrar } from '@/pages/admin/despacho/direccionDomicilio';
 import { numberToWords } from '@/utils/numberToLetters';
 import { hasPlanFeature } from '@/utils/permissions';
 import { buildComprobantePrintPageStyle } from '@/utils/printStyles';
@@ -640,7 +641,18 @@ export default function ModalDetalleComprobante({ comprobanteId, isOpen, onClose
                                 <div className="grid grid-cols-2 gap-3">
                                     <InfoCard icon="solar:bus-bold-duotone" label="Transportista" value={envio.transportista || '-'} />
                                     <InfoCard icon="solar:tag-bold-duotone" label="Código guía / SKU" value={envio.codigoGuia || '-'} />
-                                    <InfoCard icon="solar:map-point-bold-duotone" label="Dirección destino" value={envio.direccionDestino || '-'} />
+                                    {/* A domicilio: dirección, distrito/provincia y referencia. En agencia: la agencia. */}
+                                    {(() => {
+                                        const destino = destinoParaMostrar(envio);
+                                        if (destino.tipo === 'DOMICILIO') return (
+                                            <>
+                                                <InfoCard icon="solar:map-point-bold-duotone" label="Entrega a domicilio" value={[destino.principal, destino.zona].filter(Boolean).join(' · ') || '-'} />
+                                                {destino.referencia && <InfoCard icon="solar:map-point-bold-duotone" label="Referencia" value={destino.referencia} />}
+                                            </>
+                                        );
+                                        if (destino.tipo === 'AGENCIA' && destino.principal) return <InfoCard icon="solar:map-point-bold-duotone" label="Recojo en agencia" value={destino.principal} />;
+                                        return <InfoCard icon="solar:map-point-bold-duotone" label="Dirección destino" value={envio.direccionDestino || '-'} />;
+                                    })()}
                                     <InfoCard
                                         icon="solar:calendar-bold-duotone"
                                         label="Fecha de envío"

@@ -2,6 +2,7 @@ import { detectarFuncionesRubro } from '@/utils/rubro-features';
 import { hasPlanFeature, hasSubPermission } from '@/utils/permissions';
 import { tieneModuloProduccion } from '@/utils/moduloProduccion';
 import { sinPanelesDespacho } from '@/utils/asesorComercial';
+import { esJefeReparto } from '@/utils/rolReparto';
 
 const isDesktopBuild = String(import.meta.env.VITE_VENDIFY_DESKTOP || '').toLowerCase() === 'true';
 
@@ -120,6 +121,7 @@ export const LEGACY_SUBMODULE_ROUTES: Record<string, string> = {
   'usuarios:clientes': '/administrador/usuarios/clientes',
   'usuarios:proveedores': '/administrador/usuarios/proveedores',
   'ventas:panel': '/administrador/ventas',
+  'ventas:reparto': '/administrador/reparto',
   'tienda:despacho': '/administrador/ventas',
   'tienda:repartidores': '/administrador/repartidores',
   'tienda:vendedores': '/administrador/usuarios/vendedores',
@@ -258,6 +260,8 @@ export const SUBMODULE_META: Record<string, SubModuleMeta> = {
   'mi-negocio:agenda': { condition: (auth) => hasPlanFeature(auth, 'tieneAgenda') },
   // Tablero de couriers: solo si el plan tiene Shalom u Olva.
   'ventas:couriers': { condition: (auth) => (hasPlanFeature(auth, 'tieneShalom') || hasPlanFeature(auth, 'tieneOlva')) && !sinPanelesDespacho(auth) },
+  // Reparto propio: el panel del jefe. Solo el administrador o quien tenga "Jefe de reparto".
+  'ventas:reparto': { condition: esJefeReparto },
   // Usuarios → "Sin paneles de venta y despacho": el asesor no ve el Panel de ventas ni el de despacho.
   'tienda:despacho': { condition: (auth) => !sinPanelesDespacho(auth) },
   'kardex:lotes': { condition: (auth) => isFarmacia(auth) },

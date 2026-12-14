@@ -325,6 +325,15 @@ export const useInvoiceStore = create<IInvoicesState>()(devtools((set, _get) => 
                 useAlertStore.setState({ success: true });
                 useAlertStore.setState({ loading: false });
                 await useClientsStore.getState().resetClients();
+                // Pedido con adelanto convertido en una venta de menor monto: sobra
+                // plata del cliente. El administrador también recibe el aviso.
+                const montoADevolver = Number(resp.data?.montoADevolver) || 0;
+                if (montoADevolver > 0) {
+                    useAlertStore.getState().alert(
+                        `El cliente ya había pagado más que esta venta: sobran S/ ${montoADevolver.toFixed(2)}. Devuélveselos o déjalos a cuenta.`,
+                        'warning',
+                    );
+                }
                 // NOTA: No llamar resetProducts() - borra el catálogo de productos
                 return {
                     success: true,
@@ -332,6 +341,7 @@ export const useInvoiceStore = create<IInvoicesState>()(devtools((set, _get) => 
                     serie: resp.data?.serie ?? null,
                     correlativo: resp.data?.correlativo ?? null,
                     mtoImpVenta: resp.data?.mtoImpVenta != null ? Number(resp.data.mtoImpVenta) : null,
+                    montoADevolver,
                 };
             }
             useAlertStore.getState().alert(resp.error || 'Error al crear comprobante informal', 'error');

@@ -15,6 +15,7 @@ import OlvaTrackingModal from '@/components/OlvaTrackingModal';
 import { useRepartidoresStore } from '@/zustand/repartidores';
 import { mapDetalleToInvoiceProduct } from '@/features/admin/facturacion/utils/comprobanteProductMapper';
 import { AVISO_ESTADO_DESPACHO_BLOQUEADO, useEstadoDespachoBloqueado } from '@/utils/estadoDespachoBloqueado';
+import { DestinoEnvio } from './DestinoEnvio';
 
 const ACCENT = 'var(--accent, #7551FF)';
 const OLVA_COURIER = 'OLVA';
@@ -156,6 +157,8 @@ interface DespachoItem {
     id: number;
     comprobanteId?: number;
     comprobanteTipoDoc?: string | null;
+    /** Cuántas fotos antes del despacho tiene el envío. */
+    fotosDespacho?: number;
     pedidoId?: number;
     referencia: string;
     cliente: string;
@@ -170,6 +173,10 @@ interface DespachoItem {
     // Reparto propio (chips en la tabla)
     tipoVentaReparto?: string | null;
     distrito?: string | null;
+    // Entrega a domicilio (ver direccionDomicilio.ts)
+    direccionDestino?: string | null;
+    provincia?: string | null;
+    referenciaEnvio?: string | null;
     montoCOD?: number | null;
     formaPagoCobro?: string | null;
     celularDest: string;
@@ -522,7 +529,7 @@ function ModalTrazabilidadPedidoTienda({ item, onClose }: { item: DespachoItem; 
                         </div>
                         <div className="rounded-2xl bg-slate-50 dark:bg-slate-900 p-4">
                             <p className="text-[11px] uppercase font-black text-slate-400">Destino</p>
-                            <p className="mt-1 text-sm font-black text-slate-800 dark:text-white line-clamp-1">{item.agenciaDestino || '—'}</p>
+                            <DestinoEnvio envio={{ ...item, referencia: item.referenciaEnvio }} className="mt-1 text-sm font-black text-slate-800 dark:text-white" />
                         </div>
                     </div>
 
@@ -864,7 +871,8 @@ export default function DespachoView() {
                 : <span className="text-slate-400 text-xs">—</span>,
             'Agencia destino': (
                 <div className="text-xs text-slate-600 dark:text-slate-300">
-                    <span>{item.agenciaDestino || '—'}</span>
+                    {/* El distrito del reparto propio ya va en su chip, abajo. */}
+                    <DestinoEnvio envio={{ ...item, referencia: item.referenciaEnvio }} sinZona={item.courier === 'PROPIOS' && Boolean(item.distrito)} className="max-w-[220px]" />
                     {item.courier === 'PROPIOS' && (item.distrito || item.tipoVentaReparto) && (
                         <div className="mt-0.5 flex flex-wrap gap-1">
                             {item.distrito && <span className="rounded-md bg-fuchsia-50 dark:bg-fuchsia-900/30 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-700 dark:text-fuchsia-300">{item.distrito}</span>}
@@ -929,10 +937,19 @@ export default function DespachoView() {
                         <button
                             type="button"
                             onClick={() => setTrazabilidadItem(item)}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-violet-500 text-white hover:bg-violet-600 transition-colors"
-                            title="Ver trazabilidad"
+                            className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg bg-violet-500 text-white hover:bg-violet-600 transition-colors"
+                            title={Number(item.fotosDespacho ?? 0) > 0
+                                ? `Ver trazabilidad · ${item.fotosDespacho} foto(s) antes del despacho`
+                                : 'Ver trazabilidad'}
                         >
                             <Icon icon="solar:route-bold-duotone" className="text-base" />
+                            {/* Ya tiene fotos antes del despacho. */}
+                            {Number(item.fotosDespacho ?? 0) > 0 && (
+                                <span className="absolute -top-1.5 -right-1.5 inline-flex items-center gap-0.5 px-1 h-4 rounded-full bg-indigo-600 text-white text-[9px] font-black ring-2 ring-white dark:ring-slate-900">
+                                    <Icon icon="solar:camera-bold" width={9} />
+                                    {item.fotosDespacho}
+                                </span>
+                            )}
                         </button>
                     )}
                     {item.tipo === 'PEDIDO_TIENDA' && item.pedidoId && (

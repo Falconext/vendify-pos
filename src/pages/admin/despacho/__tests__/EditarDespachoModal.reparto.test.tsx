@@ -34,6 +34,7 @@ jest.mock('@/components/Date', () => ({ Calendar: (p: any) => <input aria-label=
 jest.mock('@/components/Select', () => ({ __esModule: true, default: (p: any) => <select aria-label="turno" value={p.value} onChange={(e) => p.onChange(e.target.value)}>{(p.options || []).map((o: any) => <option key={o.id} value={o.id}>{o.value}</option>)}</select> }));
 jest.mock('@/components/ShalomAgenciaSelect', () => ({ ShalomAgenciaSelect: () => null }));
 jest.mock('@/components/EstablecimientoCombobox', () => ({ EstablecimientoCombobox: (p: any) => <input aria-label="Establecimiento" value={p.value} onChange={(e) => p.onChange(e.target.value)} /> }));
+jest.mock('@/components/ShalomProductoSelect', () => ({ ShalomProductoSelect: () => null }));
 
 import { EditarDespachoModal } from '../EditarDespachoModal';
 
@@ -60,7 +61,12 @@ describe('Editar Despacho · Reparto propio', () => {
         await abrir();
         fireEvent.click(screen.getByText('Shalom PRO'));
         expect(screen.queryByTestId('seccion-reparto-propio')).not.toBeInTheDocument();
-        expect(screen.getByText('Agencia de destino / Dirección')).toBeInTheDocument();
+        // El despacho sigue "a domicilio": la dirección y sus campos, no la agencia.
+        expect(screen.getByText('Dirección de entrega (a domicilio)')).toBeInTheDocument();
+        expect(screen.getByPlaceholderText('Frente al parque, portón verde…')).toBeInTheDocument();
+        fireEvent.click(screen.getByText('Recojo en agencia'));
+        expect(screen.getByText('Agencia de destino')).toBeInTheDocument();
+        expect(screen.queryByPlaceholderText('Frente al parque, portón verde…')).not.toBeInTheDocument();
     });
 
     it('distrito: busca en ubigeos priorizando Lima y guarda nombre + código', async () => {
@@ -125,7 +131,7 @@ describe('Editar Despacho · Reparto propio', () => {
         await abrir();
         // el despacho venía "Para agencia" (tipoEnvio AGENCIA) → al pulsar el chip se vuelve domicilio
         fireEvent.click(screen.getByText('Shalom PRO'));
-        fireEvent.click(screen.getByText('Para agencia'));
+        fireEvent.click(screen.getByText('Recojo en agencia'));
         fireEvent.click(screen.getByText('Reparto propio'));
         expect(screen.getByText('Dirección de entrega')).toBeInTheDocument();
         const nombre = screen.getByPlaceholderText('Nombre y apellido de quien recibe el pedido') as HTMLInputElement;

@@ -36,6 +36,13 @@ export const documentoReal = (doc?: string | null) => {
     return t && !/^(0+|10{7})$/.test(t) ? t : '';
 };
 
+/** "ATE · LIMA" bajo la dirección; si distrito y provincia se llaman igual, una sola vez. */
+export const zonaDelRotulo = (d: Pick<DatosRotulo, 'distrito' | 'provincia'>) => {
+    const distrito = String(d.distrito ?? '').trim();
+    const provincia = String(d.provincia ?? '').trim();
+    return [distrito, provincia.toLowerCase() === distrito.toLowerCase() ? '' : provincia].filter(Boolean).join(' · ');
+};
+
 export const fechaCorta = (iso?: string | null) => {
     if (!iso) return '';
     const f = new Date(iso);
@@ -159,7 +166,11 @@ export default function RotuloEnvio100x150({ d, courier, logo, saltoDePagina }: 
                 <div data-testid="rotulo-100x150-destino" style={{ fontSize: tamanoDestino(lugar), fontWeight: 800, lineHeight: 1.12, marginTop: '0.6mm', ...lineas(7) }}>{lugar}</div>
                 {enAgencia
                     ? d.ubicacion && <div style={{ fontSize: '3.4mm', fontWeight: 700, marginTop: '0.8mm' }}>{d.ubicacion}</div>
-                    : d.distrito && <div style={{ fontSize: '4.2mm', fontWeight: 800, marginTop: '0.8mm', textTransform: 'uppercase' }}>{d.distrito}</div>}
+                    : zonaDelRotulo(d) && <div style={{ fontSize: '4.2mm', fontWeight: 800, marginTop: '0.8mm', textTransform: 'uppercase' }}>{zonaDelRotulo(d)}</div>}
+                {/* Cómo llegar: dos líneas como mucho, para no empujar el cobro ni el contenido. */}
+                {!enAgencia && d.referenciaDireccion && (
+                    <div data-testid="rotulo-100x150-como-llegar" style={{ fontSize: '3.4mm', fontWeight: 700, lineHeight: 1.15, marginTop: '0.8mm', ...lineas(2) }}>REF.: {d.referenciaDireccion}</div>
+                )}
 
                 {enAgencia && (d.nroOrden || d.claveEnvio) && (
                     <div style={{ display: 'flex', gap: '2mm', marginTop: '2mm' }} data-testid="rotulo-100x150-orden">

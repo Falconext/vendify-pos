@@ -1,4 +1,5 @@
 // Utilidades para manejo de permisos de usuarios
+import { esJefeReparto, esMotorizado, RUTA_MIS_ENTREGAS, RUTA_PANEL_REPARTO } from './rolReparto';
 
 export interface IUserPermissions {
   id?: number;
@@ -192,6 +193,9 @@ export const filterSidebarItems = (items: any[], user: IUserPermissions | null) 
 export const getRedirectPath = (user: IUserPermissions | null, intendedPath: string): string => {
   if (!user) return '/login';
 
+  // Usuario de reparto: solo tiene sus entregas (el backend le cierra el resto).
+  if (esMotorizado(user)) return RUTA_MIS_ENTREGAS;
+
   const availableModules = getAvailableModules(user);
 
   if (availableModules.includes('dashboard')) return '/administrador';
@@ -217,6 +221,9 @@ export const getRedirectPath = (user: IUserPermissions | null, intendedPath: str
     };
     return moduleRoutes[firstModule] || '/administrador';
   }
+
+  // Jefe de reparto sin ningún módulo: su panel es lo único que tiene.
+  if (user.rol === 'USUARIO_EMPRESA' && esJefeReparto(user)) return RUTA_PANEL_REPARTO;
 
   return user ? '/administrador' : '/login';
 };

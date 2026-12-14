@@ -19,6 +19,7 @@ import {
   IWholesaleOption,
 } from "./ProductModalModel";
 import { payloadCategoriasExtra } from "./categoriasExtra";
+import { medidasEnvioParaGuardar } from "./medidasEnvio";
 
 export const useProductModalViewModel = (props: IPropsProducts) => {
   const {
@@ -1502,6 +1503,8 @@ export const useProductModalViewModel = (props: IPropsProducts) => {
         const fechaFinOfertaPayload = formValues.fechaFinOferta || null;
         let updatedProduct = await editProduct({
           ...formValues,
+          // Datos para envío: vacío borra el dato, sin tocar se queda igual.
+          ...medidasEnvioParaGuardar(formValues),
           unidadMedidaId: Number(formValues?.unidadMedidaId),
           categoriaId:
             formValues?.categoriaId === ""
@@ -1868,6 +1871,7 @@ export const useProductModalViewModel = (props: IPropsProducts) => {
         const product = await addProduct(
           {
             ...formValues,
+            ...medidasEnvioParaGuardar(formValues),
             unidadMedidaId: Number(formValues?.unidadMedidaId),
             categoriaId:
               formValues?.categoriaId === ""

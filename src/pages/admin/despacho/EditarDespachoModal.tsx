@@ -25,6 +25,12 @@ import { guardarGreConGuia, leerGreConGuia } from '@/services/guiaDespacho.servi
 import { useAuthStore } from '@/zustand/auth';
 import OtraAgenciaCard, { OTRA_AGENCIA } from '@/features/admin/facturacion/components/OtraAgenciaCard';
 import { hasPermission, type IUserPermissions } from '@/utils/permissions';
+import { AVISO_DATOS_COURIER_PROTEGIDOS, esDatosCourierProtegidos } from '@/utils/datosCourierProtegidos';
+import { CamposDomicilio, distritoBorrado, distritoElegido } from './CamposDomicilio';
+import { ETIQUETA_TIPO_ENVIO, TIPOS_ENVIO } from './direccionDomicilio';
+import { useDireccionDeCliente } from './useDireccionDeCliente';
+import { usePaqueteSugerido } from '@/features/admin/facturacion/paqueteSugerido';
+import { PaqueteSugeridoNota } from '@/features/admin/facturacion/components/PaqueteSugeridoNota';
 
 export const COURIERS = [
     { value: 'SHALOM_PRO', label: 'Shalom PRO' },
@@ -133,12 +139,19 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
         shalomTipoProducto: undefined as number | undefined,
         olvaAgenciaDestinoCodigo: '',
         pesoKg: 0,
+        altoCm: 0,
+        anchoCm: 0,
+        largoCm: 0,
         // Reparto propio / motorizado externo (plantilla de carga masiva del courier)
         nombreDestinatario: '',
         tipoVentaReparto: '',
         distritoUbigeo: '',
         distrito: '',
         coordenadas: '',
+        // Entrega a domicilio
+        provincia: '',
+        departamento: '',
+        referencia: '',
         formaPagoCobro: '',
         revisarProducto: false,
         sedeOrigenNombre: '',
@@ -160,12 +173,21 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
     const [productosShalom, setProductosShalom] = useState<ShalomProducto[]>([]);
     // Documento del cliente de la venta: es el de quien recibe en la guía hecha a mano.
     const [docCliente, setDocCliente] = useState('');
+    // Cliente de la venta: con él se precarga su última dirección a domicilio.
+    const [clienteFicha, setClienteFicha] = useState<{ id: number | null; nombre: string } | null>(null);
     // Etapa guardada del despacho. Va aparte de `envioData`, que es lo que se envía al guardar.
     const [estadoDespacho, setEstadoDespacho] = useState('');
     // Guía de remisión a un toque (GuiaRemisionDespacho): la casilla se recuerda
     // por empresa; `greAuto` avisa a la tarjeta que acaba de salir la guía del
     // courier con la casilla marcada.
     const { auth } = useAuthStore();
+    // Usuarios → "Datos de Shalom protegidos": no ve la clave de retiro, y el
+    // N° de orden, los códigos y el tipo de paquete ya guardado no los cambia.
+    const datosProtegidos = esDatosCourierProtegidos(auth);
+    const [paqueteGuardado, setPaqueteGuardado] = useState<{ shalomTipoProducto?: number | null; tipoMercaderia?: string | null }>({});
+    const tamanoFijo = datosProtegidos && Number(paqueteGuardado.shalomTipoProducto) > 0;
+    const tipoPaqueteriaFijo = datosProtegidos && Boolean(String(paqueteGuardado.tipoMercaderia ?? '').trim());
+    const soloLectura = 'bg-slate-50 text-slate-500 dark:bg-slate-900/60';
     const empresaIdAuth = (auth as any)?.empresaId ?? (auth as any)?.empresa?.id ?? null;
     // En Vendify la guía de remisión es un módulo propio (guias-remision).
     const puedeGre = hasPermission(auth as unknown as IUserPermissions, 'guias-remision');
@@ -214,6 +236,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                 const comprobantePayload = comprobanteResp?.data?.data ?? comprobanteResp?.data ?? null;
                 const vendedorNombre = comprobantePayload?.usuario?.nombre ?? '';
                 setDocCliente(String(payload?.dniDestinatario || comprobantePayload?.cliente?.nroDoc || ''));
+                setClienteFicha(comprobantePayload?.cliente ? { id: comprobantePayload.cliente.id ?? comprobantePayload.clienteId ?? null, nombre: String(comprobantePayload.cliente.nombre ?? '') } : null);
                 const tipoComp = comprobantePayload?.tipoDoc ?? comprobantePayload?.tipoComprobante ?? comprobantePayload?.tipo ?? '';
                 const FORMALES = ['01', '03', '07', '08'];
                 setEsNV(!FORMALES.includes(tipoComp) || tipoComp === '');
@@ -232,6 +255,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                 } : null);
                 setEstadoDespacho(String(payload?.estado ?? ''));
                 if (payload) {
+                    setPaqueteGuardado({ shalomTipoProducto: payload.shalomTipoProducto, tipoMercaderia: payload.tipoMercaderia });
                     setEnvioData({
                         transportista: payload.transportista || '',
                         codigoGuia: payload.codigoGuia || '',
@@ -251,6 +275,9 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                         shalomTipoProducto: payload.shalomTipoProducto ?? undefined,
                         olvaAgenciaDestinoCodigo: payload.olvaAgenciaDestinoCodigo || '',
                         pesoKg: payload.pesoKg ?? 0,
+                        altoCm: payload.altoCm ?? 0,
+                        anchoCm: payload.anchoCm ?? 0,
+                        largoCm: payload.largoCm ?? 0,
                         repartidorId: payload.repartidorId ? String(payload.repartidorId) : '',
                         repartidor: payload.repartidor || '',
                         empaquetador: payload.empaquetador || vendedorNombre || '',
@@ -267,6 +294,9 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                         distritoUbigeo: payload.distritoUbigeo || '',
                         distrito: payload.distrito || '',
                         coordenadas: payload.coordenadas || '',
+                        provincia: payload.provincia || '',
+                        departamento: payload.departamento || '',
+                        referencia: payload.referencia || '',
                         formaPagoCobro: payload.formaPagoCobro || '',
                         revisarProducto: !!payload.revisarProducto,
                         sedeOrigenNombre: payload.sedeOrigenNombre || '',
@@ -280,15 +310,33 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
             }
         };
         fetchDespacho();
-    }, [comprobanteId, alert, fetchRepartidores, onClose]);
+    // Solo al cambiar de comprobante: `onClose` llega como arrow inline del
+    // padre y cambia en cada render (p. ej. al mostrar un toast), y volver a
+    // cargar el despacho borraba lo que el usuario estaba escribiendo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [comprobanteId]);
 
     const set = (field: string, value: any) =>
         setEnvioData((prev: any) => ({ ...prev, [field]: value }));
 
+    // Entrega a domicilio (con cualquier courier): también busca el distrito.
+    const aDomicilio = envioData.tipoEnvio === 'DOMICILIO';
     useEffect(() => {
-        if (envioData.transportista === 'PROPIOS' && (!ubigeos || ubigeos.length === 0)) void getUbigeos();
+        if ((envioData.transportista === 'PROPIOS' || (aDomicilio && envioData.transportista)) && (!ubigeos || ubigeos.length === 0)) void getUbigeos();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [envioData.transportista]);
+    }, [envioData.transportista, aDomicilio]);
+
+    // A domicilio: trae la dirección del último envío del cliente (o la de su
+    // ficha) a los campos vacíos. Recién con el courier elegido, para no llenar
+    // un envío que todavía no se empezó a coordinar.
+    const direccionCliente = useDireccionDeCliente({
+        clienteId: /^CLIENTES?\s+VARIOS$/i.test(clienteFicha?.nombre || '') ? null : clienteFicha?.id,
+        tipoEnvio: envioData.tipoEnvio,
+        listo: !loading && Boolean(envioData.transportista),
+        setForm: setEnvioData,
+    });
+    const avisoDireccion = direccionCliente.aviso(envioData);
+    const setDomicilio = (cambios: Record<string, any>) => setEnvioData((prev: any) => ({ ...prev, ...cambios }));
 
     const distritosFiltrados = filtrarDistritos(ubigeos, distritoQuery);
     const cobraEnDestino = cobraEnDestinoReparto(envioData.tipoVentaReparto);
@@ -296,6 +344,18 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
     const selectedCourier = COURIERS.find(c => c.value === envioData.transportista);
     const esShalom = SHALOM_COURIERS.has(envioData.transportista);
     const esOlva = envioData.transportista === OLVA_COURIER;
+    // Peso, medidas y tamaño de Shalom calculados de los productos de la venta:
+    // llenan solo lo que el despacho no tiene guardado (paqueteSugerido.ts).
+    // Espera a que cargue el despacho para no adelantarse a lo guardado.
+    const paqueteSugerido = usePaqueteSugerido({
+        activo: SHALOM_COURIERS.has(envioData.transportista) || esOlva,
+        listo: !loading,
+        comprobanteId,
+        envio: envioData,
+        esShalom: SHALOM_COURIERS.has(envioData.transportista),
+        tamanoBloqueado: tamanoFijo,
+        aplicar: campos => setEnvioData((prev: any) => ({ ...prev, ...campos })),
+    });
 
     /**
      * Lo que se guarda antes de pedir la guía. Va por `upsert` y no por `put`
@@ -313,6 +373,14 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
             tipoVentaReparto: opcional(envioData.tipoVentaReparto),
             formaPagoCobro: opcional(envioData.formaPagoCobro),
             revisarProducto: !!envioData.revisarProducto,
+            // Medidas del paquete (cm): vacías no se mandan.
+            altoCm: Number(envioData.altoCm) > 0 ? Number(envioData.altoCm) : undefined,
+            anchoCm: Number(envioData.anchoCm) > 0 ? Number(envioData.anchoCm) : undefined,
+            largoCm: Number(envioData.largoCm) > 0 ? Number(envioData.largoCm) : undefined,
+            // A domicilio la dirección se escribe en `agenciaDestino`: va también en
+            // su campo. En agencia, provincia y referencia no aplican.
+            direccionDestino: envioData.tipoEnvio === 'DOMICILIO' ? opcional(String(envioData.agenciaDestino ?? '').trim()) : undefined,
+            ...(envioData.tipoEnvio === 'DOMICILIO' ? {} : { provincia: undefined, departamento: undefined, referencia: undefined }),
             sedeOrigenNombre: undefined,
         });
         await enlazarNotas();
@@ -429,6 +497,14 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                 tipoVentaReparto: opcional(envioData.tipoVentaReparto),
                 formaPagoCobro: opcional(envioData.formaPagoCobro),
                 revisarProducto: !!envioData.revisarProducto,
+                // Medidas del paquete (cm): vacías no se mandan.
+                altoCm: Number(envioData.altoCm) > 0 ? Number(envioData.altoCm) : undefined,
+                anchoCm: Number(envioData.anchoCm) > 0 ? Number(envioData.anchoCm) : undefined,
+                largoCm: Number(envioData.largoCm) > 0 ? Number(envioData.largoCm) : undefined,
+                // A domicilio la dirección se escribe en `agenciaDestino`: va también en
+                // su campo. En agencia, provincia y referencia no aplican.
+                direccionDestino: envioData.tipoEnvio === 'DOMICILIO' ? opcional(String(envioData.agenciaDestino ?? '').trim()) : undefined,
+                ...(envioData.tipoEnvio === 'DOMICILIO' ? {} : { provincia: undefined, departamento: undefined, referencia: undefined }),
                 // Lo que el negocio le paga al courier por este despacho. Va aparte de
                 // `costoEnvio`, que es lo que cobra al cliente: alimenta el reporte de
                 // gasto de envío por courier.
@@ -535,7 +611,9 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                             <Field label="Código de Guía / Rastreo">
                                 <input type="text" value={envioData.codigoGuia}
                                     onChange={e => set('codigoGuia', e.target.value)}
-                                    placeholder="Nro de guía de remisión o courier" className={inp} />
+                                    readOnly={datosProtegidos}
+                                    title={datosProtegidos ? AVISO_DATOS_COURIER_PROTEGIDOS : undefined}
+                                    placeholder="Nro de guía de remisión o courier" className={`${inp} ${datosProtegidos ? soloLectura : ''}`} data-testid="codigo-seguimiento" />
                             </Field>
                         </div>
                     </div>
@@ -572,7 +650,8 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                             </div>
                             <div className="p-4 bg-red-50/30 dark:bg-red-950/10 space-y-3">
                                 {/* Credenciales */}
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className={`grid gap-3 ${datosProtegidos ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                                    {!datosProtegidos && (
                                     <Field label="Clave de envío">
                                         <input
                                             type="text"
@@ -583,28 +662,33 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                             className={inp}
                                         />
                                     </Field>
+                                    )}
                                     <Field label="Clave de orden">
                                         <input
                                             type="text"
                                             value={envioData.claveOrden}
                                             onChange={e => set('claveOrden', e.target.value)}
+                                            readOnly={datosProtegidos}
                                             placeholder="Clave orden Shalom"
                                             autoComplete="off"
-                                            className={inp}
+                                            className={`${inp} ${datosProtegidos ? soloLectura : ''}`}
                                         />
                                     </Field>
                                 </div>
+                                {datosProtegidos && <p className="text-[11px] leading-4 text-slate-500 dark:text-slate-400" data-testid="aviso-datos-protegidos">{AVISO_DATOS_COURIER_PROTEGIDOS}</p>}
                                 {/* N° Orden + Tipo paquetería */}
                                 {!ocultarCodigos && <div className="grid grid-cols-2 gap-3">
                                     <Field label="N° Orden courier">
                                         <input type="text" value={envioData.nroOrden}
                                             onChange={e => set('nroOrden', e.target.value)}
-                                            placeholder="Ej: 78560415" className={inp} />
+                                            readOnly={datosProtegidos}
+                                            placeholder="Ej: 78560415" className={`${inp} ${datosProtegidos ? soloLectura : ''}`} />
                                     </Field>
                                     <Field label="Tipo de paquetería">
                                         <input type="text" value={envioData.tipoMercaderia}
                                             onChange={e => set('tipoMercaderia', e.target.value)}
-                                            placeholder="Ej: Caja, Sobre, Frágil..." className={inp} />
+                                            readOnly={tipoPaqueteriaFijo}
+                                            placeholder="Ej: Caja, Sobre, Frágil..." className={`${inp} ${tipoPaqueteriaFijo ? soloLectura : ''}`} />
                                     </Field>
                                 </div>}
                                 {/* Tamaño del paquete: Shalom calcula el flete con esto
@@ -614,9 +698,26 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                         value={envioData.shalomTipoProducto}
                                         onChange={(v: number | undefined) => set('shalomTipoProducto', v)}
                                         destinoId={envioData.shalomAgenciaDestinoId || null}
-                                        onProductos={setProductosShalom}
+                                        onProductos={(p) => setProductosShalom(Array.isArray(p) ? p : [])}
+                                        disabled={tamanoFijo}
                                     />
                                 </Field>
+                                {/* Peso y medidas: salen de "Datos para envío" de los productos; se pueden cambiar. */}
+                                <div className="grid grid-cols-4 gap-3" data-testid="paquete-medidas">
+                                    <Field label="Peso (kg)">
+                                        <input type="number" min={0.1} step={0.1} value={envioData.pesoKg || ''} onChange={e => set('pesoKg', Number(e.target.value) || 0)} placeholder="0" className={inp} data-testid="paquete-peso" />
+                                    </Field>
+                                    <Field label="Largo (cm)">
+                                        <input type="number" min={0} step={0.1} value={envioData.largoCm || ''} onChange={e => set('largoCm', Number(e.target.value) || 0)} placeholder="0" className={inp} />
+                                    </Field>
+                                    <Field label="Ancho (cm)">
+                                        <input type="number" min={0} step={0.1} value={envioData.anchoCm || ''} onChange={e => set('anchoCm', Number(e.target.value) || 0)} placeholder="0" className={inp} />
+                                    </Field>
+                                    <Field label="Alto (cm)">
+                                        <input type="number" min={0} step={0.1} value={envioData.altoCm || ''} onChange={e => set('altoCm', Number(e.target.value) || 0)} placeholder="0" className={inp} />
+                                    </Field>
+                                </div>
+                                <PaqueteSugeridoNota paquete={paqueteSugerido} />
                                 <Field label="Sale de (agencia Shalom de origen)">
                                     <ShalomAgenciaSelect
                                         value={origenGuia?.nombre ?? ''}
@@ -660,7 +761,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                             </button>
                                         </div>
                                     </div>
-                                ) : (
+                                ) : datosProtegidos && envioData.nroOrden ? null : (
                                 <button
                                     type="button"
                                     onClick={envioData.nroOrden ? () => setConfirmarOtraGuiaShalom(true) : handleGenerarGuia}
@@ -674,8 +775,9 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                 </button>
                                 )}
                                 {/* Hacerla a mano en pro.shalom.pe con los datos listos: no depende de que
-                                    Shalom acepte el ingreso automático (01-12). */}
-                                {(!envioData.nroOrden || guiaAsistidaUsada) && (
+                                    Shalom acepte el ingreso automático (01-12). Con los datos protegidos
+                                    el N° de orden no se escribe a mano, así que no aplica. */}
+                                {!datosProtegidos && (!envioData.nroOrden || guiaAsistidaUsada) && (
                                     <GuiaAsistidaShalom
                                         key={guiaPend?.pendiente ? 'pendiente' : 'normal'}
                                         destacado={Boolean(guiaPend?.pendiente)}
@@ -747,7 +849,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                             Datos de entrega
                         </p>
                        <div className="mt-4 mb-4">
-                       <Field label="Agencia de destino / Dirección">
+                       <Field label={aDomicilio ? 'Dirección de entrega (a domicilio)' : 'Agencia de destino'}>
                             {esShalom && envioData.tipoEnvio === 'AGENCIA' ? (
                                 <ShalomAgenciaSelect
                                     value={envioData.agenciaDestino}
@@ -768,19 +870,19 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                             ) : (
                                 <input type="text" value={envioData.agenciaDestino}
                                     onChange={e => set('agenciaDestino', e.target.value)}
-                                    placeholder={envioData.tipoEnvio === 'AGENCIA' ? 'Ej: Olva Cusco Centro' : 'Dirección de entrega'}
+                                    placeholder={envioData.tipoEnvio === 'AGENCIA' ? 'Ej: Olva Cusco Centro' : 'Calle, número, piso (ej: Av. Perú 123, 2do piso)'}
                                     className={inp} />
                             )}
+                            {avisoDireccion && <p className="mt-1 text-[11px] text-slate-400">{avisoDireccion}</p>}
                         </Field>
+                        {/* A domicilio: distrito, provincia y referencia. En agencia no van. */}
+                        {aDomicilio && <div className="mt-3"><CamposDomicilio valor={envioData} onChange={setDomicilio} ubigeos={ubigeos} /></div>}
                        </div>
                         <div className="grid grid-cols-2 gap-3">
 
                             <Field label="Tipo de envío">
                                 <div className="flex gap-2 w-full">
-                                    {[
-                                        { value: 'AGENCIA', label: 'Para agencia', icon: 'solar:buildings-2-bold-duotone' },
-                                        { value: 'DOMICILIO', label: 'A domicilio', icon: 'solar:home-2-bold-duotone' },
-                                    ].map(t => (
+                                    {TIPOS_ENVIO.map(t => (
                                         <button key={t.value} type="button" onClick={() => set('tipoEnvio', t.value)}
                                             className={`flex-1 flex flex-col items-center gap-1 py-2 rounded-xl border-2 text-xs font-bold transition-all ${envioData.tipoEnvio === t.value
                                                     ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300'
@@ -809,7 +911,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                         className={inp}
                                     />
                                 </Field>
-                                {!ocultarCodigos && <Field label="Clave de retiro (se la mandas al cliente)">
+                                {!ocultarCodigos && !datosProtegidos && <Field label="Clave de retiro (se la mandas al cliente)">
                                     <input
                                         type="text"
                                         inputMode="numeric"
@@ -822,6 +924,8 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                         data-testid="olva-clave-retiro"
                                     />
                                 </Field>}
+                                <PaqueteSugeridoNota paquete={paqueteSugerido} />
+                                {datosProtegidos && <p className="text-[11px] leading-4 text-slate-500 dark:text-slate-400" data-testid="aviso-datos-protegidos">{AVISO_DATOS_COURIER_PROTEGIDOS}</p>}
                                 <GuiaCourierEstado
                                     courier="OLVA"
                                     transportista={envioData.transportista}
@@ -846,7 +950,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                             </button>
                                         </div>
                                     </div>
-                                ) : (
+                                ) : datosProtegidos && envioData.nroOrden ? null : (
                                 <button
                                     type="button"
                                     onClick={envioData.nroOrden ? () => setConfirmarOtraGuiaOlva(true) : handleGenerarGuiaOlva}
@@ -880,6 +984,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                             onChange={(campo, valor) => set(campo, valor)}
                             inputClass={inp}
                             Field={Field}
+                            sinClave={datosProtegidos}
                         />
                     )}
 
@@ -919,13 +1024,14 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                 <Field label="Dirección de entrega">
                                     <input type="text" value={envioData.agenciaDestino}
                                         onChange={e => set('agenciaDestino', e.target.value)}
-                                        placeholder="Calle, número, referencia (ej: Av. Perú 123, 2do piso, puerta negra)"
+                                        placeholder={aDomicilio ? 'Calle, número, piso (ej: Av. Perú 123, 2do piso)' : 'Agencia donde se deja el pedido'}
                                         className={inp} />
+                                    {avisoDireccion && <p className="mt-1 text-[11px] text-slate-400">{avisoDireccion}</p>}
                                 </Field>
                                 <Field label="Tipo de envío">
                                     <select value={envioData.tipoEnvio} onChange={e => set('tipoEnvio', e.target.value)} className={inp}>
-                                        <option value="DOMICILIO">A domicilio</option>
-                                        <option value="AGENCIA">Para agencia</option>
+                                        <option value="DOMICILIO">{ETIQUETA_TIPO_ENVIO.DOMICILIO}</option>
+                                        <option value="AGENCIA">{ETIQUETA_TIPO_ENVIO.AGENCIA}</option>
                                     </select>
                                 </Field>
                             </div>
@@ -943,7 +1049,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                         <input type="text"
                                             value={distritoOpen ? distritoQuery : (envioData.distrito || distritoQuery)}
                                             onFocus={() => { setDistritoQuery(envioData.distrito || ''); setDistritoOpen(true); }}
-                                            onChange={e => { setDistritoQuery(e.target.value); setDistritoOpen(true); if (!e.target.value) { set('distrito', ''); set('distritoUbigeo', ''); } }}
+                                            onChange={e => { setDistritoQuery(e.target.value); setDistritoOpen(true); if (!e.target.value) setDomicilio(distritoBorrado); }}
                                             onBlur={() => setTimeout(() => setDistritoOpen(false), 150)}
                                             placeholder="Escribe el distrito (ej: Ate, Comas, Ancón)"
                                             className={inp} />
@@ -953,7 +1059,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                                     <li key={u.codigo}>
                                                         <button type="button"
                                                             onMouseDown={e => e.preventDefault()}
-                                                            onClick={() => { set('distrito', u.distrito); set('distritoUbigeo', u.codigo); setDistritoQuery(u.distrito); setDistritoOpen(false); }}
+                                                            onClick={() => { setDomicilio(distritoElegido(u)); setDistritoQuery(u.distrito); setDistritoOpen(false); }}
                                                             className="w-full px-3 py-2 text-left text-sm hover:bg-fuchsia-50 dark:hover:bg-slate-700">
                                                             <span className="font-semibold text-slate-800 dark:text-white">{u.distrito}</span>
                                                             <span className="ml-2 text-[11px] text-slate-400">{u.provincia?.trim()} · {u.departamento}</span>
@@ -970,6 +1076,11 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                                         placeholder="-12.0464, -77.0428 (pegar de Google Maps)" className={inp} />
                                 </Field>
                             </div>
+
+                            {/* Provincia y referencia: solo cuando el motorizado va a la casa. */}
+                            {aDomicilio && (
+                                <CamposDomicilio valor={envioData} onChange={setDomicilio} ubigeos={ubigeos} conDistrito={false} />
+                            )}
 
                             <div className={`grid gap-3 ${cobraEnDestino ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
                                 {cobraEnDestino && (
@@ -1040,7 +1151,9 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                             {!ocultarCodigos && <Field label="N° Orden courier">
                                 <input type="text" value={envioData.nroOrden}
                                     onChange={e => set('nroOrden', e.target.value)}
-                                    placeholder="Número de orden" className={inp} />
+                                    readOnly={datosProtegidos}
+                                    title={datosProtegidos ? AVISO_DATOS_COURIER_PROTEGIDOS : undefined}
+                                    placeholder="Número de orden" className={`${inp} ${datosProtegidos ? soloLectura : ''}`} />
                             </Field>}
                         </>)}
                     </div>
@@ -1174,7 +1287,7 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
                             <Icon icon="solar:info-circle-bold-duotone" className="text-indigo-500 text-lg flex-shrink-0" />
                             <p className="text-xs text-indigo-700 dark:text-indigo-300 font-semibold">
                                 {selectedCourier?.label ?? '—'}
-                                {' · '}{envioData.tipoEnvio === 'AGENCIA' ? 'Para agencia' : 'A domicilio'}
+                                {' · '}{envioData.tipoEnvio === 'AGENCIA' ? ETIQUETA_TIPO_ENVIO.AGENCIA : ETIQUETA_TIPO_ENVIO.DOMICILIO}
                                 {envioData.agenciaDestino ? ` · ${envioData.agenciaDestino}` : ''}
                                 {envioData.nroPaquetes > 1 ? ` · ${envioData.nroPaquetes} paquetes` : ''}
                                 {envioData.establecimiento ? ` · ${envioData.establecimiento}` : ''}

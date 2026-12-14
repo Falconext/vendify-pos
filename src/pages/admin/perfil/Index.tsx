@@ -788,6 +788,25 @@ export default function PerfilIndex() {
                                     </div>
                                     {vm.savingControlFlag === 'posMantenerBusqueda' && <p className="text-xs text-violet-600 dark:text-violet-400 mt-1">Guardando configuración...</p>}
                                 </div>
+                                <label className="mt-3 flex items-start gap-3 p-3 rounded-lg border border-fuchsia-100 dark:border-fuchsia-900/30 bg-fuchsia-50/40 dark:bg-fuchsia-900/10 cursor-pointer hover:bg-fuchsia-50 dark:hover:bg-fuchsia-900/20 transition-colors">
+                                    <input
+                                        type="checkbox"
+                                        data-testid="flag-nro-operacion-unico"
+                                        checked={Boolean((perfil.empresa as any).nroOperacionUnico)}
+                                        disabled={vm.savingControlFlag === 'nroOperacionUnico'}
+                                        onChange={(e) => vm.handleControlFlagToggle('nroOperacionUnico', e.target.checked)}
+                                        className="mt-1 w-4 h-4 text-fuchsia-600 dark:text-fuchsia-500 rounded border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-fuchsia-500"
+                                    />
+                                    <div>
+                                        <p className="text-sm font-semibold text-gray-900 dark:text-white">Un N° de operación no se repite en dos ventas</p>
+                                        <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                                            Al registrar un pago con N° de operación (Yape, Plin, transferencia), el sistema revisa que ese número no se haya usado ya en otra venta
+                                            y, si está repetido, avisa en cuál y de qué cliente. Evita que un mismo voucher se presente dos veces.
+                                        </p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">No cuenta como repetido el mismo pago dentro de su pedido, su nota de venta y su boleta, ni una transferencia que paga varias notas juntas.</p>
+                                        {vm.savingControlFlag === 'nroOperacionUnico' && <p className="text-xs text-fuchsia-600 dark:text-fuchsia-400 mt-1">Guardando configuración...</p>}
+                                    </div>
+                                </label>
 
                                 {/* Comprobante con el que arranca cada venta (Demenver: tras una boleta el POS
                                     se quedaba en boleta y salían boletas que no correspondían). Por empresa. */}

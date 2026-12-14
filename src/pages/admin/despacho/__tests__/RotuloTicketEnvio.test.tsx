@@ -28,6 +28,14 @@ describe('rótulo Ticket 80 mm con logo', () => {
         expect(screen.getByTestId('rotulo-ticket-envio-cobrar')).toHaveTextContent('152.00')
     })
 
+    it('a domicilio suma provincia y referencia; en agencia no', () => {
+        const { rerender } = render(<RotuloTicketEnvio d={{ ...base, destino: 'LOCAL', direccion: 'AV SOL 1', distrito: 'Wanchaq', provincia: 'Cusco', referenciaDireccion: 'Portón azul' }} />)
+        expect(screen.getByText('Wanchaq · Cusco')).toBeInTheDocument()
+        expect(screen.getByTestId('rotulo-ticket-envio-como-llegar')).toHaveTextContent('REF.: Portón azul')
+        rerender(<RotuloTicketEnvio d={{ ...base, referenciaDireccion: 'Portón azul' }} />)
+        expect(screen.queryByTestId('rotulo-ticket-envio-como-llegar')).toBeNull()
+    })
+
     it('sin logo y con muchos productos, resume la lista', () => {
         const productos = Array.from({ length: 8 }, (_, i) => ({ descripcion: `P${i}`, cantidad: 1 }))
         render(<RotuloTicketEnvio d={{ ...base, productos }} />)

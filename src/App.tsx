@@ -10,7 +10,8 @@ import { SinPanelesRoute } from './app/SinPanelesRoute'
 import AdminIndex from './pages/admin/Index'
 import ListasPrecioIndex from './pages/admin/listas-precio/Index'
 import ReprecioMasivo from './pages/admin/listas-precio/ReprecioMasivo'
-import AdminLayout from './layouts/AdminLayout'
+// AdminLayout para todos, salvo el motorizado (usuario de reparto): ver PanelSegunUsuario.
+import PanelSegunUsuario from './app/PanelSegunUsuario'
 import ClientesPage from './pages/admin/Clientes'
 import DoctorsPage from './pages/admin/Doctors'
 import ReporteContabilidad from './pages/admin/contabilidad/Reporte'
@@ -51,6 +52,8 @@ import PanelVentasView from './pages/admin/despacho/PanelVentasView'
 import DespachoConfigPage from './pages/admin/despacho/DespachoConfigPage'
 import CouriersView from './features/admin/despacho/couriers/CouriersView'
 import RepartidoresView from './pages/admin/repartidores/RepartidoresView'
+import PanelJefeReparto from './pages/admin/reparto/PanelJefeReparto'
+import MisEntregasPage from './pages/admin/reparto/MisEntregasPage'
 import CombosTienda from './pages/admin/tienda/Combos'
 import CuponesTienda from './pages/admin/tienda/Cupones'
 import ModificadoresTienda from './pages/admin/tienda/Modificadores'
@@ -147,7 +150,7 @@ function App() {
           path="/administrador"
           element={
             <ProtectedRoute>
-              <AdminLayout />
+              <PanelSegunUsuario />
             </ProtectedRoute>
           }
         >
@@ -250,6 +253,9 @@ function App() {
           <Route path="ventas/couriers" element={<SinPanelesRoute><CouriersView /></SinPanelesRoute>} />
           <Route path="despacho/config" element={<DespachoConfigPage />} />
           <Route path="repartidores" element={<RepartidoresView />} />
+          {/* Reparto propio: panel del jefe y "Mis entregas" del motorizado. */}
+          <Route path="reparto" element={<PanelJefeReparto />} />
+          <Route path="mis-entregas" element={<MisEntregasPage />} />
           <Route path="tienda/combos" element={<CombosTienda />} />
           <Route path="tienda/cupones" element={<CuponesTienda />} />
           <Route path="tienda/modificadores" element={<ModificadoresTienda />} />

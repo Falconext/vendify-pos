@@ -200,6 +200,8 @@ const ModalHistorialPagos = ({ comprobante, onClose, onPagoCorregido }: ModalHis
                                                         <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1">
                                                             <Icon icon="solar:calendar-linear" className="text-[12px]" />
                                                             {moment(pago.fecha).format('DD/MM/YYYY HH:mm')}
+                                                            {/* El mismo número que lleva su recibo: identifica este pago y no se repite. */}
+                                                            <span className="ml-1 font-semibold text-slate-500 dark:text-slate-400" title="Número único del pago (el de su recibo)">· Recibo REC-{pago.id}</span>
                                                         </p>
                                                     </div>
                                                     <span className="text-base font-black text-slate-900 dark:text-white tabular-nums shrink-0">S/ {Number(pago.monto).toFixed(2)}</span>

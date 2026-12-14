@@ -28,6 +28,8 @@ interface Props {
     error?: string;
     inputClass: string;
     Field: any;
+    /** Usuario con "Datos de Shalom protegidos": no ve ni escribe la clave. */
+    sinClave?: boolean;
 }
 
 /**
@@ -35,7 +37,7 @@ interface Props {
  * El nombre se guarda en `agenciaTransporte`; la agencia de destino y el N° de
  * guía van en los campos de siempre. Sin rastreo automático.
  */
-export default function OtraAgenciaCard({ agenciaTransporte, claveEnvio, onChange, error, inputClass, Field }: Props) {
+export default function OtraAgenciaCard({ agenciaTransporte, claveEnvio, onChange, error, inputClass, Field, sinClave }: Props) {
     const [sugeridas, setSugeridas] = useState<string[]>(AGENCIAS_COMUNES);
     useEffect(() => {
         let vigente = true;
@@ -69,15 +71,17 @@ export default function OtraAgenciaCard({ agenciaTransporte, claveEnvio, onChang
                             {sugeridas.map((a) => <option key={a} value={a} />)}
                         </datalist>
                     </Field>
-                    <Field label="Clave de retiro">
-                        <input
-                            type="text"
-                            value={claveEnvio}
-                            onChange={(e) => onChange('claveEnvio', e.target.value.slice(0, 12))}
-                            placeholder="Si la agencia da una"
-                            className={inputClass.replace(/border-red-\S+/g, '')}
-                        />
-                    </Field>
+                    {!sinClave && (
+                        <Field label="Clave de retiro">
+                            <input
+                                type="text"
+                                value={claveEnvio}
+                                onChange={(e) => onChange('claveEnvio', e.target.value.slice(0, 12))}
+                                placeholder="Si la agencia da una"
+                                className={inputClass.replace(/border-red-\S+/g, '')}
+                            />
+                        </Field>
+                    )}
                 </div>
                 <p className="text-[11px] text-sky-700 dark:text-sky-300 font-semibold flex items-start gap-1.5">
                     <Icon icon="solar:info-circle-bold-duotone" className="text-sm mt-px flex-shrink-0" />

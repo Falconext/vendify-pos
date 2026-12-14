@@ -67,3 +67,16 @@ it('el formato se recuerda y define el @page; el logo acepta URL o base64', () =
     expect(logoSrc('iVBORw0')).toBe('data:image/png;base64,iVBORw0');
     expect(logoSrc(null)).toBeUndefined();
 });
+
+it('a domicilio: distrito · provincia y la referencia cortada a dos líneas; en agencia no sale', () => {
+    const referencia = 'Frente al parque, portón verde, tocar el timbre del segundo piso y preguntar por la señora Ana';
+    const { rerender } = render(<RotuloEnvio100x150 d={{ ...base, destino: 'LOCAL', direccion: 'Av. Los Olivos 123', distrito: 'Comas', provincia: 'Lima', referenciaDireccion: referencia }} />);
+    expect(screen.getByText('Comas · Lima')).toBeInTheDocument();
+    const ref = screen.getByTestId('rotulo-100x150-como-llegar');
+    expect(ref).toHaveTextContent(`REF.: ${referencia}`);
+    // Larga o corta, no pasa de dos líneas: el rótulo tiene alto fijo.
+    expect(ref.style.overflow).toBe('hidden');
+    expect(ref.getAttribute('style')).toContain('-webkit-line-clamp: 2');
+    rerender(<RotuloEnvio100x150 d={{ ...base, destino: 'AGENCIA', agenciaNombre: 'CUSCO', provincia: 'Cusco', referenciaDireccion: referencia }} />);
+    expect(screen.queryByTestId('rotulo-100x150-como-llegar')).toBeNull();
+});

@@ -442,6 +442,32 @@ export const ProductBasicForm: React.FC<{ vm: ViewProps }> = ({ vm }) => {
         </div>
     ) : null;
 
+    // Datos para envío (PUNTO FERRETERO 28-11): con ellos el paquete se arma
+    // solo al coordinar el envío por Shalom. Un servicio no viaja.
+    const datosEnvioFields = esServicio ? null : (
+        <div className="col-span-1 md:col-span-2" data-testid="datos-envio-producto">
+            <div className="rounded-xl border border-gray-200 dark:border-white/10 bg-gray-50/50 dark:bg-slate-800/30 p-4">
+                <div className="flex items-start gap-3 mb-3">
+                    <div className="h-9 w-9 rounded-xl bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 flex items-center justify-center">
+                        <Icon icon="solar:delivery-bold-duotone" width={18} />
+                    </div>
+                    <div>
+                        <h5 className="text-sm font-bold text-gray-900 dark:text-white">Datos para envío</h5>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                            Opcional. Con el peso y las medidas, el paquete se calcula solo al coordinar el envío.
+                        </p>
+                    </div>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <InputPro autocomplete="off" type="number" step="0.01" value={(formValues as any)?.pesoGramos ?? ''} name="pesoGramos" onChange={handleChange} isLabel label="Peso (g)" placeholder="0" />
+                    <InputPro autocomplete="off" type="number" step="0.01" value={(formValues as any)?.altoCm ?? ''} name="altoCm" onChange={handleChange} isLabel label="Alto (cm)" placeholder="0" />
+                    <InputPro autocomplete="off" type="number" step="0.01" value={(formValues as any)?.anchoCm ?? ''} name="anchoCm" onChange={handleChange} isLabel label="Ancho (cm)" placeholder="0" />
+                    <InputPro autocomplete="off" type="number" step="0.01" value={(formValues as any)?.largoCm ?? ''} name="largoCm" onChange={handleChange} isLabel label="Largo (cm)" placeholder="0" />
+                </div>
+            </div>
+        </div>
+    );
+
     const fixedCostFields = (
         <div className="col-span-1 md:col-span-2 space-y-3">
             {/* Costo fijo por venta */}
@@ -616,6 +642,7 @@ export const ProductBasicForm: React.FC<{ vm: ViewProps }> = ({ vm }) => {
                         <InputPro autocomplete="off" value={(formValues as any)?.localizacion || ''} name="localizacion" onChange={handleChange} isLabel label="Ubicación / Localización" placeholder="Ej: Pasillo 3 - Estante B" />
                     )}
                     {productSections.ecommerce && fixedCostFields}
+                    {datosEnvioFields}
                 </div>
             </div>
         );
@@ -938,6 +965,7 @@ export const ProductBasicForm: React.FC<{ vm: ViewProps }> = ({ vm }) => {
                     />
                 </div>
             )}
+            {datosEnvioFields}
             {!esServicio && productSections.lotes && (
                 <div className="col-span-1 md:col-span-2">
                     <button type="button" onClick={() => setShowLotesModal(true)} className="w-full flex items-center justify-between p-4 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#1E2435] hover:border-indigo-400 hover:shadow-md transition-all group text-left">

@@ -11,6 +11,7 @@ import apiClient from '@/utils/apiClient';
 import { get, patch } from '@/utils/fetch';
 import { hasPlanFeature, type IUserPermissions } from '@/utils/permissions';
 import { useRubroFeatures } from '@/utils/rubro-features';
+import { medidasEnvioDeProducto } from './medidasEnvio';
 import { IProductsViewModelState, initialProductForm, IFormProduct, IProduct, buildEditFormValues, type StockFiltro } from './ProductsModel';
 
 const COLUMNAS_CORPORATIVAS = ['Localización', '% Venta', '% Provisión'];
@@ -618,6 +619,7 @@ export const useProductsViewModel = () => {
                             organos: full.organos ?? '',
                             sistemas: full.sistemas ?? '',
                             atributosTecnicos: full.atributosTecnicos ?? (prev.formValues as any).atributosTecnicos,
+                            ...medidasEnvioDeProducto(full),
                             codigosBarrasExtra: Array.isArray(full.codigosBarrasExtra)
                                 ? full.codigosBarrasExtra
                                 : ((prev.formValues as any).codigosBarrasExtra ?? []),

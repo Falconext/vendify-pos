@@ -36,6 +36,7 @@ import ModalDetalleComprobante from "./ModalDetalleComprobante";
 import { mapDetalleToInvoiceProduct } from "@/features/admin/facturacion/utils/comprobanteProductMapper";
 import ModalImportarNotaVentaLote from "./ModalImportarNotaVentaLote";
 import ModalConfigCotizacion from "@/features/admin/cotizaciones/ModalConfigCotizacion";
+import { puedeEditarInformal, puedeHacerNotaDeVenta, soloEmiteNotasDePedido } from '@/features/admin/facturacion/utils/puedeHacerNotaDeVenta';
 import { puedeCobrarSaldoOT } from '@/features/admin/facturacion/utils/puedeCobrarSaldoOT';
 import apiClient from "@/utils/apiClient";
 import { EditarDespachoModal, type NotasDelEnvio } from "@/pages/admin/despacho/EditarDespachoModal";
@@ -1382,7 +1383,7 @@ const ComprobantesInformales = () => {
                             )}
                             {/* Editar cualquier comprobante informal editable (NV, TICKET, NP, OT, RH, CP).
                                 Reutiliza el mismo flujo de edición in-place de la Nota de Venta. */}
-                            {['NV', 'TICKET', 'NP', 'OT', 'RH', 'CP'].includes(String(item?.tipoDoc)) && row.estadoEnvioSunat !== 'ANULADO' && (
+                            {['NV', 'TICKET', 'NP', 'OT', 'RH', 'CP'].includes(String(item?.tipoDoc)) && row.estadoEnvioSunat !== 'ANULADO' && puedeEditarInformal(item, auth as any) && (
                                 <>
                                     <div className="border-t border-slate-100 dark:border-slate-800 my-1" />
                                     <button type="button" onClick={() => {
@@ -1405,6 +1406,30 @@ const ComprobantesInformales = () => {
                                     </button>
                                 </>
                             )}
+                            {/* Convertir una Orden de Trabajo o una Nota de pedido en Nota de
+                                venta. También con saldo pendiente: el saldo viaja a la nota
+                                como cuenta por cobrar, y lo que ya se cobró en el origen se
+                                descuenta para no cobrarlo dos veces. */}
+                            {puedeHacerNotaDeVenta(item, row.estadoEnvioSunat, auth as any) && (
+                                <>
+                                    <div className="border-t border-gray-100 dark:border-slate-700 my-1" />
+                                    <button type="button" onClick={() => {
+                                        navigate('/administrador/facturacion/nuevo', { state: { defaultType: 'NV', fromNotaDeVenta: true, notaDeVentaData: { origenComprobanteId: item.id, origenReferencia: `${item.serie}-${String(item.correlativo).padStart(8, '0')}`, cliente: item.cliente, clienteId: item.clienteId, observaciones: item.observaciones, ...datosPagoDeNota(item), productos: (item.detalles || []).map(mapDetalleToInvoiceProduct) } } });
+                                        handleCloseMenu();
+                                    }} data-testid="hacer-nota-venta" className="w-full flex items-center gap-2 px-3 py-2 text-xs text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/30">
+                                        <Icon icon="mdi:clipboard-arrow-right-outline" width={16} height={16} />
+                                        {/* "Hacer…" y no "Convertir a…": el menú da 126px de
+                                            ancho útil para el texto y "Convertir a Nota de venta"
+                                            mide 143px, así que envolvía en dos líneas y el botón
+                                            quedaba de 48px de alto contra los 32px del resto —
+                                            además de verse centrado, porque un <button> centra el
+                                            texto y eso solo se nota cuando hay dos líneas.
+                                            "Hacer Nota de venta" mide 116px y es el mismo verbo
+                                            que "Hacer Boleta", que ya está en este menú. */}
+                                        <span>Hacer Nota de venta</span>
+                                    </button>
+                                </>
+                            )}
                             {/* Convertir a comprobante formal. Vale para la Nota de Venta y para
                                 la Nota de Pedido: ambas son ventas informales que después se
                                 formalizan. El backend acepta cualquier informal como origen y
@@ -1414,6 +1439,7 @@ const ComprobantesInformales = () => {
                                 convertido: emitir un segundo formal duplicaría la venta. */}
                             {['NV', 'NP'].includes(String(item?.tipoDoc))
                                 && row.estadoEnvioSunat !== 'ANULADO'
+                                && !soloEmiteNotasDePedido(auth as any)
                                 && !item?.convertidoA && (
                                 <>
                                     <div className="border-t border-slate-100 dark:border-slate-800 my-1" />
@@ -1440,6 +1466,7 @@ const ComprobantesInformales = () => {
                                 pasar las líneas pendientes. */}
                             {['NV', 'NP'].includes(String(item?.tipoDoc))
                                 && row.estadoEnvioSunat !== 'ANULADO'
+                                && !soloEmiteNotasDePedido(auth as any)
                                 && item?.convertidoA && item?.porConvertir && (() => {
                                 const saldoNota = notaPorSaldo(item);
                                 const ir = (defaultType: 'FACTURA' | 'BOLETA') => {

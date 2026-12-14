@@ -194,3 +194,42 @@ describe('anular una evidencia', () => {
         expect(onCambio).toHaveBeenCalledWith([]);
     });
 });
+
+describe('fotos antes del despacho (etapa DESPACHO)', () => {
+    it('se suben con su etapa y nunca piden marcar entregado', async () => {
+        const { container } = montar({ etapa: 'DESPACHO', yaEntregado: false });
+        expect(screen.getByText(/fotos antes del despacho/i)).toBeInTheDocument();
+        // El paquete todavía no salió: no hay casilla de "entregado".
+        expect(screen.queryByRole('checkbox')).toBeNull();
+
+        fireEvent.change(inputDeFotos(container), { target: { files: [foto()] } });
+        await waitFor(() => expect(postMock).toHaveBeenCalled());
+        const [url, body] = postMock.mock.calls[0] as unknown as [string, FormData];
+        expect(url).toBe('/envio-despacho/comprobante/99/evidencias');
+        expect(body.get('etapa')).toBe('DESPACHO');
+        expect(body.get('marcarEntregado')).toBeNull();
+    });
+
+    it('se puede adjuntar de la galería: no fuerza la cámara', () => {
+        const { container } = montar({ etapa: 'DESPACHO' });
+        expect(inputDeFotos(container).getAttribute('capture')).toBeNull();
+    });
+
+    it('la prueba de entrega no manda etapa: el servidor la guarda como siempre', async () => {
+        const { container } = montar();
+        fireEvent.change(inputDeFotos(container), { target: { files: [foto()] } });
+        await waitFor(() => expect(postMock).toHaveBeenCalled());
+        expect((postMock.mock.calls[0][1] as unknown as FormData).get('etapa')).toBeNull();
+    });
+
+    it('cada bloque se queda solo con las fotos de su etapa', async () => {
+        const deDespacho = { ...evidencia(1), etapa: 'DESPACHO' };
+        const deEntrega = { ...evidencia(2), etapa: 'ENTREGA' };
+        postMock.mockResolvedValueOnce({
+            data: { data: { registradas: 1, evidencias: [deDespacho, deEntrega] } },
+        } as never);
+        const { container, props } = montar({ etapa: 'DESPACHO' });
+        fireEvent.change(inputDeFotos(container), { target: { files: [foto()] } });
+        await waitFor(() => expect(props.onCambio).toHaveBeenCalledWith([deDespacho]));
+    });
+});

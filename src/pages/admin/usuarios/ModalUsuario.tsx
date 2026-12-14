@@ -9,6 +9,8 @@ import useAlertStore from '@/zustand/alert';
 import { useSedesStore } from '@/zustand/sedes';
 import { useAuthStore } from '@/zustand/auth';
 import { alternarModulo, desdeAccesoCompleto } from '@/utils/permisosModulos';
+import { listarMotorizados } from '@/pages/admin/reparto/repartoApi';
+import type { MotorizadoOpcion } from '@/pages/admin/reparto/repartoModelo';
 
 interface Props {
   isOpen: boolean;
@@ -67,6 +69,9 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
     soloNotasPedido: false,
     inventarioSoloLectura: false,
     bloquearEstadoDespacho: false,
+    datosCourierProtegidos: false,
+    jefeReparto: false,
+    repartidorId: null,
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -80,6 +85,19 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
       getAllModulos(false, productoEmpresa);
     }
   }, [isOpen, listarSedes, getAllModulos, productoEmpresa]);
+
+  // Reparto propio: motorizados para vincular con el usuario. Solo el
+  // administrador puede cambiarlo, así que solo él los pide.
+  const [motorizados, setMotorizados] = useState<MotorizadoOpcion[]>([]);
+  useEffect(() => {
+    if (!isOpen || !actorEsAdmin) return;
+    let vigente = true;
+    listarMotorizados()
+      .then((lista) => { if (vigente) setMotorizados(Array.isArray(lista) ? lista : []); })
+      // Sin la lista el resto del formulario sigue funcionando.
+      .catch(() => { if (vigente) setMotorizados([]); });
+    return () => { vigente = false; };
+  }, [isOpen, actorEsAdmin]);
 
   useEffect(() => {
     if (user && isEdit) {
@@ -112,6 +130,9 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
         soloNotasPedido: (user as any).soloNotasPedido ?? false,
         inventarioSoloLectura: (user as any).inventarioSoloLectura ?? false,
         bloquearEstadoDespacho: (user as any).bloquearEstadoDespacho ?? false,
+        datosCourierProtegidos: (user as any).datosCourierProtegidos ?? false,
+        jefeReparto: user.jefeReparto ?? false,
+        repartidorId: user.repartidorId ?? null,
       });
     } else {
       setFormData({
@@ -139,6 +160,9 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
         soloNotasPedido: false,
         inventarioSoloLectura: false,
         bloquearEstadoDespacho: false,
+        datosCourierProtegidos: false,
+        jefeReparto: false,
+        repartidorId: null,
       });
     }
     setErrors({});
@@ -222,6 +246,7 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
     { key: 'soloNotasPedido', icon: 'solar:clipboard-list-bold-duotone', label: 'Solo notas de pedido', descripcion: 'En el punto de venta solo podrá emitir notas de pedido. La boleta o factura la emite el administrador al convertir el pedido.', soloAdmin: true },
     { key: 'inventarioSoloLectura', icon: 'solar:eye-bold-duotone', label: 'Inventario solo lectura', descripcion: 'Verá el inventario y el stock, pero no podrá hacer ajustes, traslados, entradas/salidas ni cambiar el stock de un producto.', soloAdmin: true },
     { key: 'bloquearEstadoDespacho', icon: 'solar:delivery-bold-duotone', label: 'No cambia el estado del despacho', descripcion: 'Verá el estado del envío (Preparando, En camino, Entregado…) pero no podrá cambiarlo ni marcarlo como entregado o devuelto. Lo cambia el administrador.', soloAdmin: true },
+    { key: 'datosCourierProtegidos', icon: 'solar:lock-keyhole-bold-duotone', label: 'Datos de Shalom protegidos', descripcion: 'No verá la clave de retiro y no podrá cambiar el número de orden, el código de orden ni el tipo de paquete de un envío.', soloAdmin: true },
     { key: 'puedeAnularComprobantes', icon: 'solar:shield-check-bold-duotone', label: 'Permitir anular/eliminar comprobantes', descripcion: 'Por defecto solo el administrador puede anular o eliminar una venta/nota de venta. Activa esto para que este usuario también pueda.', soloAdmin: true },
     { key: 'soloImagenesProductos', icon: 'solar:gallery-edit-bold-duotone', label: 'Solo gestionar fotos de productos', descripcion: 'Solo entrará a la lista de productos, sin precios ni costos, y al editar solo verá las fotos: subir, cambiar u ordenar. No podrá tocar datos ni entrar a ningún otro módulo.', soloAdmin: true },
   ];
@@ -277,7 +302,8 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
     if (formData.celular?.trim() && !/^\d{9}$/.test(formData.celular)) newErrors.celular = 'El celular debe tener 9 dígitos';
     if (!isEdit && !formData.password) newErrors.password = 'La contraseña es obligatoria';
     else if (formData.password && formData.password.length < 6) newErrors.password = 'La contraseña debe tener al menos 6 caracteres';
-    if (formData.permisos.length === 0 && !formData.soloImagenesProductos) newErrors.permisos = 'Debe asignar al menos un permiso';
+    // El motorizado y el jefe de reparto no necesitan módulos: tienen su propio panel.
+    if (formData.permisos.length === 0 && !formData.soloImagenesProductos && !formData.repartidorId && !formData.jefeReparto) newErrors.permisos = 'Debe asignar al menos un permiso';
     if (!formData.sedeIds || formData.sedeIds.length === 0) newErrors.sedeIds = 'Debe asignar al menos una sede';
 
     setErrors(newErrors);
@@ -293,6 +319,8 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
       if (isEdit && user) {
         const updateData: Partial<IFormUsuario> = { ...formData };
         if (!formData.password) delete updateData.password;
+        // Jefe de reparto / motorizado: solo los cambia el administrador.
+        if (!actorEsAdmin) { delete updateData.jefeReparto; delete updateData.repartidorId; }
         // Módulos que este usuario no decide: no se mandan (el servidor los rechazaría).
         if (modulosBloqueados) { delete updateData.permisos; delete updateData.subModuloIds; }
         if (updateData.comisionGlobal === '' as any || updateData.comisionGlobal === undefined) {
@@ -313,6 +341,7 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
         await updateUser(user.id, updateData);
       } else {
         const createData: IFormUsuario = { ...formData };
+        if (!actorEsAdmin) { delete createData.jefeReparto; delete createData.repartidorId; }
         if (createData.comisionGlobal === '' as any || createData.comisionGlobal === undefined) {
           createData.comisionGlobal = undefined;
         } else {
@@ -561,6 +590,76 @@ const ModalUsuario: React.FC<Props> = ({ isOpen, onClose, user, isEdit }) => {
             })}
           </div>
         </div>
+
+        {/* Reparto propio: jefe de reparto y motorizado (solo el administrador) */}
+        {actorEsAdmin && (
+          <div data-testid="usuario-reparto">
+            <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+              <Icon icon="solar:scooter-bold-duotone" width={20} height={20} className="text-amber-500" />
+              Reparto propio
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              <label
+                className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition-all ${
+                  formData.jefeReparto
+                    ? 'border-amber-400 bg-amber-50 dark:bg-amber-900/20'
+                    : 'border-gray-100 dark:border-slate-800 bg-white dark:bg-[#0A0D14] hover:border-amber-200 dark:hover:border-amber-800'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  data-testid="usuario-jefe-reparto"
+                  checked={!!formData.jefeReparto}
+                  onChange={(e) => setFormData(prev => ({ ...prev, jefeReparto: e.target.checked }))}
+                  className="w-5 h-5 mt-0.5 rounded-md border-gray-300 text-amber-500 focus:ring-amber-500"
+                />
+                <div className="flex-1 min-w-0">
+                  <span className="font-medium text-sm text-gray-900 dark:text-white">Jefe de reparto</span>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                    Ve el panel de reparto: asigna los pedidos a los motorizados y confirma lo que cobraron.
+                  </p>
+                </div>
+              </label>
+              <div className="p-3 rounded-xl border-2 border-gray-100 dark:border-slate-800 bg-white dark:bg-[#0A0D14]">
+                <label htmlFor="usuario-repartidor" className="font-medium text-sm text-gray-900 dark:text-white">
+                  Motorizado: vincular con repartidor
+                </label>
+                <select
+                  id="usuario-repartidor"
+                  data-testid="usuario-repartidor"
+                  value={formData.repartidorId ?? ''}
+                  onChange={(e) => setFormData(prev => ({ ...prev, repartidorId: e.target.value ? Number(e.target.value) : null }))}
+                  className="mt-1.5 w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+                >
+                  <option value="">Ninguno</option>
+                  {/* Si la lista no cargó, el vinculado actual igual se conserva. */}
+                  {formData.repartidorId != null && !motorizados.some(m => m.id === formData.repartidorId) && (
+                    <option value={formData.repartidorId}>Repartidor vinculado</option>
+                  )}
+                  {motorizados.map((m) => {
+                    const deOtro = !!m.usuario && m.usuario.id !== user?.id;
+                    return (
+                      <option key={m.id} value={m.id} disabled={deOtro}>
+                        {m.nombre}{m.activo === false ? ' (inactivo)' : ''}{deOtro ? ` — ya vinculado a ${m.usuario?.nombre}` : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+                {formData.repartidorId != null ? (
+                  <p className="text-xs text-amber-700 dark:text-amber-400 mt-1.5 font-medium" data-testid="usuario-repartidor-nota">
+                    {formData.jefeReparto
+                      ? 'Verá el panel de reparto y también sus propias entregas.'
+                      : 'Este usuario solo verá sus entregas.'}
+                  </p>
+                ) : (
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5">
+                    Los repartidores se crean en Usuarios → Repartidores.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Permisos de Módulos */}
         <div>

@@ -21,6 +21,9 @@ export interface DatosRotulo {
     /** LOCAL = reparto en Lima (dirección); AGENCIA = Shalom/Olva (agencia de destino). */
     destino?: 'LOCAL' | 'AGENCIA';
     distrito?: string;
+    /** Entrega a domicilio: provincia y cómo llegar ("Frente al parque…"). */
+    provincia?: string;
+    referenciaDireccion?: string;
     /** Solo en LOCAL: lo que el courier debe cobrar. null en agencia. */
     porCobrar?: number | null;
     productos?: { descripcion: string; cantidad: number }[];

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { code128B } from '@/utils/code128';
-import { cantidadTexto, conFondo, documentoReal, fechaCorta, lineas, logoSrc, soles } from './RotuloEnvio100x150';
+import { cantidadTexto, conFondo, documentoReal, fechaCorta, lineas, logoSrc, soles, zonaDelRotulo } from './RotuloEnvio100x150';
 import type { DatosRotulo } from './RotuloTicket';
 
 /**
@@ -108,7 +108,11 @@ export default function RotuloTicketEnvio({ d, courier, logo, saltoDePagina }: {
                 <div data-testid="rotulo-ticket-envio-destino" style={{ fontSize: tamanoDestino(lugar), fontWeight: 800, lineHeight: 1.1, marginTop: '0.3mm', overflowWrap: 'anywhere' }}>{lugar}</div>
                 {enAgencia
                     ? d.ubicacion && <div style={{ fontSize: '2.8mm', fontWeight: 700, marginTop: '0.4mm' }}>{d.ubicacion}</div>
-                    : d.distrito && <div style={{ fontSize: '3.4mm', fontWeight: 800, marginTop: '0.4mm', textTransform: 'uppercase' }}>{d.distrito}</div>}
+                    : zonaDelRotulo(d) && <div style={{ fontSize: '3.4mm', fontWeight: 800, marginTop: '0.4mm', textTransform: 'uppercase' }}>{zonaDelRotulo(d)}</div>}
+                {/* Cómo llegar: tres líneas como mucho (el ticket crece, pero no sin fin). */}
+                {!enAgencia && d.referenciaDireccion && (
+                    <div data-testid="rotulo-ticket-envio-como-llegar" style={{ fontSize: '2.9mm', fontWeight: 700, lineHeight: 1.15, marginTop: '0.5mm', ...lineas(3) }}>REF.: {d.referenciaDireccion}</div>
+                )}
 
                 {enAgencia && (d.nroOrden || d.claveEnvio) && (
                     <div style={{ display: 'flex', gap: '1.5mm', marginTop: '1.2mm' }} data-testid="rotulo-ticket-envio-orden">

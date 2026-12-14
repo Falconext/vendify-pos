@@ -4,6 +4,8 @@ import moment from 'moment';
 import apiClient from '@/utils/apiClient';
 import { EvidenciaEntrega, type Evidencia } from './EvidenciaEntrega';
 import { enlaceAlCliente, mensajeAlCliente } from './mensajeTrazabilidad';
+import { CompartirFotosDespacho } from './CompartirFotosDespacho';
+import { esFotoDeDespacho } from './mensajeFotosDespacho';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -19,9 +21,11 @@ interface DespachoDetalle {
     estado: string;
     historial: HistorialEntry[];
     transportista?: string | null;
+    agenciaTransporte?: string | null;
     tipoEnvio?: string | null;
     agenciaDestino?: string | null;
     celularDest?: string | null;
+    nombreDestinatario?: string | null;
     codigoGuia?: string | null;
     shalomFleteCotizado?: number | null;
     claveEnvio?: string | null;
@@ -87,7 +91,24 @@ export function ModalTrazabilidad({ comprobanteId, referencia, cliente, onClose 
 
     useEffect(() => { void cargar(); }, [cargar]);
 
-    const evidencias: Evidencia[] = despacho?.evidencias ?? [];
+    // Las fotos vienen juntas y la ficha las separa: las del paquete antes de
+    // salir (DESPACHO) y la prueba de entrega (todo lo demás).
+    const todas: Evidencia[] = despacho?.evidencias ?? [];
+    const fotosDespacho = todas.filter(esFotoDeDespacho);
+    const evidencias = todas.filter((e) => !esFotoDeDespacho(e));
+    /** Cambia las fotos de un bloque sin tocar las del otro. */
+    const cambiarFotos = (deDespacho: boolean, lista: Evidencia[]) =>
+        setDespacho((d) =>
+            d
+                ? {
+                    ...d,
+                    evidencias: [
+                        ...(d.evidencias ?? []).filter((e) => esFotoDeDespacho(e) !== deDespacho),
+                        ...lista,
+                    ],
+                }
+                : d,
+        );
 
     const historial: HistorialEntry[] = Array.isArray(despacho?.historial) ? [...despacho.historial].reverse() : [];
     const cfg = getEstadoCfg(despacho?.estado ?? '');
@@ -179,7 +200,7 @@ export function ModalTrazabilidad({ comprobanteId, referencia, cliente, onClose 
                                     <DataChip icon="solar:delivery-bold-duotone" label="Courier" value={COURIER_LABEL[despacho.transportista] ?? despacho.transportista} />
                                 )}
                                 {despacho.tipoEnvio && (
-                                    <DataChip icon="solar:map-point-bold-duotone" label="Tipo de envío" value={despacho.tipoEnvio === 'AGENCIA' ? 'Para agencia' : 'A domicilio'} />
+                                    <DataChip icon="solar:map-point-bold-duotone" label="Tipo de envío" value={despacho.tipoEnvio === 'AGENCIA' ? 'Recojo en agencia' : 'Entrega a domicilio'} />
                                 )}
                                 {despacho.agenciaDestino && (
                                     <DataChip icon="solar:buildings-2-bold-duotone" label="Destino" value={despacho.agenciaDestino} />
@@ -214,16 +235,40 @@ export function ModalTrazabilidad({ comprobanteId, referencia, cliente, onClose 
                                 </div>
                             )}
 
+                            {/* ── Fotos antes del despacho: en cualquier estado y con cualquier courier ── */}
+                            <div className="p-4 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30">
+                                <EvidenciaEntrega
+                                    etapa="DESPACHO"
+                                    comprobanteId={comprobanteId}
+                                    evidencias={fotosDespacho}
+                                    yaEntregado={despacho.estado === 'ENTREGADO'}
+                                    onCambio={(lista) => cambiarFotos(true, lista)}
+                                >
+                                    <CompartirFotosDespacho
+                                        comprobanteId={comprobanteId}
+                                        celular={despacho.celularDest}
+                                        datos={{
+                                            documento: referencia,
+                                            cliente: despacho.nombreDestinatario || cliente,
+                                            transportista: despacho.transportista,
+                                            agenciaTransporte: despacho.agenciaTransporte,
+                                            urls: fotosDespacho.map((f) => f.url),
+                                        }}
+                                        onEnviado={() => { void cargar(); }}
+                                    />
+                                </EvidenciaEntrega>
+                            </div>
+
                             {/* ── Evidencia de entrega ── */}
-                            <EvidenciaEntrega
-                                comprobanteId={comprobanteId}
-                                evidencias={evidencias}
-                                yaEntregado={despacho.estado === 'ENTREGADO'}
-                                onCambio={(lista) =>
-                                    setDespacho((d) => (d ? { ...d, evidencias: lista } : d))
-                                }
-                                onEntregado={() => { void cargar(); }}
-                            />
+                            <div className="p-4 rounded-2xl border border-slate-100 dark:border-slate-800">
+                                <EvidenciaEntrega
+                                    comprobanteId={comprobanteId}
+                                    evidencias={evidencias}
+                                    yaEntregado={despacho.estado === 'ENTREGADO'}
+                                    onCambio={(lista) => cambiarFotos(false, lista)}
+                                    onEntregado={() => { void cargar(); }}
+                                />
+                            </div>
 
                             {/* ── Timeline historial ── */}
                             <div>

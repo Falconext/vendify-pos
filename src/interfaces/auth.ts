@@ -41,6 +41,12 @@ export interface IUser {
     puedeAnularComprobantes?: boolean
     /** Solo gestiona fotos de productos. */
     soloImagenesProductos?: boolean
+    // Reparto propio (ver utils/rolReparto.ts).
+    /** Ve el panel del jefe de reparto y asigna pedidos. */
+    jefeReparto?: boolean
+    /** Vinculado a un repartidor: es motorizado y solo ve sus entregas. */
+    repartidorId?: number | null
+    repartidor?: { id: number; nombre: string } | null
     /** No da descuentos por línea ni globales. */
     bloquearDescuentos?: boolean
     // Restricciones de asesor (ver utils/asesorComercial.ts).

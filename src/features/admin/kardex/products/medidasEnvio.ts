@@ -1,0 +1,38 @@
+/**
+ * Datos para envío del producto (PUNTO FERRETERO 28-11): peso en gramos y
+ * alto, ancho y largo en cm. Con ellos el paquete se arma solo al coordinar el
+ * envío por Shalom, sin que el asesor los escriba.
+ */
+export const CAMPOS_ENVIO = ['pesoGramos', 'altoCm', 'anchoCm', 'largoCm'] as const;
+export type CampoEnvio = (typeof CAMPOS_ENVIO)[number];
+
+/**
+ * Del producto que devuelve el backend al formulario. El backend los manda
+ * como texto ("1500.00"); un campo que no viene (listados que no lo traen) se
+ * deja fuera para no pisar lo que el formulario ya tiene.
+ */
+export function medidasEnvioDeProducto(producto: any): Partial<Record<CampoEnvio, number | ''>> {
+    const medidas: Partial<Record<CampoEnvio, number | ''>> = {};
+    for (const campo of CAMPOS_ENVIO) {
+        const v = producto?.[campo];
+        if (v === undefined) continue;
+        const n = Number(v);
+        medidas[campo] = v !== null && v !== '' && Number.isFinite(n) && n > 0 ? n : '';
+    }
+    return medidas;
+}
+
+/**
+ * Del formulario al guardado: vacío o 0 → null (borra el dato), un número
+ * positivo se manda, y lo que el formulario nunca cargó (undefined) no viaja.
+ */
+export function medidasEnvioParaGuardar(form: any): Partial<Record<CampoEnvio, number | null>> {
+    const medidas: Partial<Record<CampoEnvio, number | null>> = {};
+    for (const campo of CAMPOS_ENVIO) {
+        const v = form?.[campo];
+        if (v === undefined) continue;
+        const n = Number(v);
+        medidas[campo] = v !== null && v !== '' && Number.isFinite(n) && n > 0 ? n : null;
+    }
+    return medidas;
+}

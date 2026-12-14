@@ -61,6 +61,11 @@ export interface IUsuario {
   soloImagenesProductos?: boolean;
   soloNotasPedido?: boolean;
   inventarioSoloLectura?: boolean;
+  datosCourierProtegidos?: boolean;
+  /** Reparto propio: ve el panel del jefe y asigna pedidos. */
+  jefeReparto?: boolean;
+  /** Reparto propio: repartidor vinculado (el usuario es motorizado). null = ninguno. */
+  repartidorId?: number | null;
   bloquearEstadoDespacho?: boolean;
 }
 
@@ -90,6 +95,11 @@ export interface IFormUsuario {
   soloImagenesProductos?: boolean;
   soloNotasPedido?: boolean;
   inventarioSoloLectura?: boolean;
+  datosCourierProtegidos?: boolean;
+  /** Reparto propio: ve el panel del jefe y asigna pedidos. */
+  jefeReparto?: boolean;
+  /** Reparto propio: repartidor vinculado (el usuario es motorizado). null = ninguno. */
+  repartidorId?: number | null;
   bloquearEstadoDespacho?: boolean;
 }
 

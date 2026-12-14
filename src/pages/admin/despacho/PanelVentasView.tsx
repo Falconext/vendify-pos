@@ -25,6 +25,7 @@ import RotuloPrint from './RotuloPrint';
 import ModalRotuloMarca from './ModalRotuloMarca';
 import RotulosLotePrint, { type RotuloLoteItem } from './RotulosLotePrint';
 import { useAuthStore } from '@/zustand/auth';
+import { esJefeReparto, RUTA_PANEL_REPARTO } from '@/utils/rolReparto';
 import {
     ROTULO_FORMATOS,
     guardarRotuloFormato,
@@ -49,11 +50,15 @@ import ModalEnviarWhatsApp from '@/pages/admin/facturacion/ModalEnviarWhatsApp';
 import ModalRegistrarPago from '@/pages/admin/facturacion/ModalRegistrarPago';
 import ModalHistorialPagos from '@/pages/admin/facturacion/ModalHistorialPagos';
 import ClaveRetiroCelda from './ClaveRetiroCelda';
+import { esDatosCourierProtegidos } from '@/utils/datosCourierProtegidos';
 import { ocultaCodigosCourier } from '@/utils/asesorComercial';
 import { AVISO_ESTADO_DESPACHO_BLOQUEADO, useEstadoDespachoBloqueado } from '@/utils/estadoDespachoBloqueado';
 import ModalDetalleCuenta from '@/pages/admin/facturacion/ModalDetalleCuenta';
 import TableActionMenu from '@/components/TableActionMenu';
+import { datosPagoDeNota } from '@/features/admin/facturacion/utils/datosPagoDeNota';
+import { puedeHacerNotaDeVenta, soloEmiteNotasDePedido } from '@/features/admin/facturacion/utils/puedeHacerNotaDeVenta';
 import { etiquetaMedioPago, lineasPagoMixto } from '@/utils/pagoMixto';
+import { DestinoEnvio } from './DestinoEnvio';
 import AutoScrollTable from '@/components/Autoscrolltable';
 import ModalConfirm from '@/components/ModalConfirm';
 import { TEXTO_CONFIRMAR_LLEGADA } from './llegadaAgencia';
@@ -260,8 +265,10 @@ function EstadoDespachoSelector({ item, onChange, bloqueado = false }: {
     if (item.estadoDespacho === 'NO_APLICA') {
         return <Pill label="—" cls={DESPACHO_CLS.NO_APLICA} />;
     }
+    const fotos = Number(item.fotosDespacho ?? 0);
     return (
-        bloqueado ? (
+        <span className="inline-flex items-center gap-1">
+        {bloqueado ? (
             <span
                 data-testid="estado-despacho-solo-lectura"
                 title={AVISO_ESTADO_DESPACHO_BLOQUEADO}
@@ -280,7 +287,18 @@ function EstadoDespachoSelector({ item, onChange, bloqueado = false }: {
                 <option key={e.value} value={e.value}>{e.label}</option>
             ))}
         </select>
-        )
+        )}
+            {/* Tiene fotos antes del despacho: se ven en Trazabilidad. */}
+            {fotos > 0 && (
+                <span
+                    title={`${fotos} foto${fotos === 1 ? '' : 's'} antes del despacho (ver en Trazabilidad)`}
+                    className="inline-flex items-center gap-0.5 text-[10px] font-bold text-indigo-600 dark:text-indigo-400"
+                >
+                    <Icon icon="solar:camera-bold-duotone" width={13} />
+                    {fotos}
+                </span>
+            )}
+        </span>
     );
 }
 
@@ -376,7 +394,17 @@ export default function PanelVentasView() {
     // columna para ese usuario.
     const authCourier = useAuthStore((st) => st.auth);
     const sinClaveCourier = ocultaCodigosCourier(authCourier as any);
-    const col = (key: string) => !(key === 'clave' && sinClaveCourier) && visibleCols[key] !== false;
+    // Usuarios → "Datos de Shalom protegidos": tampoco ve la clave de retiro
+    // (el servidor no se la manda).
+    const datosProtegidos = esDatosCourierProtegidos(authCourier);
+    const col = (key: string) => !(key === 'clave' && (sinClaveCourier || datosProtegidos)) && visibleCols[key] !== false;
+    // Reparto propio: acceso al panel del jefe si la empresa ya lo usa o el usuario es jefe.
+    const authPanel = authCourier;
+    const verPanelReparto = esJefeReparto(authPanel) && (
+        !!(authPanel as any)?.jefeReparto
+        || Number(vm.repartoResumen?.totales?.pedidos ?? 0) > 0
+        || (vm.repartoResumen?.otrasFechas?.length ?? 0) > 0
+    );
     const toggleCol = (key: string) => {
         setVisibleCols((prev) => {
             const next = { ...prev, [key]: prev[key] === false };
@@ -557,6 +585,13 @@ export default function PanelVentasView() {
         !item.esConvertida &&
         item.estadoPago === 'PAGADO';
 
+    // Nota de pedido → Nota de venta: administración convierte el pedido del
+    // asesor y ahí baja el stock. Mismo criterio que la lista de notas.
+    const puedeHacerNotaVenta = (item: VentaPanelItem) =>
+        item.comprobanteId !== null &&
+        item.tipo === 'NOTA_PEDIDO' &&
+        puedeHacerNotaDeVenta({ tipoDoc: 'NP', convertidoA: item.esConvertida ? 'x' : null }, undefined, authPanel as any);
+
     // Guarda: ¿se puede documentar este pedido de tienda?
     const puedeDocumentarPedidoTienda = (item: VentaPanelItem) =>
         item.tipo === 'PEDIDO_TIENDA' &&
@@ -584,6 +619,31 @@ export default function PanelVentasView() {
             });
         } catch {
             alert('No se pudo cargar el comprobante para convertirlo', 'error');
+        }
+    }, [navigate, alert]);
+
+    const hacerNotaDeVenta = useCallback(async (item: VentaPanelItem) => {
+        if (!item.comprobanteId) return;
+        try {
+            const { data } = await apiClient.get<any>(`/comprobante/${item.comprobanteId}`);
+            const comp = data?.data ?? data;
+            navigate('/administrador/facturacion/nuevo', {
+                state: {
+                    defaultType: 'NV',
+                    fromNotaDeVenta: true,
+                    notaDeVentaData: {
+                        origenComprobanteId: item.comprobanteId,
+                        origenReferencia: `${comp?.serie}-${String(comp?.correlativo ?? '').padStart(8, '0')}`,
+                        cliente: comp?.cliente || null,
+                        clienteId: comp?.clienteId,
+                        observaciones: comp?.observaciones,
+                        ...datosPagoDeNota(comp),
+                        productos: (comp?.detalles || []).map(mapDetalleToInvoiceProduct),
+                    },
+                },
+            });
+        } catch {
+            alert('No se pudo cargar el pedido para convertirlo', 'error');
         }
     }, [navigate, alert]);
 
@@ -940,6 +1000,20 @@ export default function PanelVentasView() {
                             </div>
                         )}
                     </div>
+                    {/* Reparto propio: acceso al panel del jefe (asignar motorizados, confirmar cobros).
+                        Solo si la empresa ya usa reparto propio o el usuario es jefe de reparto. */}
+                    {verPanelReparto && (
+                        <button
+                            type="button"
+                            onClick={() => navigate(RUTA_PANEL_REPARTO)}
+                            title="Asignar pedidos a los motorizados y confirmar lo que cobraron"
+                            data-testid="btn-reparto-propio"
+                            className="flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 whitespace-nowrap dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                        >
+                            <Icon icon="solar:scooter-bold-duotone" className="text-base" />
+                            Reparto propio
+                        </button>
+                    )}
                     {/* Formato del rótulo: ticket 80 mm o etiqueta adhesiva 80×50
                         (impresora etiquetera). Es de la caja, no de la empresa. */}
                     <select
@@ -1337,6 +1411,7 @@ export default function PanelVentasView() {
                                     <div className="max-h-72 overflow-y-auto">
                                         {COLUMNAS_CONFIG
                                             .filter((c) => !c.soloAdminPrincipal || vm.esPrincipalAdmin)
+                                            .filter((c) => !(c.key === 'clave' && datosProtegidos))
                                             .map((c) => (
                                                 <label key={c.key} className="flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer">
                                                     <input
@@ -1586,8 +1661,11 @@ export default function PanelVentasView() {
                                                 </td>
                                             )}
                                             {col('agencia') && (
-                                                <td className="px-3 py-2.5 text-xs text-slate-500 dark:text-gray-400 max-w-[120px] truncate" title={item.agenciaDestino}>
-                                                    {item.estadoDespacho !== 'NO_APLICA' ? (item.agenciaDestino ?? '—') : '—'}
+                                                <td className="px-3 py-2.5 text-xs text-slate-500 dark:text-gray-400 max-w-[140px]" title={item.agenciaDestino}>
+                                                    {/* Domicilio o agencia; a domicilio, distrito/provincia y referencia. */}
+                                                    {item.estadoDespacho !== 'NO_APLICA'
+                                                        ? <DestinoEnvio envio={{ ...item, referencia: item.referenciaEnvio }} />
+                                                        : <div className="truncate">—</div>}
                                                 </td>
                                             )}
                                             {col('clave') && (
@@ -1788,7 +1866,8 @@ export default function PanelVentasView() {
                     const canDetalle = Boolean(it.comprobanteId);
                     const canDespacho = Boolean(it.comprobanteId) && it.estadoDespacho !== 'NO_APLICA';
                     const canWa = Boolean(it.comprobanteId);
-                    const canConvertirComp = puedeDocumentarComprobante(it);
+                    const canConvertirComp = puedeDocumentarComprobante(it) && !soloEmiteNotasDePedido(authPanel as any);
+                    const canNotaVenta = puedeHacerNotaVenta(it);
                     const canConvertirPedido = puedeDocumentarPedidoTienda(it);
                     const canCobro = puedeRegistrarCobro(it);
 
@@ -1912,6 +1991,20 @@ export default function PanelVentasView() {
                                             <span>{it.nroOrden ? `Tracking Olva #${it.nroOrden}` : 'Tracking Olva (sin N° de guía)'}</span>
                                         </button>
                                     )}
+                                </>
+                            )}
+
+                            {/* — Nota de pedido → Nota de venta (ahí baja el stock) — */}
+                            {canNotaVenta && (
+                                <>
+                                    <div className="border-t border-gray-100 dark:border-slate-700 my-0.5" />
+                                    <button type="button" data-testid="panel-hacer-nota-venta"
+                                        onClick={() => { hacerNotaDeVenta(it); handleCloseMenu(); }}
+                                        className="w-full flex items-center gap-2 px-3 py-2 text-xs text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 font-medium"
+                                    >
+                                        <Icon icon="mdi:clipboard-arrow-right-outline" width={15} />
+                                        <span>Hacer Nota de venta</span>
+                                    </button>
                                 </>
                             )}
 

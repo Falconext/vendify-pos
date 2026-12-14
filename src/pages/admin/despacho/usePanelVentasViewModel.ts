@@ -50,12 +50,19 @@ export interface VentaPanelItem {
     /** Va en el paquete de otra nota: su envío vive en esa nota (un solo despacho). */
     despachoEnComprobanteId?: number | null;
     envioAgrupadoEn?: string | null;
+    /** Cuántas fotos antes del despacho tiene el envío (cámara en la fila). */
+    fotosDespacho?: number;
     repartidorId: number | null;
     repartidor: string;
     /** Color de la etiqueta del repartidor (#RRGGBB), si la empresa le puso uno. */
     repartidorColor?: string | null;
     tipoEnvio: string;
     agenciaDestino: string;
+    // Entrega a domicilio (ver direccionDomicilio.ts)
+    direccionDestino?: string | null;
+    distrito?: string | null;
+    provincia?: string | null;
+    referenciaEnvio?: string | null;
     /** Clave de retiro del courier: hay que dársela al cliente. */
     claveEnvio?: string | null;
     celularDest: string;

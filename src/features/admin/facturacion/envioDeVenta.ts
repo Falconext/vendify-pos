@@ -37,6 +37,10 @@ export const envioVacio = (empaquetador = '') => ({
     contenidoPaquete: '',
     montoCOD: 0,
     pesoKg: 0,
+    // Medidas del paquete (cm): se calculan de los productos (paqueteSugerido.ts).
+    altoCm: 0,
+    anchoCm: 0,
+    largoCm: 0,
     shalomTipoProducto: undefined as number | undefined,
     shalomAgenciaDestinoId: '',
     // Reparto propio / motorizado
@@ -44,6 +48,10 @@ export const envioVacio = (empaquetador = '') => ({
     distritoUbigeo: '',
     distrito: '',
     coordenadas: '',
+    // Entrega a domicilio
+    provincia: '',
+    departamento: '',
+    referencia: '',
     formaPagoCobro: '',
     revisarProducto: false,
 });
@@ -100,8 +108,17 @@ export const envioAlCambiarCliente = <T extends Partial<EnvioDeVenta>>(
         }
     }
     // Lo que depende de la dirección o del distrito se va con ellos.
-    if (texto(limpio.agenciaDestino) === '') (limpio as any).shalomAgenciaDestinoId = '';
-    if (texto(limpio.distrito) === '') (limpio as any).distritoUbigeo = '';
+    if (texto(limpio.agenciaDestino) === '') {
+        (limpio as any).shalomAgenciaDestinoId = '';
+        // La referencia y el punto en el mapa eran de la casa del cliente anterior.
+        if ('referencia' in limpio) (limpio as any).referencia = '';
+        if ('coordenadas' in limpio) (limpio as any).coordenadas = '';
+    }
+    if (texto(limpio.distrito) === '') {
+        (limpio as any).distritoUbigeo = '';
+        if ('provincia' in limpio) (limpio as any).provincia = '';
+        if ('departamento' in limpio) (limpio as any).departamento = '';
+    }
     if (texto(anterior?.nroDoc) && texto(envio.dniDestinatario) === texto(anterior?.nroDoc)) {
         (limpio as any).dniDestinatario = '';
     }

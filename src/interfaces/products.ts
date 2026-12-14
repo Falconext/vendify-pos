@@ -99,6 +99,11 @@ export type IProduct = {
   codigoBarras?: string
   codigosBarrasExtra?: ICodigoBarraExtra[]
   codProdSunat?: string
+  // Datos para envío: peso (g) y medidas (cm) con los que se arma el paquete.
+  pesoGramos?: number | string | null
+  altoCm?: number | string | null
+  anchoCm?: number | string | null
+  largoCm?: number | string | null
   unidadCompra?: string
   unidadVenta?: string
   factorConversion?: number
@@ -176,6 +181,11 @@ export type IFormProduct = {
   codigoBarras?: string
   codigosBarrasExtra?: ICodigoBarraExtra[]
   codProdSunat?: string
+  // Datos para envío: peso (g) y medidas (cm) con los que se arma el paquete.
+  pesoGramos?: number | string | null
+  altoCm?: number | string | null
+  anchoCm?: number | string | null
+  largoCm?: number | string | null
   unidadCompra?: string
   unidadVenta?: string
   factorConversion?: number

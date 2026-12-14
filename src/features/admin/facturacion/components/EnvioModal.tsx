@@ -16,6 +16,12 @@ import { useExtentionsStore } from "@/zustand/extentions";
 import OtraAgenciaCard, { OTRA_AGENCIA } from "./OtraAgenciaCard";
 import { TIPOS_VENTA_REPARTO, FORMAS_PAGO_COBRO, cobraEnDestinoReparto, esNombreGenericoCliente, filtrarDistritos } from "@/pages/admin/despacho/repartoPropio";
 import { aplicacionEfectiva, avisoDeAplicacion, etiquetaDelMonto, opcionesDeAplicacion } from '../aplicacionMontoEnvio';
+import { AVISO_DATOS_COURIER_PROTEGIDOS, useDatosCourierProtegidos } from '@/utils/datosCourierProtegidos';
+import { itemsDePaquete, usePaqueteSugerido } from '../paqueteSugerido';
+import { PaqueteSugeridoNota } from './PaqueteSugeridoNota';
+import { CamposDomicilio, distritoBorrado, distritoElegido } from '@/pages/admin/despacho/CamposDomicilio';
+import { ETIQUETA_TIPO_ENVIO, TIPOS_ENVIO } from '@/pages/admin/despacho/direccionDomicilio';
+import { useDireccionDeCliente } from '@/pages/admin/despacho/useDireccionDeCliente';
 
 export const COURIERS = [
     { value: 'SHALOM_PRO', label: 'Shalom PRO' },
@@ -91,6 +97,10 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
     const { setEnvioActivo, envioData, setEnvioData } = vm;
     const [errors, setErrors] = useState<EnvioValidationErrors>({});
     const { alert } = useAlertStore();
+    // Usuarios → "Datos de Shalom protegidos": sin clave de retiro; el N° de
+    // orden y el código los pone el courier o el administrador.
+    const datosProtegidos = useDatosCourierProtegidos();
+    const soloLectura = 'bg-slate-50 text-slate-500 dark:bg-slate-900/60';
 
     const set = (field: string, value: any) => {
         setErrors(prev => {
@@ -130,6 +140,15 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
     const selectedCourier = COURIERS.find(c => c.value === envioData.transportista);
     const esShalom = SHALOM_COURIERS.has(envioData.transportista);
     const esOlva = envioData.transportista === OLVA_COURIER;
+    // Peso, medidas y tamaño de Shalom calculados de los productos del carrito:
+    // llenan solo lo que está vacío (paqueteSugerido.ts).
+    const paqueteSugerido = usePaqueteSugerido({
+        activo: esShalom || esOlva,
+        items: itemsDePaquete(vm.productsInvoice),
+        envio: envioData,
+        esShalom,
+        aplicar: campos => setEnvioData((prev: any) => ({ ...prev, ...campos })),
+    });
     const esPropio = envioData.transportista === 'PROPIOS';
     const esOtraAgencia = envioData.transportista === OTRA_AGENCIA;
 
@@ -137,10 +156,12 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
     const { ubigeos, getUbigeos } = useExtentionsStore();
     const [distritoQuery, setDistritoQuery] = useState('');
     const [distritoOpen, setDistritoOpen] = useState(false);
+    // Entrega a domicilio (con cualquier courier): también busca el distrito.
+    const aDomicilio = envioData.tipoEnvio === 'DOMICILIO';
     useEffect(() => {
-        if (esPropio && (!ubigeos || ubigeos.length === 0)) void getUbigeos();
+        if ((esPropio || aDomicilio) && (!ubigeos || ubigeos.length === 0)) void getUbigeos();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [esPropio]);
+    }, [esPropio, aDomicilio]);
     const distritosFiltrados = filtrarDistritos(ubigeos, distritoQuery);
     const cobraEnDestino = cobraEnDestinoReparto(envioData.tipoVentaReparto);
     // Lo que quedará pendiente de pago al emitir: si la venta va a crédito, el
@@ -148,6 +169,16 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
     const saldoVenta = vm.formValues?.medioPago === 'Crédito' ? Number(vm.totalCredito || 0) : 0;
     const nombreCliente = String(vm.selectedClient?.nombre || '');
     const clienteGenerico = esNombreGenericoCliente(nombreCliente);
+    // A domicilio: trae la dirección del último envío del cliente (o la de su
+    // ficha) a los campos vacíos. "Clientes varios" no tiene dirección propia.
+    const direccionCliente = useDireccionDeCliente({
+        clienteId: /^CLIENTES?\s+VARIOS$/i.test(nombreCliente.trim()) ? null : vm.selectedClient?.id,
+        tipoEnvio: envioData.tipoEnvio,
+        deLaFicha: precargaDesdeCliente(vm.selectedClient, {}),
+        setForm: setEnvioData,
+    });
+    const avisoDireccion = direccionCliente.aviso(envioData);
+    const setDomicilio = (cambios: Record<string, any>) => setEnvioData((prev: any) => ({ ...prev, ...cambios }));
     const elegirCourier = (value: string) => {
         set('transportista', value);
         // Otra agencia es para provincia: por defecto el cliente recoge en la agencia.
@@ -284,7 +315,8 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                             {/* Body */}
                             <div className="p-4 bg-red-50/30 dark:bg-red-950/10 space-y-3">
                                 {/* Credenciales */}
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className={`grid gap-3 ${datosProtegidos ? 'grid-cols-1' : 'grid-cols-2'}`}>
+                                    {!datosProtegidos && (
                                     <Field label="Clave de envío">
                                         <input
                                             type="text"
@@ -295,17 +327,22 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                             className={inp}
                                         />
                                     </Field>
+                                    )}
                                     <Field label="Código Shalom">
                                         <input
                                             type="text"
                                             value={envioData.claveOrden}
                                             onChange={e => set('claveOrden', e.target.value)}
+                                            readOnly={datosProtegidos}
                                             placeholder="37N7"
                                             autoComplete="off"
-                                            className={inp}
+                                            className={`${inp} ${datosProtegidos ? soloLectura : ''}`}
                                         />
                                     </Field>
                                 </div>
+                                {datosProtegidos && (
+                                    <p className="text-[11px] leading-4 text-slate-500 dark:text-slate-400" data-testid="aviso-datos-protegidos">{AVISO_DATOS_COURIER_PROTEGIDOS}</p>
+                                )}
 
                                 {/* N° Orden + Tipo paquetería */}
                                 {!ocultarCodigos && <div className="grid grid-cols-2 gap-3">
@@ -314,8 +351,9 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                             type="text"
                                             value={envioData.nroOrden}
                                             onChange={e => set('nroOrden', e.target.value)}
+                                            readOnly={datosProtegidos}
                                             placeholder="Ej: 78560415"
-                                            className={inp}
+                                            className={`${inp} ${datosProtegidos ? soloLectura : ''}`}
                                         />
                                     </Field>
                                     <Field label="Tipo de paquetería">
@@ -340,6 +378,23 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                         />
                                     </Field>
                                 </div>
+
+                                {/* Peso y medidas: salen de "Datos para envío" de los productos; se pueden cambiar. */}
+                                <div className="grid grid-cols-4 gap-3" data-testid="paquete-medidas">
+                                    <Field label="Peso (kg)">
+                                        <input type="number" min={0.1} step={0.1} value={envioData.pesoKg || ''} onChange={e => set('pesoKg', Number(e.target.value) || 0)} placeholder="0" className={inp} data-testid="paquete-peso" />
+                                    </Field>
+                                    <Field label="Largo (cm)">
+                                        <input type="number" min={0} step={0.1} value={envioData.largoCm || ''} onChange={e => set('largoCm', Number(e.target.value) || 0)} placeholder="0" className={inp} />
+                                    </Field>
+                                    <Field label="Ancho (cm)">
+                                        <input type="number" min={0} step={0.1} value={envioData.anchoCm || ''} onChange={e => set('anchoCm', Number(e.target.value) || 0)} placeholder="0" className={inp} />
+                                    </Field>
+                                    <Field label="Alto (cm)">
+                                        <input type="number" min={0} step={0.1} value={envioData.altoCm || ''} onChange={e => set('altoCm', Number(e.target.value) || 0)} placeholder="0" className={inp} />
+                                    </Field>
+                                </div>
+                                <PaqueteSugeridoNota paquete={paqueteSugerido} />
 
                                 {/* Fecha + monto COD */}
                                 <div className={`grid gap-3 ${envioData.transportista === 'SHALOM_COD' ? 'grid-cols-2' : 'grid-cols-1'}`}>
@@ -383,6 +438,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                             error={errors.agenciaTransporte}
                             inputClass={inputClass('agenciaTransporte')}
                             Field={Field}
+                            sinClave={datosProtegidos}
                         />
                     )}
 
@@ -424,13 +480,14 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                 <Field label="Dirección de entrega" required error={errors.agenciaDestino}>
                                     <input type="text" value={envioData.agenciaDestino}
                                         onChange={e => set('agenciaDestino', e.target.value)}
-                                        placeholder="Calle, número, referencia (ej: Av. Perú 123, 2do piso, puerta negra)"
+                                        placeholder={aDomicilio ? 'Calle, número, piso (ej: Av. Perú 123, 2do piso)' : 'Agencia donde se deja el pedido'}
                                         className={inputClass('agenciaDestino')} />
+                                    {avisoDireccion && <p className="mt-1 text-[11px] text-slate-400">{avisoDireccion}</p>}
                                 </Field>
                                 <Field label="Tipo de envío" required error={errors.tipoEnvio}>
                                     <select value={envioData.tipoEnvio} onChange={e => set('tipoEnvio', e.target.value)} className={inputClass('tipoEnvio')}>
-                                        <option value="DOMICILIO">A domicilio</option>
-                                        <option value="AGENCIA">Para agencia</option>
+                                        <option value="DOMICILIO">{ETIQUETA_TIPO_ENVIO.DOMICILIO}</option>
+                                        <option value="AGENCIA">{ETIQUETA_TIPO_ENVIO.AGENCIA}</option>
                                     </select>
                                 </Field>
                             </div>
@@ -448,7 +505,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                         <input type="text"
                                             value={distritoOpen ? distritoQuery : (envioData.distrito || distritoQuery)}
                                             onFocus={() => { setDistritoQuery(envioData.distrito || ''); setDistritoOpen(true); }}
-                                            onChange={e => { setDistritoQuery(e.target.value); setDistritoOpen(true); if (!e.target.value) { set('distrito', ''); set('distritoUbigeo', ''); } }}
+                                            onChange={e => { setDistritoQuery(e.target.value); setDistritoOpen(true); if (!e.target.value) setDomicilio(distritoBorrado); }}
                                             onBlur={() => setTimeout(() => setDistritoOpen(false), 150)}
                                             placeholder="Escribe el distrito (ej: Ate, Comas, Ancón)"
                                             className={inp} />
@@ -458,7 +515,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                                     <li key={u.codigo}>
                                                         <button type="button"
                                                             onMouseDown={e => e.preventDefault()}
-                                                            onClick={() => { set('distrito', u.distrito); set('distritoUbigeo', u.codigo); setDistritoQuery(u.distrito); setDistritoOpen(false); }}
+                                                            onClick={() => { setDomicilio(distritoElegido(u)); setDistritoQuery(u.distrito); setDistritoOpen(false); }}
                                                             className="w-full px-3 py-2 text-left text-sm hover:bg-fuchsia-50 dark:hover:bg-slate-700">
                                                             <span className="font-semibold text-slate-800 dark:text-white">{u.distrito}</span>
                                                             <span className="ml-2 text-[11px] text-slate-400">{u.provincia?.trim()} · {u.departamento}</span>
@@ -475,6 +532,11 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                                         placeholder="-12.0464, -77.0428 (pegar de Google Maps)" className={inp} />
                                 </Field>
                             </div>
+
+                            {/* Provincia y referencia: solo cuando el motorizado va a la casa. */}
+                            {aDomicilio && (
+                                <CamposDomicilio valor={envioData} onChange={setDomicilio} ubigeos={ubigeos} conDistrito={false} />
+                            )}
 
                             <div className={`grid gap-3 ${cobraEnDestino ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
                                 {cobraEnDestino && (
@@ -516,7 +578,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                             Datos de entrega
                         </p>
                        <div className="mt-4 mb-4">
-                       <Field label={envioData.tipoEnvio === 'AGENCIA' ? 'Agencia de destino' : 'Dirección de entrega'} required error={errors.agenciaDestino}>
+                       <Field label={envioData.tipoEnvio === 'AGENCIA' ? 'Agencia de destino' : 'Dirección de entrega (a domicilio)'} required error={errors.agenciaDestino}>
                             {esShalom && envioData.tipoEnvio === 'AGENCIA' ? (
                                 <ShalomAgenciaSelect
                                     value={envioData.agenciaDestino}
@@ -538,19 +600,23 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                             ) : (
                                 <input type="text" value={envioData.agenciaDestino}
                                     onChange={e => set('agenciaDestino', e.target.value)}
-                                    placeholder={envioData.tipoEnvio === 'AGENCIA' ? 'Ej: Olva Cusco Centro' : 'Dirección de entrega'}
+                                    placeholder={envioData.tipoEnvio === 'AGENCIA' ? 'Ej: Olva Cusco Centro' : 'Calle, número, piso (ej: Av. Perú 123, 2do piso)'}
                                     className={inputClass('agenciaDestino')} />
                             )}
+                            {avisoDireccion && <p className="mt-1 text-[11px] text-slate-400">{avisoDireccion}</p>}
                         </Field>
                        </div>
+                       {/* A domicilio: distrito, provincia y referencia. En agencia no van. */}
+                       {aDomicilio && (
+                           <div className="mb-4">
+                               <CamposDomicilio valor={envioData} onChange={setDomicilio} ubigeos={ubigeos} />
+                           </div>
+                       )}
                         <div className="grid grid-cols-2 gap-3">
 
                             <Field label="Tipo de envío" required error={errors.tipoEnvio}>
                                 <div className="flex gap-2 w-full">
-                                    {[
-                                        { value: 'AGENCIA', label: 'Para agencia', icon: 'solar:buildings-2-bold-duotone' },
-                                        { value: 'DOMICILIO', label: 'A domicilio', icon: 'solar:home-2-bold-duotone' },
-                                    ].map(t => (
+                                    {TIPOS_ENVIO.map(t => (
                                         <button key={t.value} type="button" onClick={() => set('tipoEnvio', t.value)}
                                             className={`flex-1 flex flex-col items-center gap-1 py-2 rounded-xl border-2 text-xs font-bold transition-all ${envioData.tipoEnvio === t.value
                                                     ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300'
@@ -605,7 +671,9 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                             {!ocultarCodigos && <Field label="N° Orden courier">
                                 <input type="text" value={envioData.nroOrden}
                                     onChange={e => set('nroOrden', e.target.value)}
-                                    placeholder="Número de orden" className={inp} />
+                                    readOnly={datosProtegidos}
+                                    title={datosProtegidos ? AVISO_DATOS_COURIER_PROTEGIDOS : undefined}
+                                    placeholder="Número de orden" className={`${inp} ${datosProtegidos ? soloLectura : ''}`} />
                             </Field>}
                         </>)}
                     </div>
@@ -731,7 +799,7 @@ export function EnvioModal({ vm, onClose }: { vm: any; onClose: () => void }) {
                             <Icon icon="solar:info-circle-bold-duotone" className="text-indigo-500 text-lg flex-shrink-0" />
                             <p className="text-xs text-indigo-700 dark:text-indigo-300 font-semibold">
                                 {selectedCourier?.label ?? '—'}
-                                {' · '}{envioData.tipoEnvio === 'AGENCIA' ? 'Para agencia' : 'A domicilio'}
+                                {' · '}{envioData.tipoEnvio === 'AGENCIA' ? ETIQUETA_TIPO_ENVIO.AGENCIA : ETIQUETA_TIPO_ENVIO.DOMICILIO}
                                 {envioData.agenciaDestino ? ` · ${envioData.agenciaDestino}` : ''}
                                 {envioData.nroPaquetes > 1 ? ` · ${envioData.nroPaquetes} paquetes` : ''}
                                 {envioData.establecimiento ? ` · ${envioData.establecimiento}` : ''}
