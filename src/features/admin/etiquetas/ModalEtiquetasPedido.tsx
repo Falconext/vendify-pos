@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '@iconify/react';
-import { get } from '@/utils/fetch';
+import { get, put } from '@/utils/fetch';
 import { useAuthStore } from '@/zustand/auth';
 import useAlertStore from '@/zustand/alert';
 import {
   armarEtiquetas,
+  configDesdeEmpresa,
   etiquetaUnidad,
   etiquetasPorHoja,
   guardarConfigEtiquetas,
@@ -12,7 +13,9 @@ import {
   leerConfigEtiquetas,
   MAX_PARTES,
   normalizarPartes,
+  imagenADataUrl,
   repartirCantidad,
+  textoCantidad,
   type ConfigEtiquetas,
 } from './etiquetasPedido';
 
@@ -59,6 +62,24 @@ export default function ModalEtiquetasPedido({ comprobanteId, onClose }: Props) 
     leerConfigEtiquetas(empresa.id, [nombreMarca, telefono].filter(Boolean).join(' · ')),
   );
   const [verAjustes, setVerAjustes] = useState(false);
+  // La hoja guardada en la empresa manda en todos los equipos; sin ella, la
+  // de este navegador.
+  const [sinGuardar, setSinGuardar] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+
+  useEffect(() => {
+    if (!comprobanteId) return;
+    let vigente = true;
+    get('empresa/mia')
+      .then((resp: any) => {
+        const guardada = configDesdeEmpresa(resp?.data?.etiquetasConfig);
+        if (vigente && guardada) setCfg(guardada);
+      })
+      .catch(() => { /* sin la de la empresa sigue la de este equipo */ });
+    return () => {
+      vigente = false;
+    };
+  }, [comprobanteId]);
   const iframeImpresion = useRef<HTMLIFrameElement>(null);
   const contenedorPrevia = useRef<HTMLDivElement>(null);
   const [escala, setEscala] = useState(1);
@@ -103,14 +124,41 @@ export default function ModalEtiquetasPedido({ comprobanteId, onClose }: Props) 
     };
   }, [comprobanteId]);
 
-  const cambiarCfg = (cambio: Partial<ConfigEtiquetas>) =>
+  const cambiarCfg = (cambio: Partial<ConfigEtiquetas>) => {
     setCfg((prev) => {
       const next = { ...prev, ...cambio };
       guardarConfigEtiquetas(empresa.id, next);
       return next;
     });
+    setSinGuardar(true);
+  };
 
-  const etiquetas = useMemo(() => armarEtiquetas(filas.filter((f) => f.incluir)), [filas]);
+  const guardarParaEmpresa = async () => {
+    setGuardando(true);
+    try {
+      await put('empresa/mia', { etiquetasConfig: cfg });
+      setSinGuardar(false);
+      useAlertStore.getState().alert('Diseño de etiquetas guardado para todos los equipos', 'success');
+    } catch (e: any) {
+      useAlertStore.getState().alert(e?.message || 'No se pudo guardar el diseño', 'error');
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const subirFondo = async (archivo?: File) => {
+    if (!archivo) return;
+    try {
+      cambiarCfg({ fondo: await imagenADataUrl(archivo), modo: 'diseno' });
+    } catch (e: any) {
+      useAlertStore.getState().alert(e?.message || 'No se pudo usar la imagen', 'error');
+    }
+  };
+
+  const etiquetas = useMemo(
+    () => armarEtiquetas(filas.filter((f) => f.incluir), cfg),
+    [filas, cfg.pesoEnGramos, cfg.unidadesComoKg],
+  );
   const html = useMemo(
     () => htmlHojaEtiquetas(etiquetas, cfg, { nombre: nombreMarca, logo: logoDeEmpresa(empresa.logo), cliente }),
     [etiquetas, cfg, nombreMarca, empresa.logo, cliente],
@@ -130,13 +178,14 @@ export default function ModalEtiquetasPedido({ comprobanteId, onClose }: Props) 
 
   if (!comprobanteId) return null;
 
-  const numero = (campo: keyof ConfigEtiquetas, label: string, min: number, max: number) => (
+  const numero = (campo: keyof ConfigEtiquetas, label: string, min: number, max: number, step = 1) => (
     <label className="block">
       <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">{label}</span>
       <input
         type="number"
         min={min}
         max={max}
+        step={step}
         value={cfg[campo] as number}
         onChange={(e) => {
           const v = Number(e.target.value);
@@ -175,7 +224,7 @@ export default function ModalEtiquetasPedido({ comprobanteId, onClose }: Props) 
             <div className="space-y-2">
               {filas.map((f, i) => {
                 const partes = repartirCantidad(f.cantidad, f.partes);
-                const unidad = etiquetaUnidad(f.unidad);
+                const unidad = etiquetaUnidad(cfg.unidadesComoKg && ['', 'NIU', 'ZZ'].includes(String(f.unidad || '').toUpperCase()) ? 'KGM' : f.unidad);
                 return (
                   <div key={i} className={`rounded-xl border p-3 ${f.incluir ? 'border-gray-200 dark:border-slate-700' : 'border-dashed border-gray-200 dark:border-slate-800 opacity-60'}`}>
                     <div className="flex items-start gap-2">
@@ -190,7 +239,7 @@ export default function ModalEtiquetasPedido({ comprobanteId, onClose }: Props) 
                         <p className="text-sm font-semibold text-gray-900 dark:text-white truncate" title={f.descripcion}>{f.descripcion}</p>
                         <p className="text-xs text-gray-500 dark:text-gray-400">
                           {f.cantidad} {unidad}
-                          {f.partes > 1 && ` → ${partes.length} etiquetas de ${partes[0]}${partes.some((p) => p !== partes[0]) ? '…' : ''} ${unidad}`}
+                          {f.partes > 1 && ` → ${partes.length} etiquetas de ${textoCantidad(partes[0], f.unidad, cfg)}${partes.some((p) => p !== partes[0]) ? '…' : ''}`}
                         </p>
                       </div>
                       <label className="w-24 shrink-0">
@@ -226,29 +275,54 @@ export default function ModalEtiquetasPedido({ comprobanteId, onClose }: Props) 
 
             {verAjustes && (
               <div className="mt-3 space-y-3">
-                <div className="grid grid-cols-2 gap-2">
-                  {(['completo', 'soloTexto'] as const).map((m) => (
+                <div className="grid grid-cols-3 gap-2">
+                  {(['completo', 'diseno', 'soloTexto'] as const).map((m) => (
                     <button
                       key={m}
                       type="button"
                       onClick={() => cambiarCfg({ modo: m })}
                       className={`rounded-xl border px-3 py-2 text-left text-xs ${cfg.modo === m ? 'border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-300' : 'border-gray-200 dark:border-slate-700 text-gray-600 dark:text-gray-300'}`}
                     >
-                      <span className="block font-semibold">{m === 'completo' ? 'Diseño completo' : 'Solo texto'}</span>
-                      {m === 'completo' ? 'Logo, bordes de corte y pie a color.' : 'Para hojas que ya traen tu diseño impreso.'}
+                      <span className="block font-semibold">{m === 'completo' ? 'Diseño Krezka' : m === 'diseno' ? 'Mi diseño' : 'Solo texto'}</span>
+                      {m === 'completo' ? 'Logo, bordes de corte y pie a color.' : m === 'diseno' ? 'Tu imagen de fondo, a color.' : 'Para hojas que ya traen tu diseño impreso.'}
                     </button>
                   ))}
                 </div>
+                {cfg.modo === 'diseno' && (
+                  <div className="rounded-xl border border-dashed border-gray-300 dark:border-slate-700 p-3 space-y-2">
+                    {cfg.fondo ? (
+                      <img src={cfg.fondo} alt="Diseño de la etiqueta" className="w-full max-h-32 object-contain rounded-lg bg-white" />
+                    ) : (
+                      <p className="text-xs text-gray-500 dark:text-gray-400">Sube la imagen de UNA etiqueta (logo, pie, colores). Se repite en cada etiqueta de la hoja.</p>
+                    )}
+                    <div className="flex gap-2">
+                      <label className="flex-1 cursor-pointer rounded-lg bg-blue-50 dark:bg-blue-900/20 px-3 py-1.5 text-center text-xs font-semibold text-blue-700 dark:text-blue-300">
+                        {cfg.fondo ? 'Cambiar imagen' : 'Subir imagen'}
+                        <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { void subirFondo(e.target.files?.[0]); e.target.value = ''; }} />
+                      </label>
+                      {cfg.fondo && (
+                        <button type="button" onClick={() => cambiarCfg({ fondo: '' })} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20">
+                          Quitar
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
                 <div className="grid grid-cols-3 gap-2">
                   {numero('columnas', 'Columnas', 1, 6)}
-                  {numero('altoMm', 'Alto (mm)', 15, 140)}
-                  {numero('separacionMm', 'Separación (mm)', 0, 10)}
-                  {numero('margenSupMm', 'Margen sup. (mm)', 0, 30)}
-                  {numero('margenLatMm', 'Margen lat. (mm)', 0, 30)}
+                  {numero('altoMm', 'Alto (mm)', 15, 140, 0.1)}
+                  {numero('separacionMm', 'Separación (mm)', 0, 10, 0.1)}
+                  {numero('margenSupMm', 'Margen sup. (mm)', 0, 30, 0.1)}
+                  {numero('margenLatMm', 'Margen lat. (mm)', 0, 30, 0.1)}
                   <label className="block">
                     <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">Color</span>
                     <input type="color" value={cfg.color} onChange={(e) => cambiarCfg({ color: e.target.value })} className="h-[34px] w-full rounded-lg border border-gray-200 dark:border-slate-700" />
                   </label>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {numero('tamanoTexto', 'Letra (pt)', 6, 28, 0.5)}
+                  {cfg.modo !== 'completo' && numero('textoDesdePct', 'Texto desde (%)', 0, 90)}
+                  {cfg.modo !== 'completo' && numero('textoHastaPct', 'Texto hasta (%)', 10, 100)}
                 </div>
                 {cfg.modo === 'completo' && (
                   <label className="block">
@@ -264,11 +338,26 @@ export default function ModalEtiquetasPedido({ comprobanteId, onClose }: Props) 
                     </label>
                   )}
                   <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={cfg.pesoEnGramos} onChange={(e) => cambiarCfg({ pesoEnGramos: e.target.checked })} className="w-4 h-4 rounded border-gray-300 text-blue-600" />
+                    Menos de 1 kg en gramos (50 G)
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={cfg.unidadesComoKg} onChange={(e) => cambiarCfg({ unidadesComoKg: e.target.checked })} className="w-4 h-4 rounded border-gray-300 text-blue-600" />
+                    Mis productos en UND se venden por kilo
+                  </label>
+                  <label className="flex items-center gap-2">
                     <input type="checkbox" checked={cfg.mostrarCliente} onChange={(e) => cambiarCfg({ mostrarCliente: e.target.checked })} className="w-4 h-4 rounded border-gray-300 text-blue-600" />
                     Mostrar nombre del cliente
                   </label>
                 </div>
-                <p className="text-[11px] text-gray-400">El diseño se recuerda en este equipo para tus próximas etiquetas.</p>
+                <button
+                  type="button"
+                  onClick={() => void guardarParaEmpresa()}
+                  disabled={guardando || !sinGuardar}
+                  className="w-full rounded-xl border border-blue-200 dark:border-blue-900 px-3 py-2 text-sm font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 disabled:opacity-50"
+                >
+                  {guardando ? 'Guardando…' : sinGuardar ? 'Guardar para todos los equipos' : 'Diseño guardado'}
+                </button>
               </div>
             )}
           </div>

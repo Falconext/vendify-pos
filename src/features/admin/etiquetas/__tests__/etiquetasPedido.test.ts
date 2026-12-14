@@ -69,3 +69,48 @@ describe('Etiquetas por pedido', () => {
     expect(html).not.toContain('class="logo"');
   });
 });
+
+describe('Etiquetas con el diseño del negocio (GONBAQUI)', () => {
+  // Hoja de GONBAQUI medida sobre su plantilla: 3 × 5 de 68 × 48.3 mm, pegadas.
+  const HOJA_GONBAQUI = {
+    ...CONFIG_ETIQUETAS_DEFAULT,
+    columnas: 3,
+    altoMm: 48.3,
+    margenSupMm: 7.2,
+    margenLatMm: 3,
+    separacionMm: 0,
+    modo: 'diseno' as const,
+    fondo: 'data:image/jpeg;base64,/9j/AAAA',
+    pesoEnGramos: true,
+    unidadesComoKg: true,
+  };
+
+  it('entran 15 etiquetas por hoja', () => {
+    expect(etiquetasPorHoja(HOJA_GONBAQUI)).toBe(15);
+  });
+
+  it('menos de 1 kg sale en gramos', () => {
+    expect(armarEtiquetas([{ descripcion: 'A. sulfónico lineal', cantidad: 1, unidad: 'KGM', partes: 2 }], HOJA_GONBAQUI).map((e) => e.cantidad))
+      .toEqual(['500 G', '500 G']);
+    expect(armarEtiquetas([{ descripcion: 'Less 70%', cantidad: 1.5, unidad: 'KGM', partes: 1 }], HOJA_GONBAQUI)[0].cantidad).toBe('1.5 KG');
+  });
+
+  it('un producto en UND vendido por peso no sale "0.063 UND"', () => {
+    expect(armarEtiquetas([{ descripcion: 'Aceite de coco', cantidad: 0.063, unidad: 'NIU', partes: 1 }], HOJA_GONBAQUI)[0].cantidad).toBe('63 G');
+    // Sin la opción, igual que antes.
+    expect(armarEtiquetas([{ descripcion: 'Aceite de coco', cantidad: 0.063, unidad: 'NIU', partes: 1 }])[0].cantidad).toBe('0.063 UND');
+  });
+
+  it('cada etiqueta lleva la imagen de fondo y el texto en la franja libre', () => {
+    const html = htmlHojaEtiquetas([{ descripcion: 'Peróxido', cantidad: '50 G' }], HOJA_GONBAQUI, { nombre: 'GONBAQUI' });
+    expect(html).toContain('class="fondo" src="data:image/jpeg;base64,/9j/AAAA"');
+    expect(html).toContain('top: 30%; bottom: 15%');
+    expect(html).toContain('grid-template-columns: repeat(3, 68mm)');
+    expect(html).not.toContain('class="pie"');
+  });
+
+  it('un fondo que no es imagen no se dibuja', () => {
+    const html = htmlHojaEtiquetas([{ descripcion: 'X', cantidad: '1 KG' }], { ...HOJA_GONBAQUI, fondo: 'javascript:alert(1)' }, { nombre: 'X' });
+    expect(html).not.toContain('class="fondo"');
+  });
+});
