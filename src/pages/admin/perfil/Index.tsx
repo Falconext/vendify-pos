@@ -702,6 +702,23 @@ export default function PerfilIndex() {
                                         {vm.savingImpresionConfig && <p className="text-xs text-violet-600 mt-1">Guardando configuración...</p>}
                                     </div>
                                 </label>
+                                <label className="mt-3 flex items-start gap-3 p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 cursor-pointer hover:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-colors">
+                                    <input
+                                        type="checkbox"
+                                        checked={(perfil.empresa as any).mostrarUsuarioPdf !== false}
+                                        disabled={vm.savingImpresionConfig}
+                                        onChange={(e) => vm.handleImpresionConfig('mostrarUsuarioPdf', e.target.checked)}
+                                        className="mt-1 w-4 h-4 text-slate-600 dark:text-slate-400 rounded border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-slate-500"
+                                    />
+                                    <div>
+                                        <p className="text-sm font-semibold text-gray-900 dark:text-white">Mostrar el usuario al pie del documento</p>
+                                        <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                                            Es la línea "USUARIO: nombre y fecha" al pie del A4, A5, la cotización y la guía de remisión.
+                                            El vendedor del documento sigue saliendo donde corresponde.
+                                        </p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">Aplica a la impresión web y al PDF (Ver PDF, WhatsApp, correo).</p>
+                                    </div>
+                                </label>
                                 <FechaAnteriorSerieToggle
                                     checked={Boolean((perfil.empresa as any).permitirFechaAnteriorEnSerie)}
                                     disabled={vm.savingImpresionConfig}

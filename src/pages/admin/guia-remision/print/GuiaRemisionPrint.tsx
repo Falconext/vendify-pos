@@ -238,7 +238,7 @@ const GuiaRemisionPrint = forwardRef<HTMLDivElement, GuiaRemisionPrintProps>(({ 
                 </div>
 
                 <div className="mt-2 text-[8px] flex justify-between text-gray-500">
-                    <span>USUARIO: {auth?.nombre || 'ADMIN'} {moment().format('DD/MM/YYYY HH:mm')}</span>
+                    <span>{company?.mostrarUsuarioPdf !== false && <>USUARIO: {auth?.nombre || 'ADMIN'} {moment().format('DD/MM/YYYY HH:mm')}</>}</span>
                     {/* No se pone "Consulte su comprobante en <web>": hoy no existe una
                         consulta pública de comprobantes, así que ese enlace mandaba al
                         destinatario a la landing. El acceso real es el QR de SUNAT. */}

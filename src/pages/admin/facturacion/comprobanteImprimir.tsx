@@ -104,6 +104,8 @@ const ComprobantePrintPage = ({
     const px = (key: string) => `${fc(key).size}px`;
     // Perfil → Configuración → "Mostrar la marca del sistema": pie de marca en todos los formatos.
     const mostrarMarcaSistema = (company?.empresa as any)?.mostrarMarcaSistema !== false;
+    // Perfil → Configuración → "Mostrar el usuario al pie".
+    const mostrarUsuarioPdf = (company?.empresa as any)?.mostrarUsuarioPdf !== false;
     // Ticket: tamaño configurado escalado a la base del ticket (ver ticketPx).
     const tpx = (key: string, base?: number) => `${ticketPx(formatoConfig, key, esFormatoFiscal, base)}px`;
     // Modo "precios unitarios sin IGV" — solo aplica al diseño de cotización /
@@ -987,7 +989,7 @@ console.log(formValues)
 
                                     <div className="flex justify-between items-end border-t border-gray-400 pt-1">
                                         <div className="text-left text-[10px] text-gray-500 font-mono">
-                                            USUARIO: {formValues?.vendedor || 'ADMIN'} {moment().format('DD/MM/YYYY HH:mm')}
+                                            {mostrarUsuarioPdf && <>USUARIO: {formValues?.vendedor || 'ADMIN'} {moment().format('DD/MM/YYYY HH:mm')}</>}
                                         </div>
 
                                         {mostrarMarcaSistema && (
@@ -1388,7 +1390,7 @@ console.log(formValues)
 
                                     <div className="flex justify-between items-end border-t border-gray-400 pt-1">
                                         <div className="text-left text-[10px] text-gray-500 font-mono">
-                                            USUARIO: {formValues?.vendedor || 'ADMIN'} {moment().format('DD/MM/YYYY HH:mm')}
+                                            {mostrarUsuarioPdf && <>USUARIO: {formValues?.vendedor || 'ADMIN'} {moment().format('DD/MM/YYYY HH:mm')}</>}
                                         </div>
 
                                         {mostrarMarcaSistema && (
