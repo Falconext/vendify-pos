@@ -401,7 +401,7 @@ function MenuItem({ icon, label, onClick, danger }: { icon: string; label: strin
 function EstadoVacio({ onNueva, onImportar, onPlantilla }: { onNueva: () => void; onImportar: () => void; onPlantilla: () => void }) {
   const pasos = [
     { icon: 'solar:box-linear', titulo: 'Arma la receta', texto: 'Elige el producto que fabricas y los insumos que lleva, con sus cantidades.' },
-    { icon: 'solar:wallet-money-linear', titulo: 'Mira tu costo', texto: 'Krezka suma el costo de los insumos y te dice cuánto ganas por unidad.' },
+    { icon: 'solar:wallet-money-linear', titulo: 'Mira tu costo', texto: 'El sistema suma el costo de los insumos y te dice cuánto ganas por unidad.' },
     { icon: 'solar:play-circle-linear', titulo: 'Produce', texto: 'Crea una orden: al terminarla se descuentan los insumos y entra el producto al stock.' },
   ];
   return (

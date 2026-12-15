@@ -135,10 +135,18 @@ function VehiculoModal({ vehiculo, onClose, onSaved }: { vehiculo?: IVehiculo | 
                         <div className="space-y-4 rounded-xl border border-slate-100 p-4 dark:border-slate-800">
                             <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"><Icon icon="solar:map-point-wave-bold" className="text-sm" />Equipo GPS</p>
                             <InputPro name="gpsUbicacion" value={form.gpsUbicacion} onChange={handleChange} isLabel label="Ubicación del equipo" placeholder="Fusilera, timón, altura de la radio..." error={null} />
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <InputPro name="gpsImei" value={form.gpsImei} onChange={handleChange} isLabel label="IMEI" placeholder="864893030000000" error={null} />
                                 <InputPro name="gpsEquipo" value={form.gpsEquipo} onChange={handleChange} isLabel label="Modelo de equipo" placeholder="GS900, 303F/G..." error={null} />
                                 <InputPro name="gpsSim" value={form.gpsSim} onChange={handleChange} isLabel label="N° SIM / chip" placeholder="926363097" error={null} />
                                 <InputPro name="gpsOperador" value={form.gpsOperador} onChange={handleChange} isLabel label="Operador" placeholder="IOT, CUY, Claro..." error={null} />
+                            </div>
+                            {/* Acceso del cliente a la app de rastreo: el técnico se lo entrega o lo reenvía */}
+                            <p className="pt-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">App de rastreo del cliente</p>
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                <InputPro name="gpsApp" value={form.gpsApp} onChange={handleChange} isLabel label="App" placeholder="GPSWOX, Tracksolid..." error={null} />
+                                <InputPro name="gpsUsuario" value={form.gpsUsuario} onChange={handleChange} isLabel label="Usuario / ID" placeholder="Usuario de ingreso" error={null} />
+                                <InputPro name="gpsClave" value={form.gpsClave} onChange={handleChange} isLabel label="Contraseña" placeholder="Contraseña de ingreso" error={null} />
                             </div>
                         </div>
                         {/* Checklist de inspección inicial — solo al registrar un vehículo nuevo */}
@@ -334,7 +342,7 @@ function DetalleModal({ vehiculo, onClose, onNuevaActa }: { vehiculo: IVehiculo;
                                     </div>
                                 ))}
                             </div>
-                            {(detalle.gpsUbicacion || detalle.gpsSim || detalle.gpsEquipo || detalle.gpsOperador) && (
+                            {(detalle.gpsUbicacion || detalle.gpsSim || detalle.gpsEquipo || detalle.gpsImei || detalle.gpsOperador || detalle.gpsApp || detalle.gpsUsuario) && (
                                 <div className="rounded-xl border border-slate-100 p-4 dark:border-slate-800">
                                     <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100"><Icon icon="solar:map-point-wave-bold" className="text-lg text-slate-400" />Equipo GPS</div>
                                     <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
@@ -343,6 +351,10 @@ function DetalleModal({ vehiculo, onClose, onNuevaActa }: { vehiculo: IVehiculo;
                                             { label: 'Equipo', value: detalle.gpsEquipo },
                                             { label: 'SIM / chip', value: detalle.gpsSim },
                                             { label: 'Operador', value: detalle.gpsOperador },
+                                            { label: 'IMEI', value: detalle.gpsImei },
+                                            { label: 'App', value: detalle.gpsApp },
+                                            { label: 'Usuario', value: detalle.gpsUsuario },
+                                            { label: 'Contraseña', value: detalle.gpsClave },
                                         ].map((item) => (
                                             <div key={item.label}>
                                                 <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{item.label}</p>
