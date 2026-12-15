@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import apiClient from '../utils/apiClient';
 import { useAuthStore } from './auth';
+import { leerClaveInicial, type ClaveInicialDatos } from '../utils/claveInicial';
 
 interface Empresa {
   id: number;
@@ -245,7 +246,7 @@ interface EmpresasState {
   listarEmpresas: (params?: ListEmpresaDto) => Promise<void>;
   crearEmpresa: (data: CreateEmpresaDto) => Promise<Empresa>;
   obtenerEmpresa: (id: number) => Promise<void>;
-  actualizarEmpresa: (data: UpdateEmpresaDto) => Promise<void>;
+  actualizarEmpresa: (data: UpdateEmpresaDto) => Promise<{ claveInicial: ClaveInicialDatos | null }>;
   listarSeriesEmpresa: (id: number) => Promise<EmpresaSerieConfig[]>;
   guardarSeriesEmpresa: (id: number, series: EmpresaSerieConfig[]) => Promise<EmpresaSerieConfig[]>;
   cambiarEstadoEmpresa: (id: number, estado: 'ACTIVO' | 'INACTIVO') => Promise<void>;
@@ -331,7 +332,6 @@ export const useEmpresasStore = create<EmpresasState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const response: any = await apiClient.get<Empresa>(`/empresa/${id}`);
-      console.log(response)
       set({ empresa: response?.data?.data, loading: false });
     } catch (error: any) {
       set({
@@ -362,7 +362,12 @@ export const useEmpresasStore = create<EmpresasState>((set, get) => ({
           'Content-Type': 'application/json'
         }
       });
-      const updatedEmpresa = response?.data?.data || response?.data;
+      const respuesta = response?.data?.data || response?.data;
+      // Si se creó el administrador sin escribirle clave, el servidor la
+      // devuelve una sola vez: se entrega a la pantalla y no queda en el store.
+      const claveInicial = leerClaveInicial(respuesta, (data as any).usuario?.email);
+      const updatedEmpresa = respuesta && typeof respuesta === 'object' ? { ...respuesta } : respuesta;
+      if (updatedEmpresa && typeof updatedEmpresa === 'object') delete updatedEmpresa.claveInicial;
 
       // Actualizar la empresa en la lista si existe
       const { empresas } = get();
@@ -375,6 +380,7 @@ export const useEmpresasStore = create<EmpresasState>((set, get) => ({
         empresa: updatedEmpresa,
         loading: false
       });
+      return { claveInicial };
     } catch (error: any) {
       set({
         error: error?.response?.data?.message || 'Error al actualizar empresa',

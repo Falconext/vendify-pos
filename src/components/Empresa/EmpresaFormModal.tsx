@@ -10,6 +10,9 @@ import { useAuthStore } from '@/zustand/auth';
 import { useExtentionsStore } from '@/zustand/extentions';
 import useAlertStore from '@/zustand/alert';
 import { useClientsStore } from '@/zustand/clients';
+import ClaveInicialModal from '@/components/ClaveInicialModal';
+import type { ClaveInicialDatos } from '@/utils/claveInicial';
+import { TEXTO_SECRETO_GUARDADO, quitarSecretosSinCambio, secretosGuardados, valorInicialSecreto } from '@/utils/secretosEmpresa';
 
 export type EmpresaFormMode = 'create' | 'edit';
 
@@ -107,6 +110,9 @@ interface EditFormData {
   };
 }
 
+// Credenciales de terceros que este formulario carga y reenvía al guardar.
+const SECRETOS_FORMULARIO = ['contrasenaPse', 'providerToken', 'billingApiToken', 'billingApiPassword'] as const;
+
 const DOCUMENTO_SERIES: Array<{
   tipoDoc: string;
   label: string;
@@ -168,6 +174,10 @@ export default function EmpresaFormModal({ open, mode, empresaId, onClose, onSav
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [logoPreview, setLogoPreview] = useState<string>('');
   const [searchingRuc, setSearchingRuc] = useState(false);
+  // Credenciales que el servidor tiene guardadas pero no devuelve (llegan como puntos).
+  const [secretosYaGuardados, setSecretosYaGuardados] = useState<Record<string, boolean>>({});
+  // Clave del administrador recién creado: se muestra una vez, aunque el formulario ya se haya cerrado.
+  const [claveInicial, setClaveInicial] = useState<ClaveInicialDatos | null>(null);
   const [seriesConfig, setSeriesConfig] = useState<EmpresaSerieConfig[]>(() => crearSeriesIniciales());
 
   const initialCreate: CreateFormData = useMemo(() => ({
@@ -272,6 +282,7 @@ export default function EmpresaFormModal({ open, mode, empresaId, onClose, onSav
         ? (empresa as any).usuarios[0]
         : {};
 
+      setSecretosYaGuardados(secretosGuardados(empresa, SECRETOS_FORMULARIO));
       setEditData({
         id: empresa.id,
         ruc: empresa.ruc,
@@ -288,16 +299,16 @@ export default function EmpresaFormModal({ open, mode, empresaId, onClose, onSav
         fechaActivacion: empresa.fechaActivacion.split('T')[0],
         fechaExpiracion: empresa.fechaExpiracion.split('T')[0],
         usuarioPse: (empresa as any).usuarioPse || '',
-        contrasenaPse: (empresa as any).contrasenaPse || '',
+        contrasenaPse: valorInicialSecreto(empresa, 'contrasenaPse'),
         usaDemo: Boolean((empresa as any).usaDemo),
         providerId: (empresa as any).providerId || '',
-        providerToken: (empresa as any).providerToken || '',
+        providerToken: valorInicialSecreto(empresa, 'providerToken'),
         billingProvider: (empresa as any).billingProvider === 'JAMBLE' ? 'JAMBLE' : 'QPSE',
         billingApiBaseUrl: (empresa as any).billingApiBaseUrl || '',
         billingApiDemoBaseUrl: (empresa as any).billingApiDemoBaseUrl || '',
-        billingApiToken: (empresa as any).billingApiToken || '',
+        billingApiToken: valorInicialSecreto(empresa, 'billingApiToken'),
         billingApiUser: (empresa as any).billingApiUser || '',
-        billingApiPassword: (empresa as any).billingApiPassword || '',
+        billingApiPassword: valorInicialSecreto(empresa, 'billingApiPassword'),
         usaCodigoBarrasManual: Boolean((empresa as any).usaCodigoBarrasManual),
         brand: (empresa as any).brand || 'default',
         producto: (empresa as any).producto || 'facturacion',
@@ -530,7 +541,9 @@ export default function EmpresaFormModal({ open, mode, empresaId, onClose, onSav
     setIsSubmitting(true);
     try {
       if (isEdit) {
-        await actualizarEmpresa(editData as any);
+        // Las credenciales que no se tocaron no viajan: el servidor las conserva.
+        const guardado: any = await actualizarEmpresa(quitarSecretosSinCambio(editData, secretosYaGuardados, SECRETOS_FORMULARIO) as any);
+        setClaveInicial(guardado?.claveInicial ?? null);
         await guardarSeriesEmpresa(editData.id, seriesConfig);
         alert('Empresa actualizada correctamente', 'success');
       } else {
@@ -547,6 +560,7 @@ export default function EmpresaFormModal({ open, mode, empresaId, onClose, onSav
   };
 
   return (
+    <>
     <Modal isOpenModal={open} closeModal={onClose} title={isEdit ? 'Editar Empresa' : 'Nueva Empresa'} width="1200px">
       <div className="grid grid-cols-1 md:grid-cols-12 min-h-[600px]">
 
@@ -881,7 +895,7 @@ export default function EmpresaFormModal({ open, mode, empresaId, onClose, onSav
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <InputPro name="usuarioPse" label="Usuario PSE (QPSE)" isLabel value={isEdit ? (editData.usuarioPse || '') : (createData.usuarioPse || '')} onChange={handleChange} placeholder="Ej. 0HGRQ55B" />
-                    <InputPro name="contrasenaPse" label="Contraseña PSE (QPSE)" type="password" isLabel value={isEdit ? (editData.contrasenaPse || '') : (createData.contrasenaPse || '')} onChange={handleChange} placeholder="Ej. R8101ZBD" />
+                    <InputPro name="contrasenaPse" label="Contraseña PSE (QPSE)" type="password" isLabel value={isEdit ? (editData.contrasenaPse || '') : (createData.contrasenaPse || '')} onChange={handleChange} placeholder={isEdit && secretosYaGuardados.contrasenaPse ? TEXTO_SECRETO_GUARDADO : 'Ej. R8101ZBD'} />
                   </div>
                 </div>
               )}
@@ -1029,5 +1043,7 @@ export default function EmpresaFormModal({ open, mode, empresaId, onClose, onSav
         </section>
       </div>
     </Modal>
+    <ClaveInicialModal datos={claveInicial} onClose={() => setClaveInicial(null)} titulo="Clave del administrador" />
+    </>
   );
 }

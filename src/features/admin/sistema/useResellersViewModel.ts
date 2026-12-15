@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useResellerStore } from '@/zustand/resellers';
+import type { ClaveInicialDatos } from '@/utils/claveInicial';
 
 export const useResellersViewModel = () => {
     const { resellers, rentabilidad, getAllResellers, getRentabilidad, createReseller, recargarSaldo, ajustarSaldo, toggleEstadoReseller } = useResellerStore();
@@ -8,6 +9,8 @@ export const useResellersViewModel = () => {
     const [selectedReseller, setSelectedReseller] = useState<any>(null);
     const [isEditMode, setIsEditMode] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
+    // Clave del distribuidor recién creado: se muestra una vez y se descarta al cerrar.
+    const [claveInicial, setClaveInicial] = useState<ClaveInicialDatos | null>(null);
 
     const [formData, setFormData] = useState({
         nombre: '',
@@ -103,6 +106,7 @@ export const useResellersViewModel = () => {
             : await createReseller(formData);
         if (result.success) {
             setIsCreateModalOpen(false);
+            setClaveInicial((result as any).claveInicial ?? null);
             setFormData({
                 nombre: '',
                 codigo: '',
@@ -165,5 +169,5 @@ export const useResellersViewModel = () => {
         return rentabilidad.find((item) => item.resellerId === resellerId);
     };
 
-    return { resellers, rentabilidad, isCreateModalOpen, setIsCreateModalOpen, isRechargeModalOpen, setIsRechargeModalOpen, selectedReseller, isEditMode, formData, rechargeData, handleCreateChange, handleRechargeChange, openCreateModal, openEditModal, handleCreateSubmit, openRechargeModal, handleRechargeSubmit, handleToggleEstado, getRentabilidadByReseller, saldoMode, setSaldoMode, ajusteData, handleAjusteChange, handleAjustarSubmit };
+    return { resellers, rentabilidad, isCreateModalOpen, setIsCreateModalOpen, isRechargeModalOpen, setIsRechargeModalOpen, selectedReseller, isEditMode, claveInicial, cerrarClaveInicial: () => setClaveInicial(null), formData, rechargeData, handleCreateChange, handleRechargeChange, openCreateModal, openEditModal, handleCreateSubmit, openRechargeModal, handleRechargeSubmit, handleToggleEstado, getRentabilidadByReseller, saldoMode, setSaldoMode, ajusteData, handleAjusteChange, handleAjustarSubmit };
 };

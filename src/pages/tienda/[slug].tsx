@@ -94,6 +94,8 @@ export default function TiendaPublica() {
 
   useEffect(() => {
     const handleMessage = (e: MessageEvent) => {
+      // Solo el editor del panel, que incrusta la tienda desde este mismo origen.
+      if (e.origin !== window.location.origin) return;
       if (e.data?.type === 'UPDATE_DISENO') {
         setDisenoLive((prev: any) => ({ ...prev, ...e.data.payload }));
       }

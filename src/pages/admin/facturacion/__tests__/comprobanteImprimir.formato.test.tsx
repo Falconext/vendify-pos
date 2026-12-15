@@ -18,19 +18,19 @@ const empresaBase = {
   direccion: 'JR. C MZ. S LT. 6',
   rubro: { nombre: 'Bazar' },
   celular: '974282976',
+  // El correo de la cabecera es el del negocio (contactoPrincipal), no el del usuario que emite.
+  contactoPrincipal: { email: 'import@demenver.com' },
   paginaWeb: 'www.demenver.com',
   cuentasBancarias: [{ banco: 'BCP', moneda: 'PEN', numeroCuenta: '191-123', cci: '002-191-123' }],
   yapeQrUrl: 'data:image/png;base64,AAA',
   yapeNumero: '999999999',
-  // El correo de la cabecera es el del negocio (contacto principal), no el de quien emite.
-  contactoPrincipal: { email: 'import@demenver.com' },
 };
 
 const renderFactura = (formato: Record<string, { visible?: boolean; size?: number }>, tipoDoc: '01' | '03' = '01') => {
   const key = tipoDoc === '03' ? 'boletaFormatoConfig' : 'facturaFormatoConfig';
   return render(
     <ComprobantePrintPage
-      company={{ email: 'import@demenver.com', empresa: { ...empresaBase, [key]: formato } }}
+      company={{ email: 'vendedora@demenver.com', empresa: { ...empresaBase, [key]: formato } }}
       formValues={{
         serie: 'F001', correlativo: '1', fechaEmision: new Date().toISOString(), tipoDoc,
         mtoOperGravadas: 0, subTotal: 753.9, mtoIGV: 0, mtoOperExoneradas: 753.9, mtoImpVenta: 753.9,

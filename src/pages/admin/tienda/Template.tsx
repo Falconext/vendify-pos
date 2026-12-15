@@ -316,7 +316,7 @@ export default function TemplateTienda() {
     if (iframe && iframe.contentWindow) {
       iframe.contentWindow.postMessage(
         { type: 'UPDATE_DISENO', payload: vm.config?.diseno || {} },
-        '*'
+        window.location.origin
       );
     }
   }, [vm.config?.diseno]);

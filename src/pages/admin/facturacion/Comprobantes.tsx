@@ -40,31 +40,15 @@ import { buildComprobantePrintPageStyle } from "@/utils/printStyles";
 import { monedaDeCotizacion } from '@/features/admin/cotizaciones/monedaCotizacion';
 import BotonExportar from '@/components/BotonExportar';
 import { paramsFormales } from './filtrosListado';
+import { respuestaSunat, tieneCdrSunat, tieneXmlSunat } from './adjuntosSunat';
 import FiltrosFechaRapidos from '@/components/FiltrosFechaRapidos';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4001/api';
 
 const normalizeSunatEstado = (invoice: any) => {
     const rawEstado = String(invoice?.estadoEnvioSunat ?? '').toUpperCase();
-    const qpseCode = String(
-        invoice?.qpseCode ??
-        invoice?.sunatCode ??
-        invoice?.sunatCdrResponse?.code ??
-        ''
-    );
-
-    const rawResponse = typeof invoice?.sunatCdrResponse === 'string'
-        ? (() => {
-            try {
-                return JSON.parse(invoice.sunatCdrResponse);
-            } catch {
-                return null;
-            }
-        })()
-        : invoice?.sunatCdrResponse;
-
-    const responseCode = String(rawResponse?.code ?? qpseCode ?? '');
-    const responseLabel = String(rawResponse?.state_label ?? rawResponse?.estado ?? rawEstado).toUpperCase();
+    // Sirve con el listado sin adjuntos (sunatCode/sunatCdrEstado) y con el CDR completo.
+    const { code: responseCode, label: responseLabel } = respuestaSunat(invoice);
 
     let estadoEnvioSunat = rawEstado;
 
@@ -298,6 +282,8 @@ const Comprobantes = () => {
         try {
             const filteredParams = Object.entries({
                 tipoComprobante: "FORMAL",
+                // Sin XML/CDR en cada fila (~24 KB por comprobante): ver adjuntosSunat.ts.
+                sinAdjuntos: 'true',
                 page: currentPage,
                 limit: itemsPerPage,
                 search: debounce,
@@ -349,8 +335,8 @@ const Comprobantes = () => {
 
 
     const productsTable = invoicesList?.map((item: IInvoices) => {
-        const xmlDownloadUrl = item.s3XmlUrl || (item.sunatXml ? `${API_URL}/comprobante/${item.id}/xml` : '');
-        const cdrDownloadUrl = item.s3CdrUrl || (item.sunatCdrZip ? `${API_URL}/comprobante/${item.id}/cdr` : '');
+        const xmlDownloadUrl = item.s3XmlUrl || (tieneXmlSunat(item) ? `${API_URL}/comprobante/${item.id}/xml` : '');
+        const cdrDownloadUrl = item.s3CdrUrl || (tieneCdrSunat(item) ? `${API_URL}/comprobante/${item.id}/cdr` : '');
         const rowBase: any = {
             id: item?.id,
             fechaEmisión: moment(item?.fechaEmision).format('DD/MM/YYYY HH:mm:ss'),
@@ -1305,6 +1291,7 @@ const Comprobantes = () => {
                                                             sunatCdrResponse: null,
                                                             qpseCode: null,
                                                             sunatCode: null,
+                                                            sunatCdrEstado: null,
                                                         })
                                                         : inv
                                                 ));
@@ -1363,7 +1350,7 @@ const Comprobantes = () => {
                                                 // "En procesamiento"). normalizeSunatEstado lo traduce al label.
                                                 setInvoicesList((prev) => prev.map((inv: any) =>
                                                     inv.id === rowBase.id
-                                                        ? normalizeSunatEstado({ ...inv, estadoEnvioSunat: res.estadoEnvioSunat, sunatCdrResponse: null, qpseCode: null, sunatCode: null })
+                                                        ? normalizeSunatEstado({ ...inv, estadoEnvioSunat: res.estadoEnvioSunat, sunatCdrResponse: null, qpseCode: null, sunatCode: null, sunatCdrEstado: null })
                                                         : inv
                                                 ));
                                                 // Ídem: reemitir una nota de crédito cambia el badge

@@ -4,6 +4,7 @@ import { useMemo, useState, useEffect } from 'react';
 import Modal from '@/components/Modal';
 import InputPro from '@/components/InputPro';
 import Button from '@/components/Button';
+import ClaveInicialModal from '@/components/ClaveInicialModal';
 import apiClient from '@/utils/apiClient';
 
 const ACCENT = 'var(--accent, #7551FF)';
@@ -558,6 +559,8 @@ export default function AdminResellers() {
                     </div>
                 )}
             </Modal>
+
+            <ClaveInicialModal datos={vm.claveInicial} onClose={vm.cerrarClaveInicial} titulo="Clave del distribuidor" />
         </div>
     );
 }

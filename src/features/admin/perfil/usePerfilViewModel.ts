@@ -3,6 +3,7 @@ import { get, patch, post } from '@/utils/fetch';
 import useAlertStore from '@/zustand/alert';
 import useEmpresasStore from '@/zustand/empresas';
 import { useAuthStore } from '@/zustand/auth';
+import { guardarTokensRenovados } from '@/utils/sesionTokens';
 import { payloadSire, payloadSunatValidez } from './credencialesSunat';
 import React from 'react';
 
@@ -690,7 +691,7 @@ export const usePerfilViewModel = () => {
         const errs: Record<string, string> = {};
         if (!passwordForm.actual) errs.actual = 'Ingresa tu contraseña actual';
         if (!passwordForm.nueva) errs.nueva = 'Ingresa la nueva contraseña';
-        else if (passwordForm.nueva.length < 6) errs.nueva = 'Mínimo 6 caracteres';
+        else if (passwordForm.nueva.length < 8) errs.nueva = 'Mínimo 8 caracteres';
         if (passwordForm.nueva !== passwordForm.confirmar) errs.confirmar = 'Las contraseñas no coinciden';
         setPasswordErrors(errs);
         if (Object.keys(errs).length > 0) return;
@@ -702,6 +703,8 @@ export const usePerfilViewModel = () => {
                 useAlertStore.getState().alert(Array.isArray(msg) ? msg[0] : msg, 'error');
                 return;
             }
+            // La sesión actual sigue: el servidor manda tokens nuevos.
+            guardarTokensRenovados((result as any).data);
             useAlertStore.getState().alert('Contraseña actualizada correctamente', 'success');
             setPasswordForm({ actual: '', nueva: '', confirmar: '' });
             setPasswordErrors({});

@@ -7,6 +7,8 @@ import { useResellerPanelStore } from '@/zustand/reseller-panel';
 import Select from '@/components/Select';
 import ClienteDetalleModal from '@/components/reseller/ClienteDetalleModal';
 import Modal from '@/components/Modal';
+import ClaveInicialModal from '@/components/ClaveInicialModal';
+import type { ClaveInicialDatos } from '@/utils/claveInicial';
 import ModalConfirm from '@/components/ModalConfirm';
 import useAlertStore from '@/zustand/alert';
 import InputPro from '@/components/InputPro';
@@ -147,6 +149,8 @@ export default function ResellerClientes() {
     const logoFileRef = useRef<HTMLInputElement>(null);
     const [logoUploading, setLogoUploading] = useState(false);
     const [isModalOpen, setIsModalOpen] = useState(false);
+    // Clave que generó el servidor para el cliente nuevo: se muestra una sola vez.
+    const [claveInicial, setClaveInicial] = useState<ClaveInicialDatos | null>(null);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isDetailsOpen, setIsDetailsOpen] = useState(false);
     const [selectedClientId, setSelectedClientId] = useState<number>(0);
@@ -467,6 +471,7 @@ export default function ResellerClientes() {
 
         if (result.success) {
             setIsModalOpen(false);
+            setClaveInicial(result.claveInicial ?? null);
             setFormData(initialFormData);
             setSeriesData(DEFAULT_SERIES);
             getClientes(auth.resellerId!); // Refresh list
@@ -1127,7 +1132,7 @@ export default function ResellerClientes() {
                                     </div>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         <InputPro isLabel label="Email (Admin)" name="email" type="email" value={formData.email} onChange={handleChange as any} placeholder="admin@empresa.com" />
-                                        <InputPro isLabel label="Contraseña Inicial" name="password" value={formData.password} onChange={handleChange as any} placeholder="123456" />
+                                        <InputPro isLabel label="Contraseña inicial (opcional)" name="password" value={formData.password} onChange={handleChange as any} placeholder="Vacío = se genera una segura" />
                                     </div>
                                     <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
                                         <label className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs cursor-pointer dark:border-slate-700 dark:bg-slate-800/60">
@@ -1363,6 +1368,8 @@ export default function ResellerClientes() {
                     </div>
                 </form>
             </Modal>
+
+            <ClaveInicialModal datos={claveInicial} onClose={() => setClaveInicial(null)} titulo="Clave del cliente" />
 
             <ModalConfirm
                 isOpenModal={!!confirm}

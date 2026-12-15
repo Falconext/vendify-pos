@@ -129,20 +129,6 @@ const OrdenesDeTrabajoPage = () => {
             fechaFin: fechaFin,
             estadoPago: stateOT !== 'TODOS' ? stateOT : '',
           });
-
-  useEffect(() => {
-    if (!shouldPrint || !invoice) return;
-
-    const timer = setTimeout(() => {
-      if (componentRef?.current) {
-        printFn();
-      }
-      setShouldPrint(false);
-      resetInvoice();
-    }, 500);
-
-    return () => clearTimeout(timer);
-  }, [invoice, shouldPrint, resetInvoice]);
           paymentFlow.closeReceipt();
         }, 500);
       }
@@ -258,6 +244,25 @@ const OrdenesDeTrabajoPage = () => {
     // Nombre sugerido al "Guardar como PDF": serie-correlativo de la OT
     documentTitle: (invoice as any)?.serie ? `${(invoice as any).serie}-${(invoice as any).correlativo}` : undefined,
   });
+
+  // NOTA: esta página no está en ninguna ruta ni la importa nadie (código sin
+  // uso). Este useEffect estaba pegado dentro del setTimeout de
+  // handleConfirmPago, donde un hook no puede vivir; se sacó tal cual al nivel
+  // del componente. No se probó en pantalla porque la página no se abre.
+  useEffect(() => {
+    if (!shouldPrint || !invoice) return;
+
+    const timer = setTimeout(() => {
+      if (componentRef?.current) {
+        printFn();
+      }
+      setShouldPrint(false);
+      resetInvoice();
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [invoice, shouldPrint, resetInvoice]);
+
 
   const handleDate = (date: string, name: string) => {
     if (!moment(date, 'DD/MM/YYYY', true).isValid()) return;

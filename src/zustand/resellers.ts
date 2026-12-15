@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { get, post, patch } from '../utils/fetch';
 import useAlertStore from './alert';
 import { devtools } from 'zustand/middleware';
+import { leerClaveInicial, type ClaveInicialDatos } from '../utils/claveInicial';
 
 export interface Reseller {
     id: number;
@@ -48,7 +49,7 @@ export interface IResellerState {
     rentabilidad: ResellerProfitability[];
     getAllResellers: () => Promise<{ success: boolean; error?: string }>;
     getRentabilidad: (days?: number) => Promise<{ success: boolean; error?: string }>;
-    createReseller: (data: any) => Promise<{ success: boolean; error?: string }>;
+    createReseller: (data: any) => Promise<{ success: boolean; error?: string; claveInicial?: ClaveInicialDatos | null }>;
     getResellerById: (id: number) => Promise<{ success: boolean; error?: string }>;
     recargarSaldo: (id: number, monto: number, referencia?: string) => Promise<{ success: boolean; error?: string }>;
     ajustarSaldo: (id: number, nuevoSaldo: number, motivo: string) => Promise<{ success: boolean; error?: string }>;
@@ -117,7 +118,8 @@ export const useResellerStore = create<IResellerState>()(devtools((set) => ({
                 if (currentResellers.code === 1) {
                     set({ resellers: Array.isArray(currentResellers.data) ? currentResellers.data : [] }, false, 'REFRESH_RESELLERS');
                 }
-                return { success: true };
+                // La clave del usuario del distribuidor viene una sola vez, acá.
+                return { success: true, claveInicial: leerClaveInicial(resp.data, data?.email) };
             } else {
                 useAlertStore.setState({ loading: false });
                 useAlertStore.getState().alert(resp.error || 'Error al crear distribuidor', 'error');

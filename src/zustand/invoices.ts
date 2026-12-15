@@ -10,28 +10,12 @@ import { useAuthStore } from './auth';
 import { mapDetalleToInvoiceProduct } from '@/features/admin/facturacion/utils/comprobanteProductMapper';
 import { lineaDelMotivo, motivoPorId } from '@/features/admin/facturacion/utils/motivoNota';
 import { useExtentionsStore } from './extentions';
+import { respuestaSunat } from '@/pages/admin/facturacion/adjuntosSunat';
 
 const normalizeSunatEstado = (invoice: any) => {
     const rawEstado = String(invoice?.estadoEnvioSunat ?? '').toUpperCase();
-    const qpseCode = String(
-        invoice?.qpseCode ??
-        invoice?.sunatCode ??
-        invoice?.sunatCdrResponse?.code ??
-        ''
-    );
-
-    const rawResponse = typeof invoice?.sunatCdrResponse === 'string'
-        ? (() => {
-            try {
-                return JSON.parse(invoice.sunatCdrResponse);
-            } catch {
-                return null;
-            }
-        })()
-        : invoice?.sunatCdrResponse;
-
-    const responseCode = String(rawResponse?.code ?? qpseCode ?? '');
-    const responseLabel = String(rawResponse?.state_label ?? rawResponse?.estado ?? rawEstado).toUpperCase();
+    // Sirve con el listado sin adjuntos (sunatCode/sunatCdrEstado) y con el CDR completo.
+    const { code: responseCode, label: responseLabel } = respuestaSunat(invoice);
 
     let estadoEnvioSunat = rawEstado;
 
@@ -125,7 +109,8 @@ export const useInvoiceStore = create<IInvoicesState>()(devtools((set, _get) => 
     importReference: 0,
     getAllInvoices: async (params: any, callback?: Function, _allProperties?: boolean) => {
         try {
-            const filteredParams = Object.entries(params)
+            // Sin XML/CDR en cada fila: ver pages/admin/facturacion/adjuntosSunat.ts.
+            const filteredParams = Object.entries({ sinAdjuntos: 'true', ...params })
                 .filter(([_, value]) => value !== undefined)
                 .reduce((obj, [key, value]) => ({ ...obj, [key]: value }), {});
 

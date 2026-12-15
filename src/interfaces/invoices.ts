@@ -17,6 +17,11 @@ export type IInvoices = {
   ordenCompraCliente?: string
   sunatCdrZip: string
   sunatXml: string,
+  // Listado con sinAdjuntos: en vez del XML/CDR, si existen y qué respondió SUNAT.
+  tieneXml?: boolean
+  tieneCdr?: boolean
+  sunatCode?: string | null
+  sunatCdrEstado?: string | null
   s3XmlUrl?: string
   s3CdrUrl?: string
   saldo: number

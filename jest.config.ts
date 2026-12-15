@@ -2,6 +2,11 @@ export default {
     preset: 'ts-jest',
     testEnvironment: 'jsdom',
     setupFilesAfterEnv: ['<rootDir>/src/setupTests.ts'],
+    // Copias viejas del repo dentro de esta carpeta (worktrees y frontend/frontend):
+    // sin esto `npx jest` a secas corre cada suite decenas de veces y jest-haste-map
+    // avisa de módulos duplicados.
+    testPathIgnorePatterns: ['/node_modules/', '/\\.worktrees/', '<rootDir>/frontend/'],
+    modulePathIgnorePatterns: ['/\\.worktrees/', '<rootDir>/frontend/'],
     moduleNameMapper: {
         '\\.(css|less|scss|sass)$': 'identity-obj-proxy',
         '\\.(jpg|jpeg|png|gif|webp|svg)$': '<rootDir>/__mocks__/fileMock.js',

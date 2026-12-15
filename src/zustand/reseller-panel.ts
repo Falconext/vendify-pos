@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { del, get as httpGet, post, patch } from '../utils/fetch';
 import useAlertStore from './alert';
+import { leerClaveInicial, type ClaveInicialDatos } from '../utils/claveInicial';
 
 export interface ResellerDashboardStats {
     saldo: number;
@@ -162,7 +163,7 @@ export interface IResellerPanelState {
         filtros?: { desde?: string; hasta?: string; tipo?: string; estado?: string; page?: number; limit?: number }
     ) => Promise<void>;
     getPlanes: () => Promise<void>;
-    createCliente: (resellerId: number, data: any) => Promise<{ success: boolean; error?: string }>;
+    createCliente: (resellerId: number, data: any) => Promise<{ success: boolean; error?: string; claveInicial?: ClaveInicialDatos | null }>;
     toggleEstadoCliente: (resellerId: number, clienteId: number, nuevoEstado: 'ACTIVO' | 'INACTIVO') => Promise<{ success: boolean; error?: string }>;
     deleteDemoCliente: (resellerId: number, clienteId: number) => Promise<{ success: boolean; error?: string }>;
     getClienteDetalle: (resellerId: number, clienteId: number) => Promise<any>;
@@ -374,7 +375,8 @@ export const useResellerPanelStore = create<IResellerPanelState>((set, get) => (
             if (resp.code === 1) {
                 useAlertStore.setState({ loading: false });
                 useAlertStore.getState().alert('Cliente creado exitosamente', 'success');
-                return { success: true };
+                // Solo viene si no se escribió una clave: el servidor la generó.
+                return { success: true, claveInicial: leerClaveInicial(resp.data, data?.email) };
             } else {
                 useAlertStore.setState({ loading: false });
                 useAlertStore.getState().alert(resp.error || 'Error al crear cliente', 'error');

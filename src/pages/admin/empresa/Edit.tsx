@@ -7,6 +7,7 @@ import Loading from '@/components/Loading';
 import { useEmpresasStore } from '@/zustand/empresas';
 import { useExtentionsStore } from '@/zustand/extentions';
 import useAlertStore from '@/zustand/alert';
+import { TEXTO_SECRETO_GUARDADO, quitarSecretosSinCambio, secretosGuardados, valorInicialSecreto } from '@/utils/secretosEmpresa';
 
 interface FormData {
   id: number;
@@ -43,7 +44,12 @@ interface FormErrors {
 
 const ACCENT = 'var(--accent, #7551FF)';
 
+// Credenciales de terceros que este formulario carga y reenvía al guardar.
+const SECRETOS_FORMULARIO = ['contrasenaPse', 'sunatClientSecret'] as const;
+
 const EditEmpresa = () => {
+  // Credenciales que el servidor tiene guardadas pero no devuelve (llegan como puntos).
+  const [secretosYaGuardados, setSecretosYaGuardados] = useState<Record<string, boolean>>({});
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const { success } = useAlertStore();
@@ -111,15 +117,11 @@ const EditEmpresa = () => {
     }
   }, [id, obtenerEmpresa, getRubros, getUbigeos, getPlanes]);
 
-  console.log(empresa)
-
   // Cargar datos de la empresa en el formulario
   useEffect(() => {
     if (empresa && empresa.id === parseInt(id || '0')) {
-      console.log('Datos de empresa cargados:', empresa);
-      console.log('Rubro:', empresa.rubro);
-      console.log('Plan:', empresa.plan);
 
+      setSecretosYaGuardados(secretosGuardados(empresa, SECRETOS_FORMULARIO));
       setFormData({
         id: empresa.id,
         ruc: empresa.ruc,
@@ -138,9 +140,9 @@ const EditEmpresa = () => {
         fechaActivacion: empresa.fechaActivacion.split('T')[0],
         fechaExpiracion: empresa.fechaExpiracion.split('T')[0],
         usuarioPse: (empresa as any).usuarioPse || '',
-        contrasenaPse: (empresa as any).contrasenaPse || '',
+        contrasenaPse: valorInicialSecreto(empresa, 'contrasenaPse'),
         sunatClientId: (empresa as any).sunatClientId || '',
-        sunatClientSecret: (empresa as any).sunatClientSecret || '',
+        sunatClientSecret: valorInicialSecreto(empresa, 'sunatClientSecret'),
         bancoNombre: (empresa as any).bancoNombre || '',
         numeroCuenta: (empresa as any).numeroCuenta || '',
         cci: (empresa as any).cci || '',
@@ -354,7 +356,8 @@ const EditEmpresa = () => {
 
     setIsSubmitting(true);
     try {
-      await actualizarEmpresa(formData);
+      // Las credenciales que no se tocaron no viajan: el servidor las conserva.
+      await actualizarEmpresa(quitarSecretosSinCambio(formData, secretosYaGuardados, SECRETOS_FORMULARIO));
     } catch (error) {
       console.error('Error al actualizar empresa:', error);
     } finally {
@@ -673,7 +676,7 @@ const EditEmpresa = () => {
                     onChange={handleInputChange}
                     error={errors.contrasenaPse}
                     isLabel
-                    placeholder="Ej. R8101ZBD"
+                    placeholder={secretosYaGuardados.contrasenaPse ? TEXTO_SECRETO_GUARDADO : 'Ej. R8101ZBD'}
                   />
                 </div>
               </div>
@@ -707,7 +710,7 @@ const EditEmpresa = () => {
                       onChange={handleInputChange}
                       error={errors.sunatClientSecret}
                       isLabel
-                      placeholder="client_secret de la API SUNAT"
+                      placeholder={secretosYaGuardados.sunatClientSecret ? TEXTO_SECRETO_GUARDADO : 'client_secret de la API SUNAT'}
                     />
                   </div>
                 </div>
