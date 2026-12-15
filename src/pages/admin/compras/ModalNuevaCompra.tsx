@@ -56,6 +56,18 @@ const esGravadoAfectacion = (tipoAfectacionIGV: unknown) => {
 };
 /** Una línea es gravada salvo que se haya marcado `_gravado: false` al elegir el producto. */
 const esGravadoItem = (item: any) => item?._gravado !== false;
+/**
+ * ¿Se puede marcar la línea "Sin IGV" a mano? Sí en las escritas a mano y en
+ * productos gravados (taxi, combustible o gastos de personas naturales que no
+ * cobran IGV: el comprobante sale con IGV 0). Un producto exonerado/inafecto
+ * ya va sin IGV y no se puede gravar desde aquí: manda su afectación.
+ */
+const puedeMarcarSinIgv = (item: any, productos: any[]) => {
+    const id = Number(item?.productoId || 0);
+    if (!id) return true;
+    const prod = productos.find((p: any) => Number(p.id) === id);
+    return esGravadoAfectacion(prod?.tipoAfectacionIGV ?? '10');
+};
 
 const ModalNuevaCompra = ({ isOpen, onClose, onSuccess, compra }: ModalNuevaCompraProps) => {
     const isEdit = !!compra?.id;
@@ -1872,6 +1884,21 @@ const ModalNuevaCompra = ({ isOpen, onClose, onSuccess, compra }: ModalNuevaComp
                                                         className="w-24 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-right text-sm text-gray-700 focus:border-violet-400 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-gray-200"
                                                     />
                                                 </div>
+                                                {puedeMarcarSinIgv(item, products) && (
+                                                    <label
+                                                        title="El comprobante de esta línea viene con IGV 0 (taxi, combustible, persona natural que no cobra IGV). Su monto entra tal cual y va al SIRE como adquisición no gravada."
+                                                        className="mt-1.5 inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-gray-500 dark:text-gray-400"
+                                                    >
+                                                        <input
+                                                            type="checkbox"
+                                                            name={`sinIgv_${idx}`}
+                                                            checked={!esGravadoItem(item)}
+                                                            onChange={e => updateItem(idx, '_gravado', !e.target.checked)}
+                                                            className="h-3.5 w-3.5 rounded border-gray-300 text-teal-600 focus:ring-teal-500 dark:border-slate-600 dark:bg-slate-800"
+                                                        />
+                                                        Sin IGV
+                                                    </label>
+                                                )}
                                             </td>
                                             <td className="px-3 py-3 text-right font-semibold text-gray-800 dark:text-white">{simbolo} {Number((Number(item.cantidad) || 0) * (Number(item.precioUnitario) || 0)).toFixed(2)}</td>
                                             <td className="px-3 py-3 text-center">
