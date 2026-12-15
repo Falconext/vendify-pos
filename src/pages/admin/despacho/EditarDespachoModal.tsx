@@ -1161,8 +1161,11 @@ export function EditarDespachoModal({ comprobanteId, onClose: cerrarSinCambios, 
 
                         {/* Fecha y N° Orden solo para couriers no-Shalom (para Shalom van en su propio card) */}
                         {!esShalom && (<>
+                            {/* "Fecha" a secas pasaba desapercibido: es el día en que sale el
+                                pedido (ELEINN, 10-12). Igual que en el POS: "Fecha de envío". */}
                             <Calendar
-                                text="Fecha"
+                                text="Fecha de envío"
+                                className="[&_label]:!text-[13px] [&_label]:!text-violet-700 dark:[&_label]:!text-violet-300 [&_input]:!border-2 [&_input]:!border-violet-400 [&_input]:!font-semibold"
                                 name="fechaEstimada"
                                 value={envioData.fechaEstimada ? moment(envioData.fechaEstimada).format('DD/MM/YYYY') : ''}
                                 onChange={(date) => {

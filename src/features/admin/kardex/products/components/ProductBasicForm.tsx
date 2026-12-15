@@ -520,6 +520,22 @@ export const ProductBasicForm: React.FC<{ vm: ViewProps }> = ({ vm }) => {
                         </p>
                     </div>
                 </div>
+                {/* Delivery y servicios: sin esto el % global del vendedor
+                    también se pagaba sobre el delivery (ELEINN, 10-12). */}
+                <label className="flex items-start gap-2 mb-3 cursor-pointer select-none">
+                    <input
+                        type="checkbox"
+                        name="sinComision"
+                        data-testid="producto-sin-comision"
+                        className="mt-0.5 h-4 w-4 rounded border-gray-300 text-violet-600 focus:ring-violet-500"
+                        checked={Boolean((formValues as any)?.sinComision)}
+                        onChange={(e) => setFormValues((prev: any) => ({ ...prev, sinComision: e.target.checked }))}
+                    />
+                    <span className="text-sm text-gray-800 dark:text-gray-200">
+                        <strong>No paga comisión</strong>
+                        <span className="block text-xs text-gray-500 dark:text-gray-400">Para el delivery u otros servicios: no suma comisión a ningún vendedor, ni la del producto ni la global.</span>
+                    </span>
+                </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <InputPro
                         autocomplete="off"

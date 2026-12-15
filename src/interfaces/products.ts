@@ -65,6 +65,8 @@ export type IProduct = {
   costoFijo?: number
   comisionPorVenta?: number
   comisionPorcentaje?: number
+  /** No paga comisión al vendedor (delivery, servicios). */
+  sinComision?: boolean
   imagenUrl?: string | null
   imagenUrlDisplay?: string | null
   imagenesExtra?: string[]
@@ -170,6 +172,8 @@ export type IFormProduct = {
   comisionPorcentaje?: number
   /** Comisión (monto) de sábado y domingo; vacío = la de siempre. */
   comisionFinDeSemana?: string | number
+  /** No paga comisión al vendedor (delivery, servicios). */
+  sinComision?: boolean
   imagenUrl?: string | null
   // Campos Farmacia
   principioActivo?: string

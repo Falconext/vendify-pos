@@ -1531,6 +1531,7 @@ export const useProductModalViewModel = (props: IPropsProducts) => {
             (formValues as any)?.comisionPorcentaje != null
               ? Number((formValues as any).comisionPorcentaje)
               : undefined,
+          sinComision: Boolean((formValues as any)?.sinComision),
           stock: stockPayload,
           // Para que el kardex registre POR QUÉ cambió el stock, no solo quién.
           ...(isEdit && tipoAjusteStock !== 'ninguno' && motivoAjuste
@@ -1756,6 +1757,7 @@ export const useProductModalViewModel = (props: IPropsProducts) => {
           costoFijo: Number((formValues as any).costoFijo || 0),
           comisionPorVenta: Number((formValues as any).comisionPorVenta || 0),
           comisionPorcentaje: Number((formValues as any).comisionPorcentaje || 0),
+          sinComision: Boolean((formValues as any).sinComision),
           atributosTecnicos: atributosTecnicosFinal,
           stock:
             tipoAjusteStock !== "ninguno"
@@ -1895,6 +1897,7 @@ export const useProductModalViewModel = (props: IPropsProducts) => {
               (formValues as any)?.comisionPorcentaje != null
                 ? Number((formValues as any).comisionPorcentaje)
                 : undefined,
+            sinComision: Boolean((formValues as any)?.sinComision),
             stock:
               esFarmaceutico && features.gestionLotes && creationLote.lote
                 ? 0
@@ -2088,6 +2091,7 @@ export const useProductModalViewModel = (props: IPropsProducts) => {
             atributosTecnicos: atributosTecnicosFinal,
             comisionPorVenta: Number((formValues as any).comisionPorVenta || 0),
             comisionPorcentaje: Number((formValues as any).comisionPorcentaje || 0),
+            sinComision: Boolean((formValues as any).sinComision),
             stock: optimisticStock,
             stockBase: optimisticStock,
             stockMinimo: Number(formValues.stockMinimo || 0),

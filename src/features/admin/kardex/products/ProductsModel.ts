@@ -91,6 +91,7 @@ export const initialProductForm: IFormProduct = {
     comisionPorVenta: 0,
     comisionPorcentaje: 0,
     comisionFinDeSemana: '',
+    sinComision: false,
     // Campos Farmacia
     principioActivo: "",
     concentracion: "",
@@ -167,6 +168,7 @@ export const buildEditFormValues = (originalProduct: any): IFormProduct => {
         unidadVenta: (originalProduct as any).unidadVenta || '',
         factorConversion: Number((originalProduct as any).factorConversion || 1),
         localizacion: originalProduct.localizacion || '',
+        sinComision: Boolean((originalProduct as any).sinComision),
         // Datos para envío: si el listado no los trae quedan sin tocar.
         ...medidasEnvioDeProducto(originalProduct),
         porcentajeVenta: Number((originalProduct as any).porcentajeVenta ?? 100),
