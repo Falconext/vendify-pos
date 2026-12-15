@@ -12,7 +12,7 @@ import { esRubroFabricacion } from '@/utils/rubro-features'
 import { AnimatePresence, motion } from 'framer-motion'
 import { accordionReveal, fadeIn, fadeUp, interactiveHover, navItemReveal, navStagger, pageTransition, scaleIn, slideRight } from '@/lib/motion/presets'
 import { useReducedMotionPreference } from '@/lib/motion/reducedMotion'
-import { MODULE_META, LEGACY_MODULE_ROUTES, subItemsDelModulo } from '@/layouts/sidebar/sidebarMeta'
+import { MODULE_META, LEGACY_MODULE_ROUTES, subItemsDelModulo, etiquetaDeRuta } from '@/layouts/sidebar/sidebarMeta'
 import { rutaDeAterrizaje, rutaDeEntradaDelModulo } from '@/layouts/sidebar/rutaDeEntrada'
 import AvisoCouriers from '@/components/AvisoCouriers'
 
@@ -216,6 +216,12 @@ export default function AdminLayout() {
 
     return sorted;
   }, [auth?.empresa?.plan?.modulosAsignados, auth?.rol]);
+
+  // Al entrar por URL o recargar, la migaja toma el nombre de la opción del menú.
+  useEffect(() => {
+    const etiqueta = etiquetaDeRuta(location.pathname, auth, planModules.map(({ modulo }) => modulo));
+    if (etiqueta) setNameNavbar(etiqueta);
+  }, [location.pathname, planModules]);
 
   // Comisiones (Mis Comisiones / Comisiones del equipo) viven dentro del dashboard
   // de finanzas, que pertenece al módulo "mi-negocio" (actual) o "reportes" (legacy).

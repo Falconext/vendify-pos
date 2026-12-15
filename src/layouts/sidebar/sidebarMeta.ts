@@ -342,3 +342,20 @@ export const subItemsDelModulo = (auth: any, modulo: any): SidebarSubItem[] => {
     }];
   });
 };
+
+/**
+ * Nombre de la pantalla para la migaja de la cabecera: el de la opción del menú
+ * cuya ruta coincide (la más específica gana). Al entrar por URL o recargar no
+ * hay clic que lo fije y antes salía la ruta cruda ("Produccion/recetas").
+ */
+export const etiquetaDeRuta = (pathname: string, auth: any, modulos: any[]): string | null => {
+  let mejor: { nombre: string; largo: number } | null = null;
+  for (const modulo of modulos) {
+    for (const item of subItemsDelModulo(auth, modulo)) {
+      if (!item.ruta || item.ruta === '#') continue;
+      const coincide = pathname === item.ruta || pathname.startsWith(`${item.ruta}/`);
+      if (coincide && (!mejor || item.ruta.length > mejor.largo)) mejor = { nombre: item.nombre, largo: item.ruta.length };
+    }
+  }
+  return mejor?.nombre ?? null;
+};

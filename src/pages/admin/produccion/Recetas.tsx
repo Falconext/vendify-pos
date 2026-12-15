@@ -1,816 +1,440 @@
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import apiClient from '@/utils/apiClient';
 import useAlertStore from '@/zustand/alert';
 import { useAuthStore } from '@/zustand/auth';
 import { tieneModuloProduccion } from '@/utils/moduloProduccion';
-import Select from '@/components/Select';
-import InputPro from '@/components/InputPro';
-import { useThemeStore, SIDEBAR_COLOR_HEX } from '@/zustand/theme';
+import HeaderMoreMenu from '@/components/HeaderMoreMenu';
+import TableActionMenu from '@/components/TableActionMenu';
+import ModalConfirm from '@/components/ModalConfirm';
+import { DrawerEstado } from '@/components/DrawerHearth';
+import RecetaDrawer from './RecetaDrawer';
+import {
+  formatCantidad,
+  formatSoles,
+  siguienteCodigoReceta,
+  tonoMargen,
+  type RecetaListada,
+} from './produccionModel';
 
-type Receta = {
-  id: number;
-  codigo: string;
-  nombre: string;
-  version: number;
-  activo: boolean;
-  rendimientoObjetivo: number | string;
-  unidadRendimiento: string;
-  productoFinal?: {
-    codigo?: string;
-    descripcion?: string;
-  };
-  _count?: {
-    componentes?: number;
-    ordenes?: number;
-  };
-};
-
-type ComponenteForm = {
-  productoInsumoId: number | '';
-  cantidadBase: number | '';
-  unidadBase: string;
-};
-
-type ProductoOption = {
-  id: number;
-  codigo?: string;
-  descripcion?: string;
-  codigoBarras?: string;
-};
-
-type SelectOption = {
-  id: number;
-  value: string;
-};
+const CARD = 'rounded-[20px] border border-[rgba(40,30,20,0.09)] bg-[#fffdfa] dark:border-white/10 dark:bg-slate-900';
+const BTN_PRIMARIO = 'inline-flex items-center justify-center gap-2 rounded-xl bg-[#1d1915] px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-black disabled:opacity-60 dark:bg-white dark:text-slate-900 sm:py-2.5';
 
 export default function ProduccionRecetasPage() {
-  const sidebarColor = useThemeStore((s) => s.sidebarColor);
-  const ACCENT = SIDEBAR_COLOR_HEX[sidebarColor] ?? '#7551FF';
   const { auth } = useAuthStore();
+  const navigate = useNavigate();
   const alert = useAlertStore((state) => state.alert);
-  const [loading, setLoading] = useState(false);
-  const [guardando, setGuardando] = useState(false);
-  const [descargandoPlantilla, setDescargandoPlantilla] = useState(false);
-  const [importandoPlantilla, setImportandoPlantilla] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [recetas, setRecetas] = useState<RecetaListada[]>([]);
+  const [busqueda, setBusqueda] = useState('');
+  const [verInactivas, setVerInactivas] = useState(false);
+  const [drawer, setDrawer] = useState<{ open: boolean; recetaId: number | null }>({ open: false, recetaId: null });
+  const [menu, setMenu] = useState<{ receta: RecetaListada; anchor: HTMLElement } | null>(null);
+  const [aEliminar, setAEliminar] = useState<RecetaListada | null>(null);
+  const [eliminando, setEliminando] = useState(false);
+  const [importando, setImportando] = useState(false);
   const inputPlantillaRef = useRef<HTMLInputElement | null>(null);
-  const [recetas, setRecetas] = useState<Receta[]>([]);
-  const [productoOptions, setProductoOptions] = useState<SelectOption[]>([]);
-  const [productoLabelMap, setProductoLabelMap] = useState<
-    Record<number, string>
-  >({});
-  const [componentes, setComponentes] = useState<ComponenteForm[]>([
-    { productoInsumoId: '', cantidadBase: '', unidadBase: 'GR' },
-  ]);
-  const [form, setForm] = useState({
-    productoFinalId: '' as number | '',
-    codigo: '',
-    nombre: '',
-    rendimientoObjetivo: '' as number | '',
-    unidadRendimiento: 'UN',
-  });
 
-  const esFabricacion = useMemo(
-    () => tieneModuloProduccion(auth),
-    [auth],
-  );
-
-  const insumosDuplicados = useMemo(() => {
-    const contador = new Map<number, number>();
-    componentes.forEach((item) => {
-      if (!item.productoInsumoId) return;
-      const id = Number(item.productoInsumoId);
-      contador.set(id, (contador.get(id) || 0) + 1);
-    });
-    return new Set(
-      Array.from(contador.entries())
-        .filter(([, cantidad]) => cantidad > 1)
-        .map(([id]) => id),
-    );
-  }, [componentes]);
-
-  const hayInsumosDuplicados = insumosDuplicados.size > 0;
-
-  const hayInsumoIgualProductoFinal = useMemo(() => {
-    if (!form.productoFinalId) return false;
-    const productoFinalId = Number(form.productoFinalId);
-    return componentes.some(
-      (item) =>
-        item.productoInsumoId &&
-        Number(item.productoInsumoId) === productoFinalId,
-    );
-  }, [componentes, form.productoFinalId]);
-
-  const bloqueoFormulario = hayInsumosDuplicados || hayInsumoIgualProductoFinal;
-
-  const chipsInsumos = useMemo(() => {
-    return componentes
-      .map((item, index) => {
-        if (!item.productoInsumoId) return null;
-        const id = Number(item.productoInsumoId);
-        return {
-          index,
-          id,
-          label: productoLabelMap[id] || `Insumo #${id}`,
-          cantidadBase: item.cantidadBase,
-          unidadBase: item.unidadBase,
-          duplicado: insumosDuplicados.has(id),
-          esProductoFinal:
-            !!form.productoFinalId && id === Number(form.productoFinalId),
-        };
-      })
-      .filter(Boolean) as Array<{
-      index: number;
-      id: number;
-      label: string;
-      cantidadBase: number | '';
-      unidadBase: string;
-      duplicado: boolean;
-      esProductoFinal: boolean;
-    }>;
-  }, [componentes, form.productoFinalId, insumosDuplicados, productoLabelMap]);
-
-  const formatearProducto = (producto: ProductoOption) => {
-    const codigo = producto.codigo || `ID ${producto.id}`;
-    const descripcion = producto.descripcion || 'Sin descripción';
-    const codigoBarras = producto.codigoBarras
-      ? ` · Barras: ${producto.codigoBarras}`
-      : '';
-    return `${codigo} · ${descripcion}${codigoBarras}`;
-  };
-
-  const cargarOpcionesProducto = async (
-    search = '',
-    callback?: () => void,
-  ) => {
-    try {
-      const resp: any = await apiClient.get('/productos', {
-        params: { search, page: 1, limit: 20, incluirVariantes: true },
-      });
-      if (resp?.data?.code === 1) {
-        const productos: ProductoOption[] = resp.data.data?.productos || [];
-        const mapNuevos = productos.reduce<Record<number, string>>(
-          (acumulado, item) => {
-            acumulado[item.id] = formatearProducto(item);
-            return acumulado;
-          },
-          {},
-        );
-        setProductoOptions(
-          productos.map((item) => ({
-            id: item.id,
-            value: formatearProducto(item),
-          })),
-        );
-        setProductoLabelMap((prev) => ({ ...prev, ...mapNuevos }));
-      }
-    } catch {
-      // Se notifica en interacción explícita del usuario al crear/guardar.
-    } finally {
-      callback?.();
-    }
-  };
-
-  const buscarProductos = (query: string, callback: () => void) => {
-    void cargarOpcionesProducto(query, callback);
-  };
+  const habilitado = useMemo(() => tieneModuloProduccion(auth), [auth]);
 
   const cargarRecetas = async () => {
     try {
       setLoading(true);
       const resp: any = await apiClient.get('/produccion/recetas');
-      if (resp?.data?.code === 1) {
-        setRecetas(resp.data.data || []);
-      } else {
-        alert(resp?.data?.message || 'No se pudo cargar recetas', 'error');
-      }
+      if (resp?.data?.code === 1) setRecetas(resp.data.data || []);
+      else alert(resp?.data?.message || 'No se pudo cargar las recetas', 'error');
     } catch (error: any) {
-      alert(
-        error?.response?.data?.message || 'No se pudo cargar recetas',
-        'error',
-      );
+      alert(error?.response?.data?.message || 'No se pudo cargar las recetas', 'error');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (esFabricacion) {
-      void cargarRecetas();
-      void cargarOpcionesProducto();
-    }
-  }, [esFabricacion]);
+    if (habilitado) void cargarRecetas();
+  }, [habilitado]);
 
-  const agregarComponente = () => {
-    setComponentes((prev) => [
-      ...prev,
-      { productoInsumoId: '', cantidadBase: '', unidadBase: 'GR' },
-    ]);
-  };
-
-  const quitarComponente = (index: number) => {
-    setComponentes((prev) => prev.filter((_, idx) => idx !== index));
-  };
-
-  const actualizarComponente = (
-    index: number,
-    field: keyof ComponenteForm,
-    value: string,
-  ) => {
-    setComponentes((prev) =>
-      prev.map((item, idx) => {
-        if (idx !== index) return item;
-        if (field === 'productoInsumoId' || field === 'cantidadBase') {
-          return {
-            ...item,
-            [field]: value === '' ? '' : Number(value),
-          };
-        }
-        return { ...item, [field]: value };
-      }),
-    );
-  };
-
-  const onSelectProductoFinal = (
-    id: any,
-    _value: string,
-    _name: string,
-    _idField?: string,
-  ) => {
-    setForm((prev) => ({
-      ...prev,
-      productoFinalId: id ? Number(id) : '',
-    }));
-  };
-
-  const onSelectProductoInsumo =
-    (index: number) =>
-    (id: any, _value: string, _name: string, _idField?: string) => {
-      actualizarComponente(index, 'productoInsumoId', id ? String(id) : '');
-    };
-
-  const limpiarFormulario = () => {
-    setForm({
-      productoFinalId: '',
-      codigo: '',
-      nombre: '',
-      rendimientoObjetivo: '',
-      unidadRendimiento: 'UN',
-    });
-    setComponentes([{ productoInsumoId: '', cantidadBase: '', unidadBase: 'GR' }]);
-  };
-
-  const crearReceta = async () => {
-    if (!form.productoFinalId || !form.codigo.trim() || !form.nombre.trim()) {
-      alert('Completa producto final, código y nombre', 'warning');
-      return;
-    }
-    if (!form.rendimientoObjetivo) {
-      alert('Ingresa el rendimiento objetivo', 'warning');
-      return;
-    }
-    if (
-      componentes.length === 0 ||
-      componentes.some(
-        (item) => !item.productoInsumoId || !item.cantidadBase || !item.unidadBase,
-      )
-    ) {
-      alert('Completa todos los componentes', 'warning');
-      return;
-    }
-    const insumosUnicos = new Set(
-      componentes.map((item) => Number(item.productoInsumoId)),
-    );
-    if (insumosUnicos.size !== componentes.length) {
-      alert('No repitas el mismo insumo en la receta', 'warning');
-      return;
-    }
-    if (hayInsumoIgualProductoFinal) {
-      alert('El producto final no puede repetirse como insumo', 'warning');
-      return;
-    }
-
-    try {
-      setGuardando(true);
-      const payload = {
-        productoFinalId: Number(form.productoFinalId),
-        codigo: form.codigo.trim(),
-        nombre: form.nombre.trim(),
-        rendimientoObjetivo: Number(form.rendimientoObjetivo),
-        unidadRendimiento: form.unidadRendimiento.trim().toUpperCase(),
-        componentes: componentes.map((item, idx) => ({
-          productoInsumoId: Number(item.productoInsumoId),
-          cantidadBase: Number(item.cantidadBase),
-          unidadBase: item.unidadBase.trim().toUpperCase(),
-          orden: idx + 1,
-        })),
-      };
-
-      const resp: any = await apiClient.post('/produccion/recetas', payload);
-      if (resp?.data?.code === 1) {
-        alert('Receta creada correctamente', 'success');
-        limpiarFormulario();
-        await cargarRecetas();
-      } else {
-        alert(resp?.data?.message || 'No se pudo crear receta', 'error');
-      }
-    } catch (error: any) {
-      alert(
-        error?.response?.data?.message || 'No se pudo crear receta',
-        'error',
+  const activas = recetas.filter((r) => r.activo);
+  const inactivas = recetas.length - activas.length;
+  const visibles = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    return recetas
+      .filter((r) => verInactivas || r.activo)
+      .filter((r) =>
+        !q ||
+        [r.nombre, r.codigo, r.productoFinal?.descripcion, r.productoFinal?.codigo]
+          .some((t) => (t || '').toLowerCase().includes(q)),
       );
-    } finally {
-      setGuardando(false);
-    }
-  };
+  }, [recetas, busqueda, verInactivas]);
+
+  const resumen = useMemo(() => {
+    const conMargen = activas.filter((r) => r.costeo?.margenPorcentaje != null);
+    const promedio = conMargen.length
+      ? conMargen.reduce((acc, r) => acc + Number(r.costeo?.margenPorcentaje), 0) / conMargen.length
+      : null;
+    const bajo = conMargen.filter((r) => Number(r.costeo?.margenPorcentaje) < 20).length;
+    const sinCosto = activas.filter((r) => (r.costeo?.insumosSinCosto || 0) > 0).length;
+    return { promedio, bajo, sinCosto };
+  }, [activas]);
+
+  const codigoSugerido = useMemo(() => siguienteCodigoReceta(recetas.map((r) => r.codigo)), [recetas]);
+
+  const abrirNueva = () => setDrawer({ open: true, recetaId: null });
+  const abrirEditar = (id: number) => setDrawer({ open: true, recetaId: id });
 
   const descargarPlantilla = async () => {
     try {
-      setDescargandoPlantilla(true);
-      const resp = await apiClient.get('/produccion/plantilla-carga', {
-        responseType: 'blob',
-      });
-      const blob = new Blob([resp.data], {
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      });
-      const url = window.URL.createObjectURL(blob);
+      const resp = await apiClient.get('/produccion/plantilla-carga', { responseType: 'blob' });
+      const url = window.URL.createObjectURL(
+        new Blob([resp.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+      );
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'plantilla_fabricacion_vendify.xlsx';
+      a.download = 'plantilla_produccion.xlsx';
       a.click();
       window.URL.revokeObjectURL(url);
     } catch (error: any) {
-      alert(
-        error?.response?.data?.message || 'No se pudo descargar la plantilla',
-        'error',
-      );
-    } finally {
-      setDescargandoPlantilla(false);
+      alert(error?.response?.data?.message || 'No se pudo descargar la plantilla', 'error');
     }
   };
 
   const importarPlantilla = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-
-    const allowedTypes = [
-      'application/vnd.ms-excel',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    ];
-    if (!allowedTypes.includes(file.type) && !file.name.endsWith('.xlsx')) {
-      alert('Selecciona un archivo Excel válido (.xlsx)', 'warning');
+    if (!file.name.toLowerCase().endsWith('.xlsx') && !file.name.toLowerCase().endsWith('.xls')) {
+      alert('Selecciona un archivo Excel (.xlsx)', 'warning');
       event.target.value = '';
       return;
     }
-
     try {
-      setImportandoPlantilla(true);
+      setImportando(true);
       const formData = new FormData();
       formData.append('file', file);
-      const resp: any = await apiClient.post(
-        '/produccion/importar-plantilla',
-        formData,
-        { headers: { 'Content-Type': 'multipart/form-data' } },
-      );
-
-      if (resp?.data?.code === 1) {
-        const data = resp.data.data || {};
-        alert(
-          `Importación completada. Productos: +${data?.productos?.creados || 0} nuevos, ${data?.productos?.actualizados || 0} actualizados. Recetas: +${data?.recetas?.creadas || 0}. Órdenes: +${data?.ordenes?.creadas || 0}.`,
-          'success',
-        );
-        await cargarRecetas();
-      } else {
-        alert(resp?.data?.message || 'No se pudo importar plantilla', 'error');
-      }
-    } catch (error: any) {
+      const resp: any = await apiClient.post('/produccion/importar-plantilla', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      if (resp?.data?.code !== 1) throw new Error(resp?.data?.message);
+      const d = resp.data.data || {};
       alert(
-        error?.response?.data?.message || 'No se pudo importar plantilla',
-        'error',
+        `Importado: ${d?.productos?.creados || 0} productos nuevos, ${d?.productos?.actualizados || 0} actualizados, ${d?.recetas?.creadas || 0} recetas y ${d?.ordenes?.creadas || 0} órdenes.`,
+        'success',
       );
+      await cargarRecetas();
+    } catch (error: any) {
+      alert(error?.response?.data?.message || error?.message || 'No se pudo importar el archivo', 'error');
     } finally {
-      setImportandoPlantilla(false);
+      setImportando(false);
       event.target.value = '';
     }
   };
 
-  if (!esFabricacion) {
+  const duplicar = async (r: RecetaListada) => {
+    try {
+      const resp: any = await apiClient.post(`/produccion/recetas/${r.id}/duplicar`, {});
+      if (resp?.data?.code !== 1) throw new Error(resp?.data?.message);
+      alert(`Copia creada: ${resp.data.data?.codigo}`, 'success');
+      await cargarRecetas();
+      if (resp.data.data?.id) abrirEditar(resp.data.data.id);
+    } catch (error: any) {
+      alert(error?.response?.data?.message || error?.message || 'No se pudo duplicar la receta', 'error');
+    }
+  };
+
+  const cambiarActivo = async (r: RecetaListada) => {
+    try {
+      const resp: any = await apiClient.patch(`/produccion/recetas/${r.id}`, { activo: !r.activo });
+      if (resp?.data?.code !== 1) throw new Error(resp?.data?.message);
+      alert(r.activo ? 'Receta desactivada' : 'Receta activada', 'success');
+      await cargarRecetas();
+    } catch (error: any) {
+      alert(error?.response?.data?.message || error?.message || 'No se pudo cambiar el estado', 'error');
+    }
+  };
+
+  const eliminar = async () => {
+    if (!aEliminar) return;
+    try {
+      setEliminando(true);
+      const resp: any = await apiClient.delete(`/produccion/recetas/${aEliminar.id}`);
+      if (resp?.data?.code !== 1) throw new Error(resp?.data?.message);
+      alert(
+        resp.data.data?.accion === 'desactivada'
+          ? 'La receta ya se usó en órdenes: quedó desactivada para no perder ese historial'
+          : 'Receta eliminada',
+        'success',
+      );
+      setAEliminar(null);
+      await cargarRecetas();
+    } catch (error: any) {
+      alert(error?.response?.data?.message || error?.message || 'No se pudo eliminar la receta', 'error');
+    } finally {
+      setEliminando(false);
+    }
+  };
+
+  if (!habilitado) {
     return (
-      <div
-        className="min-h-screen -m-5 p-5 bg-[#F7F8FB] dark:bg-[#0A0D14] font-jakarta"
-      >
-        <div className="max-w-xl mx-auto mt-10 bg-white dark:bg-[#111827] rounded-3xl shadow-[0_2px_20px_rgba(15,23,42,0.05)] p-8 text-center">
-          <div className="h-14 w-14 rounded-2xl bg-amber-50 dark:bg-amber-900/20 text-amber-500 dark:text-amber-400 grid place-items-center mx-auto mb-4">
-            <Icon icon="solar:lock-keyhole-minimalistic-linear" className="text-3xl" />
-          </div>
-          <h2 className="text-[18px] font-extrabold text-slate-800 dark:text-white">
-            Módulo no disponible
-          </h2>
-          <p className="text-sm text-slate-400 mt-1">
-            Tu plan no incluye el módulo de Producción.
-          </p>
+      <div className="p-4 md:p-6">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-800">
+          Tu plan no incluye el módulo de Producción.
         </div>
       </div>
     );
   }
 
   return (
-    <div
-      className="min-h-screen -m-5 p-5 bg-[#F7F8FB] dark:bg-[#0A0D14] font-jakarta"
-    >
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm text-slate-400 mb-5">
-        <Icon icon="solar:home-smile-linear" className="text-base" />
-        <span>Panel</span>
-        <Icon icon="solar:alt-arrow-right-linear" className="text-xs" />
-        <span>Producción</span>
-        <Icon icon="solar:alt-arrow-right-linear" className="text-xs" />
-        <span className="font-semibold" style={{ color: ACCENT }}>
-          Recetas
-        </span>
-      </div>
-
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
-        <div className="min-w-0">
-          <h1 className="text-[22px] font-extrabold text-slate-800 dark:text-white tracking-tight">
-            Recetas de Producción
-          </h1>
-          <p className="text-sm text-slate-400 mt-0.5">
-            Configura insumos y rendimientos para cada producto final.
+    <div className="space-y-5 p-4 md:p-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-[26px] font-bold text-[#1d1915] dark:text-white">Recetas</h1>
+          <p className="text-sm text-[#6b645c] dark:text-slate-400">
+            Qué insumos lleva cada producto que fabricas, cuánto te cuesta hacerlo y cuánto ganas.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={() => void descargarPlantilla()}
-            disabled={descargandoPlantilla}
-            className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors"
-          >
-            <Icon icon="solar:download-minimalistic-linear" />
-            {descargandoPlantilla ? 'Descargando…' : 'Descargar plantilla'}
-          </button>
-          <input
-            ref={inputPlantillaRef}
-            type="file"
-            accept=".xlsx,.xls"
-            className="hidden"
-            onChange={(e) => void importarPlantilla(e)}
+        <div className="flex items-center gap-2">
+          <input ref={inputPlantillaRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={(e) => void importarPlantilla(e)} />
+          <HeaderMoreMenu
+            label={importando ? 'Importando…' : 'Excel'}
+            items={[
+              { key: 'plantilla', label: 'Descargar plantilla', icon: 'solar:download-minimalistic-linear', onClick: () => void descargarPlantilla() },
+              { key: 'importar', label: 'Importar recetas desde Excel', icon: 'solar:upload-minimalistic-linear', onClick: () => inputPlantillaRef.current?.click(), disabled: importando },
+            ]}
           />
-          <button
-            onClick={() => inputPlantillaRef.current?.click()}
-            disabled={importandoPlantilla}
-            className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors"
-          >
-            <Icon icon="solar:upload-minimalistic-linear" />
-            {importandoPlantilla ? 'Importando…' : 'Importar Excel'}
-          </button>
-          <button
-            onClick={() => void cargarRecetas()}
-            className="h-9 px-4 rounded-xl text-white text-sm font-bold flex items-center gap-1.5 shadow-lg shadow-violet-500/30 hover:brightness-105 transition-all"
-            style={{ background: ACCENT }}
-          >
-            <Icon
-              icon="solar:refresh-linear"
-              className={loading ? 'animate-spin' : ''}
-            />
-            Recargar
+          <button type="button" className={BTN_PRIMARIO} onClick={abrirNueva}>
+            <Icon icon="lucide:plus" width={16} /> Nueva receta
           </button>
         </div>
       </div>
 
-      {/* Banner de ayuda */}
-      <div className="flex items-start gap-3 bg-white dark:bg-[#111827] rounded-2xl shadow-[0_2px_20px_rgba(15,23,42,0.05)] p-4 mb-5">
-        <div className="h-9 w-9 rounded-xl bg-violet-50 dark:bg-violet-900/20 text-violet-600 dark:text-violet-400 grid place-items-center shrink-0">
-          <Icon icon="solar:lightbulb-bolt-linear" className="text-lg" />
+      {recetas.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Indicador titulo="Recetas activas" valor={String(activas.length)} detalle={inactivas ? `${inactivas} inactivas` : undefined} />
+          <Indicador
+            titulo="Margen promedio"
+            valor={resumen.promedio === null ? '—' : `${resumen.promedio.toFixed(1)}%`}
+            tono={tonoMargen(resumen.promedio)}
+          />
+          <Indicador titulo="Con margen bajo" valor={String(resumen.bajo)} detalle="menos de 20%" tono={resumen.bajo ? 'saffron' : 'plain'} />
+          <Indicador titulo="Con insumos sin costo" valor={String(resumen.sinCosto)} detalle="el costo real es mayor" tono={resumen.sinCosto ? 'saffron' : 'plain'} />
         </div>
-        <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-          Flujo rápido: 1) Descarga plantilla, 2) completa hojas{' '}
-          <strong className="text-slate-700 dark:text-slate-200">PRODUCTOS</strong> y{' '}
-          <strong className="text-slate-700 dark:text-slate-200">RECETAS</strong>, 3) opcional hoja{' '}
-          <strong className="text-slate-700 dark:text-slate-200">ORDENES</strong>, 4) importa el
-          archivo para crear todo de una vez.
+      )}
+
+      {loading ? (
+        <div className={`${CARD} flex items-center justify-center gap-2 py-20 text-sm text-[#978f86]`}>
+          <Icon icon="line-md:loading-twotone-loop" width={22} /> Cargando recetas…
+        </div>
+      ) : recetas.length === 0 ? (
+        <EstadoVacio onNueva={abrirNueva} onImportar={() => inputPlantillaRef.current?.click()} onPlantilla={() => void descargarPlantilla()} />
+      ) : (
+        <div className={`${CARD} overflow-hidden`}>
+          <div className="flex flex-col gap-3 border-b border-[rgba(40,30,20,0.09)] p-4 sm:flex-row sm:items-center dark:border-white/10">
+            <div className="relative flex-1">
+              <Icon icon="solar:magnifer-linear" width={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#978f86]" />
+              <input
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                placeholder="Buscar por receta, producto o código"
+                className="h-11 w-full rounded-xl border border-[rgba(40,30,20,0.12)] bg-transparent pl-10 pr-3 text-sm outline-none focus:border-[rgba(40,30,20,0.32)] dark:border-white/10 dark:text-slate-100"
+              />
+            </div>
+            {inactivas > 0 && (
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-[#6b645c] dark:text-slate-400">
+                <input type="checkbox" checked={verInactivas} onChange={(e) => setVerInactivas(e.target.checked)} className="h-4 w-4 rounded" />
+                Ver inactivas ({inactivas})
+              </label>
+            )}
+          </div>
+
+          {visibles.length === 0 ? (
+            <p className="p-8 text-center text-sm text-[#978f86]">Ninguna receta coincide con la búsqueda.</p>
+          ) : (
+            <ul className="divide-y divide-[rgba(40,30,20,0.07)] dark:divide-white/5">
+              {visibles.map((r) => (
+                <FilaReceta
+                  key={r.id}
+                  receta={r}
+                  onAbrir={() => abrirEditar(r.id)}
+                  onMenu={(anchor) => setMenu({ receta: r, anchor })}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      <TableActionMenu isOpen={!!menu} anchorEl={menu?.anchor ?? null} onClose={() => setMenu(null)} className="min-w-[220px]">
+        {menu && (
+          <>
+            <MenuItem icon="solar:pen-linear" label="Editar" onClick={() => { abrirEditar(menu.receta.id); setMenu(null); }} />
+            {menu.receta.activo && (
+              <MenuItem
+                icon="solar:play-circle-linear"
+                label="Producir con esta receta"
+                onClick={() => { navigate(`/administrador/produccion/ordenes?recetaId=${menu.receta.id}`); setMenu(null); }}
+              />
+            )}
+            <MenuItem icon="solar:copy-linear" label="Duplicar" onClick={() => { void duplicar(menu.receta); setMenu(null); }} />
+            <MenuItem
+              icon={menu.receta.activo ? 'solar:eye-closed-linear' : 'solar:eye-linear'}
+              label={menu.receta.activo ? 'Desactivar' : 'Activar'}
+              onClick={() => { void cambiarActivo(menu.receta); setMenu(null); }}
+            />
+            <MenuItem icon="solar:trash-bin-minimalistic-linear" label="Eliminar" danger onClick={() => { setAEliminar(menu.receta); setMenu(null); }} />
+          </>
+        )}
+      </TableActionMenu>
+
+      <ModalConfirm
+        isOpenModal={!!aEliminar}
+        setIsOpenModal={(v) => { if (!v) setAEliminar(null); }}
+        confirmSubmit={() => void eliminar()}
+        confirmLoading={eliminando}
+        confirmText="Eliminar"
+        title="Eliminar receta"
+        information={
+          aEliminar?._count?.ordenes
+            ? `"${aEliminar.nombre}" ya se usó en ${aEliminar._count.ordenes} orden(es). No se borra: queda desactivada para conservar ese historial.`
+            : `¿Eliminar "${aEliminar?.nombre}"? Esta acción no se puede deshacer.`
+        }
+      />
+
+      <RecetaDrawer
+        isOpen={drawer.open}
+        recetaId={drawer.recetaId}
+        codigoSugerido={codigoSugerido}
+        onClose={() => setDrawer((d) => ({ ...d, open: false }))}
+        onGuardada={() => { setDrawer((d) => ({ ...d, open: false })); void cargarRecetas(); }}
+      />
+    </div>
+  );
+}
+
+function Indicador({ titulo, valor, detalle, tono = 'plain' }: { titulo: string; valor: string; detalle?: string; tono?: 'spruce' | 'saffron' | 'ember' | 'plain' }) {
+  const color = { spruce: 'text-[#0a7a63] dark:text-emerald-300', saffron: 'text-[#8f600a] dark:text-amber-300', ember: 'text-[#b53f19] dark:text-orange-300', plain: 'text-[#1d1915] dark:text-slate-100' }[tono];
+  return (
+    <div className={`${CARD} px-4 py-3`}>
+      <p className="text-[13px] font-semibold text-[#6b645c] dark:text-slate-400">{titulo}</p>
+      <p className={`text-[24px] font-bold leading-tight ${color}`} style={{ fontFamily: "'Bricolage Grotesque', 'Manrope', sans-serif" }}>{valor}</p>
+      {detalle && <p className="text-[12px] text-[#978f86]">{detalle}</p>}
+    </div>
+  );
+}
+
+function FilaReceta({ receta: r, onAbrir, onMenu }: { receta: RecetaListada; onAbrir: () => void; onMenu: (anchor: HTMLElement) => void }) {
+  const insumos = r.componentes || [];
+  const margen = r.costeo?.margenPorcentaje ?? null;
+  const inicial = (r.productoFinal?.descripcion || r.nombre || '?').trim().charAt(0).toUpperCase();
+  return (
+    <li
+      role="button"
+      tabIndex={0}
+      onClick={onAbrir}
+      onKeyDown={(e) => { if (e.key === 'Enter') onAbrir(); }}
+      className={`grid cursor-pointer grid-cols-[auto_1fr_auto] items-center gap-4 px-4 py-4 transition-colors hover:bg-[#f7f3ed] md:grid-cols-[auto_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] dark:hover:bg-slate-800/60 ${r.activo ? '' : 'opacity-60'}`}
+    >
+      {r.productoFinal?.imagenUrl ? (
+        <img src={r.productoFinal.imagenUrl} alt="" className="h-12 w-12 rounded-xl object-cover" />
+      ) : (
+        <span className="grid h-12 w-12 place-items-center rounded-xl bg-[#f8ecd2] text-lg font-bold text-[#8f600a] dark:bg-amber-500/15 dark:text-amber-300">{inicial}</span>
+      )}
+
+      <div className="min-w-0">
+        <p className="truncate text-[15px] font-bold text-[#1d1915] dark:text-slate-100">
+          {r.nombre}
+          {!r.activo && <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-500 dark:bg-slate-800">Inactiva</span>}
+        </p>
+        <p className="truncate text-[13px] text-[#6b645c] dark:text-slate-400">
+          {r.codigo} · Rinde {formatCantidad(r.rendimientoObjetivo)} {r.unidadRendimiento}
+          {r._count?.ordenes ? ` · ${r._count.ordenes} orden${r._count.ordenes === 1 ? '' : 'es'}` : ''}
+        </p>
+        <div className="mt-1.5 flex flex-wrap gap-1">
+          {insumos.slice(0, 3).map((c) => (
+            <span key={c.id} className="max-w-[180px] truncate rounded-full bg-[#f3eee6] px-2 py-0.5 text-[11.5px] font-medium text-[#6b645c] dark:bg-slate-800 dark:text-slate-300">
+              {formatCantidad(c.cantidadBase)} {c.unidadBase} {c.productoInsumo?.descripcion}
+            </span>
+          ))}
+          {insumos.length > 3 && (
+            <span className="rounded-full bg-[#f3eee6] px-2 py-0.5 text-[11.5px] font-semibold text-[#6b645c] dark:bg-slate-800 dark:text-slate-300">+{insumos.length - 3}</span>
+          )}
+        </div>
+      </div>
+
+      <div className="hidden md:block">
+        <p className="text-[12px] font-semibold text-[#978f86]">Costo por {r.unidadRendimiento || 'UN'}</p>
+        <p className="text-[15px] font-bold text-[#1d1915] dark:text-slate-100">{formatSoles(r.costeo?.costoPorUnidad)}</p>
+        {(r.costeo?.insumosSinCosto || 0) > 0 && <p className="text-[11.5px] font-semibold text-[#8f600a]">Faltan costos</p>}
+      </div>
+
+      <div className="hidden md:block">
+        <p className="text-[12px] font-semibold text-[#978f86]">Precio · margen</p>
+        <p className="text-[15px] font-bold text-[#1d1915] dark:text-slate-100">{formatSoles(r.costeo?.precioVenta)}</p>
+        <p className="text-[12.5px] font-bold">
+          <DrawerEstado label={margen === null ? 'Sin precio' : `${margen.toFixed(1)}%`} tone={tonoMargen(margen)} />
         </p>
       </div>
 
-      {/* Card: Nueva Receta */}
-      <div className="bg-white dark:bg-[#111827] rounded-3xl shadow-[0_2px_20px_rgba(15,23,42,0.05)] p-5 space-y-4 mb-5">
-        <div className="flex items-center gap-2.5">
-          <div className="h-8 w-8 rounded-xl bg-violet-50 dark:bg-violet-900/20 text-violet-600 dark:text-violet-400 grid place-items-center">
-            <Icon icon="solar:add-square-linear" className="text-lg" />
-          </div>
-          <h2 className="text-base font-bold text-slate-800 dark:text-white">Nueva Receta</h2>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
-          <div className="md:col-span-2">
-            <Select
-              label="Producto final"
-              name="productoFinal"
-              options={productoOptions}
-              onChange={onSelectProductoFinal}
-              isSearch
-              handleGetData={buscarProductos}
-              withLabel
-              error={null}
-            />
-          </div>
-          <InputPro
-            name="codigo"
-            isLabel
-            label="Código receta"
-            placeholder="Ej: REC-001"
-            value={form.codigo}
-            onChange={(e) =>
-              setForm((prev) => ({ ...prev, codigo: e.target.value }))
-            }
-          />
-          <InputPro
-            name="nombre"
-            isLabel
-            label="Nombre receta"
-            placeholder="Nombre de receta"
-            value={form.nombre}
-            onChange={(e) =>
-              setForm((prev) => ({ ...prev, nombre: e.target.value }))
-            }
-          />
-          <InputPro
-            name="rendimientoObjetivo"
-            type="number"
-            isLabel
-            label="Rendimiento objetivo"
-            placeholder="Ej: 100"
-            value={form.rendimientoObjetivo}
-            onChange={(e) =>
-              setForm((prev) => ({
-                ...prev,
-                rendimientoObjetivo: e.target.value
-                  ? Number(e.target.value)
-                  : '',
-              }))
-            }
-          />
-          <InputPro
-            name="unidadRendimiento"
-            isLabel
-            label="Unidad rendimiento"
-            placeholder="Ej: LT, KG, UN"
-            value={form.unidadRendimiento}
-            onChange={(e) =>
-              setForm((prev) => ({
-                ...prev,
-                unidadRendimiento: e.target.value.toUpperCase(),
-              }))
-            }
-          />
-        </div>
+      <button
+        type="button"
+        aria-label="Acciones"
+        onClick={(e) => { e.stopPropagation(); onMenu(e.currentTarget); }}
+        className="grid h-10 w-10 place-items-center rounded-xl text-[#978f86] hover:bg-[#efe9df] hover:text-[#1d1915] dark:hover:bg-slate-700"
+      >
+        <Icon icon="solar:menu-dots-bold" width={18} />
+      </button>
+    </li>
+  );
+}
 
-        <div className="space-y-2.5 pt-1">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-bold text-slate-700 dark:text-slate-200">Componentes</p>
-            <button
-              onClick={agregarComponente}
-              className="h-9 px-3.5 rounded-xl border-2 text-sm font-bold flex items-center gap-1.5 transition-colors hover:bg-violet-50 dark:hover:bg-violet-900/20"
-              style={{ borderColor: `${ACCENT}55`, color: ACCENT }}
-            >
-              <Icon icon="solar:add-circle-linear" /> Agregar componente
-            </button>
-          </div>
-          {chipsInsumos.length > 0 && (
-            <div className="flex flex-wrap gap-2 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/50 p-3">
-              {chipsInsumos.map((chip) => (
-                <div
-                  key={`${chip.id}-${chip.index}`}
-                  className={`inline-flex items-center gap-2 pl-3 pr-1.5 py-1 rounded-full text-xs font-semibold ${
-                    chip.duplicado || chip.esProductoFinal
-                      ? 'bg-rose-50 dark:bg-rose-900/20 text-rose-600 dark:text-rose-400'
-                      : 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400'
-                  }`}
-                >
-                  <span>{chip.label}</span>
-                  <input
-                    type="number"
-                    min={0}
-                    value={chip.cantidadBase}
-                    onChange={(e) =>
-                      actualizarComponente(
-                        chip.index,
-                        'cantidadBase',
-                        e.target.value,
-                      )
-                    }
-                    className="w-20 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-0.5 text-[11px] text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[var(--accent)]"
-                    title="Cantidad base"
-                  />
-                  <input
-                    type="text"
-                    value={chip.unidadBase}
-                    onChange={(e) =>
-                      actualizarComponente(
-                        chip.index,
-                        'unidadBase',
-                        e.target.value.toUpperCase(),
-                      )
-                    }
-                    className="w-16 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-0.5 text-[11px] uppercase text-slate-700 dark:text-slate-200 focus:outline-none focus:border-[var(--accent)]"
-                    title="Unidad base"
-                  />
-                  <button
-                    onClick={() => quitarComponente(chip.index)}
-                    disabled={componentes.length === 1}
-                    className="h-5 w-5 grid place-items-center rounded-full hover:bg-black/10 dark:hover:bg-white/10 disabled:opacity-50"
-                  >
-                    <Icon icon="solar:close-circle-bold" />
-                  </button>
-                </div>
-              ))}
+function MenuItem({ icon, label, onClick, danger }: { icon: string; label: string; onClick: () => void; danger?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium ${danger ? 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20' : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-slate-700'}`}
+    >
+      <Icon icon={icon} width={18} /> {label}
+    </button>
+  );
+}
+
+function EstadoVacio({ onNueva, onImportar, onPlantilla }: { onNueva: () => void; onImportar: () => void; onPlantilla: () => void }) {
+  const pasos = [
+    { icon: 'solar:box-linear', titulo: 'Arma la receta', texto: 'Elige el producto que fabricas y los insumos que lleva, con sus cantidades.' },
+    { icon: 'solar:wallet-money-linear', titulo: 'Mira tu costo', texto: 'Krezka suma el costo de los insumos y te dice cuánto ganas por unidad.' },
+    { icon: 'solar:play-circle-linear', titulo: 'Produce', texto: 'Crea una orden: al terminarla se descuentan los insumos y entra el producto al stock.' },
+  ];
+  return (
+    <div className={`${CARD} px-6 py-12 text-center`}>
+      <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-[#f8ecd2] text-[#8f600a] dark:bg-amber-500/15 dark:text-amber-300">
+        <Icon icon="solar:document-add-linear" width={30} />
+      </span>
+      <h2 className="mt-4 text-[20px] font-bold text-[#1d1915] dark:text-slate-100">Aún no tienes recetas</h2>
+      <p className="mx-auto mt-1 max-w-md text-sm text-[#6b645c] dark:text-slate-400">
+        Una receta dice qué insumos se usan para fabricar un producto. Es el primer paso para producir.
+      </p>
+      <div className="mx-auto mt-8 grid max-w-3xl gap-3 text-left sm:grid-cols-3">
+        {pasos.map((p, i) => (
+          <div key={p.titulo} className="rounded-2xl bg-[#f7f3ed] p-4 dark:bg-slate-800/60">
+            <div className="flex items-center gap-2 text-[#1d1915] dark:text-slate-100">
+              <Icon icon={p.icon} width={20} />
+              <span className="text-sm font-bold">{i + 1}. {p.titulo}</span>
             </div>
-          )}
-          {hayInsumosDuplicados && (
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-rose-600">
-              <Icon icon="solar:danger-triangle-linear" />
-              Tienes insumos repetidos. Debes dejar solo uno por componente.
-            </p>
-          )}
-          {hayInsumoIgualProductoFinal && (
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-rose-600">
-              <Icon icon="solar:danger-triangle-linear" />
-              El producto final no puede estar en la lista de insumos.
-            </p>
-          )}
-          {componentes.map((item, index) => (
-            <div key={index} className="grid grid-cols-1 md:grid-cols-4 gap-2">
-              <div
-                className={
-                  item.productoInsumoId &&
-                  (insumosDuplicados.has(Number(item.productoInsumoId)) ||
-                    (form.productoFinalId &&
-                      Number(item.productoInsumoId) === Number(form.productoFinalId)))
-                    ? 'rounded-xl ring-2 ring-rose-300'
-                    : ''
-                }
-              >
-                <Select
-                  label={`Insumo #${index + 1}`}
-                  name={`insumo-${index}`}
-                  options={productoOptions}
-                  onChange={onSelectProductoInsumo(index)}
-                  isSearch
-                  handleGetData={buscarProductos}
-                  value={
-                    item.productoInsumoId
-                      ? productoLabelMap[Number(item.productoInsumoId)] || ''
-                      : ''
-                  }
-                  withLabel
-                  error={null}
-                />
-              </div>
-              <InputPro
-                name={`cantidadBase-${index}`}
-                type="number"
-                isLabel
-                label="Cantidad base"
-                placeholder="Cantidad base"
-                value={item.cantidadBase}
-                onChange={(e) =>
-                  actualizarComponente(index, 'cantidadBase', e.target.value)
-                }
-              />
-              <InputPro
-                name={`unidadBase-${index}`}
-                isLabel
-                label="Unidad base"
-                placeholder="GR, ML, UN..."
-                value={item.unidadBase}
-                onChange={(e) =>
-                  actualizarComponente(
-                    index,
-                    'unidadBase',
-                    e.target.value.toUpperCase(),
-                  )
-                }
-              />
-              <button
-                onClick={() => quitarComponente(index)}
-                disabled={componentes.length === 1}
-                className="h-11 mt-7 px-3.5 rounded-xl border border-rose-200 dark:border-rose-900/50 text-sm font-semibold text-rose-600 dark:text-rose-400 flex items-center justify-center gap-1.5 hover:bg-rose-50 dark:hover:bg-rose-900/20 disabled:opacity-50 transition-colors"
-              >
-                <Icon icon="solar:trash-bin-trash-linear" /> Quitar
-              </button>
-            </div>
-          ))}
-        </div>
-
-        <div className="pt-1">
-          <button
-            onClick={() => void crearReceta()}
-            disabled={guardando || bloqueoFormulario}
-            className="h-11 px-5 rounded-2xl text-white text-sm font-bold flex items-center gap-1.5 shadow-lg shadow-violet-500/30 hover:brightness-105 disabled:opacity-50 disabled:shadow-none transition-all"
-            style={{ background: ACCENT }}
-          >
-            <Icon icon="solar:diskette-linear" className="text-lg" />
-            {guardando ? 'Guardando…' : 'Crear receta'}
-          </button>
-        </div>
-      </div>
-
-      {/* Card: Recetas registradas */}
-      <div className="bg-white dark:bg-[#111827] rounded-3xl shadow-[0_2px_20px_rgba(15,23,42,0.05)] overflow-hidden">
-        <div className="flex items-center gap-2.5 px-5 py-4 border-b border-slate-100 dark:border-slate-800">
-          <div className="h-8 w-8 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 grid place-items-center">
-            <Icon icon="solar:notebook-linear" className="text-lg" />
+            <p className="mt-1.5 text-[13px] text-[#6b645c] dark:text-slate-400">{p.texto}</p>
           </div>
-          <h2 className="text-base font-bold text-slate-800 dark:text-white">
-            Recetas registradas
-          </h2>
-          <span className="ml-auto text-sm text-slate-400 font-medium">
-            {recetas.length.toLocaleString('es-PE')} recetas
-          </span>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[820px]">
-            <thead>
-              <tr className="text-[11px] font-bold uppercase tracking-wide text-slate-400 border-b border-slate-100 dark:border-slate-800">
-                <th className="py-3 pl-5 pr-3">Código</th>
-                <th className="py-3 px-3">Nombre</th>
-                <th className="py-3 px-3">Producto Final</th>
-                <th className="py-3 px-3">Rendimiento</th>
-                <th className="py-3 px-3">Componentes</th>
-                <th className="py-3 px-3 pr-5">Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <tr key={i} className="border-b border-slate-50 dark:border-slate-800">
-                    <td colSpan={6} className="py-3.5 px-5">
-                      <div className="h-6 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />
-                    </td>
-                  </tr>
-                ))
-              ) : recetas.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-16 text-center">
-                    <Icon
-                      icon="solar:notebook-linear"
-                      className="text-5xl text-slate-200 dark:text-slate-700 mx-auto mb-2"
-                    />
-                    <p className="text-slate-400 text-sm">
-                      Aún no hay recetas.
-                    </p>
-                  </td>
-                </tr>
-              ) : (
-                recetas.map((item) => (
-                  <tr
-                    key={item.id}
-                    className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50/60 dark:hover:bg-slate-800/60 transition-colors"
-                  >
-                    <td className="py-3 pl-5 pr-3">
-                      <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
-                        {item.codigo}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="h-8 w-8 rounded-full bg-gradient-to-br from-violet-400 to-indigo-500 text-white grid place-items-center text-xs font-bold shrink-0">
-                          {String(item.nombre || '?').charAt(0).toUpperCase()}
-                        </div>
-                        <span className="font-semibold text-slate-700 dark:text-slate-200 text-sm truncate max-w-[200px]">
-                          {item.nombre}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 text-sm text-slate-500 dark:text-slate-400 truncate max-w-[220px]">
-                      {item.productoFinal?.descripcion || '—'}
-                    </td>
-                    <td className="py-3 px-3 font-bold text-slate-800 dark:text-white text-sm">
-                      {item.rendimientoObjetivo} {item.unidadRendimiento}
-                    </td>
-                    <td className="py-3 px-3 text-sm text-slate-500 dark:text-slate-400">
-                      {item._count?.componentes || 0}
-                    </td>
-                    <td className="py-3 px-3 pr-5">
-                      {item.activo ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                          Activa
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
-                          <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-                          Inactiva
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        ))}
       </div>
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
+        <button type="button" className={BTN_PRIMARIO} onClick={onNueva}>
+          <Icon icon="lucide:plus" width={16} /> Crear mi primera receta
+        </button>
+        <button type="button" onClick={onImportar} className="inline-flex items-center gap-2 rounded-xl border border-[rgba(40,30,20,0.12)] px-4 py-2.5 text-sm font-bold text-[#1d1915] hover:bg-[#f7f3ed] dark:border-white/10 dark:text-slate-100 dark:hover:bg-slate-800">
+          <Icon icon="solar:upload-minimalistic-linear" width={16} /> Importar desde Excel
+        </button>
+      </div>
+      <button type="button" onClick={onPlantilla} className="mt-3 text-[13px] font-semibold text-[#6b645c] underline-offset-2 hover:underline dark:text-slate-400">
+        Descargar la plantilla de Excel
+      </button>
     </div>
   );
 }

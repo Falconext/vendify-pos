@@ -1,50 +1,62 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Icon } from '@iconify/react';
 import apiClient from '@/utils/apiClient';
 import useAlertStore from '@/zustand/alert';
 import { useAuthStore } from '@/zustand/auth';
 import { tieneModuloProduccion } from '@/utils/moduloProduccion';
 import { etiquetaVariante, varianteQueFalta } from '@/features/admin/kardex/entradasSalidas/EntradasSalidasModel';
 import Select from '@/components/Select';
-import InputPro from '@/components/InputPro';
-import Button from '@/components/Button';
-import DataTable from '@/components/Datatable';
 import Modal from '@/components/Modal';
 import TableActionMenu from '@/components/TableActionMenu';
-import { Icon } from '@iconify/react/dist/iconify.js';
-import { Calendar } from '@/components/Date';
-
-const ACCENT = 'var(--accent, #7551FF)';
+import ModalConfirm from '@/components/ModalConfirm';
+import DrawerHearth, {
+  DRAWER_BTN,
+  DRAWER_H3,
+  DRAWER_INPUT,
+  DRAWER_MONTO_STYLE,
+  DRAWER_WELL,
+  DrawerEstado,
+  DrawerHeader,
+} from '@/components/DrawerHearth';
+import {
+  COLUMNAS_TABLERO,
+  ESTADOS_ORDEN,
+  accionesOrden,
+  alertaMerma,
+  formatCantidad,
+  formatSoles,
+  materialesParaOrden,
+  sugerirLote,
+  type EstadoOrden,
+  type RecetaListada,
+} from './produccionModel';
 
 type Orden = {
   id: number;
   loteProduccion: string;
-  estado: string;
+  estado: EstadoOrden;
   cantidadObjetivo: number | string;
   cantidadProducida: number | string;
   mermaTotal: number | string;
   mermaValorizada?: number | string;
   creadoEn: string;
-  receta?: {
-    id: number;
-    codigo?: string;
-    nombre?: string;
-    mermaObjetivoPorcentaje?: number | string;
-  };
+  fechaProgramada?: string | null;
+  fechaFin?: string | null;
+  receta?: { id: number; codigo?: string; nombre?: string; mermaObjetivoPorcentaje?: number | string } | null;
   productoFinal?: { id: number; codigo?: string; descripcion?: string; valoresAtributos?: unknown };
 };
 
 type OrdenDetalle = {
   id: number;
   loteProduccion: string;
-  estado: string;
   cantidadObjetivo: number | string;
   componentes: Array<{
     productoInsumoId: number;
     cantidadTeorica: number | string;
-    cantidadConsumida: number | string;
     mermaCantidad: number | string;
     unidad: string;
-    productoInsumo?: { id: number; codigo?: string; descripcion?: string };
+    productoInsumo?: { codigo?: string; descripcion?: string };
   }>;
 };
 
@@ -61,50 +73,7 @@ type ResumenMaterial = {
   mermaValorizada?: number;
 };
 
-type ResumenTotales = {
-  teorico: number;
-  consumido: number;
-  merma: number;
-  mermaValorizada: number;
-};
-
-type VarianteOption = {
-  id: number;
-  descripcion?: string;
-  valoresAtributos?: unknown;
-  stock?: number | string;
-};
-
-type RecetaOption = {
-  id: number;
-  codigo?: string;
-  nombre?: string;
-  productoFinal?: { id: number; descripcion?: string; variantes?: VarianteOption[] };
-};
-
-type ProductoOption = {
-  id: number;
-  codigo?: string;
-  descripcion?: string;
-  codigoBarras?: string;
-  variantes?: VarianteOption[];
-};
-
-type SelectOption = {
-  id: number | string;
-  value: string;
-};
-
-type MetodoSalidaLotes = 'LIFO' | 'FIFO' | 'FEFO';
-
-type HistorialConfig = {
-  id: number;
-  detalle?: string;
-  autorNombre: string;
-  creadoEn: string;
-};
-
-type ComponenteEjecucionForm = {
+type ComponenteEjecucion = {
   productoInsumoId: number;
   codigo: string;
   descripcion: string;
@@ -115,1331 +84,725 @@ type ComponenteEjecucionForm = {
   observacion: string;
 };
 
+type MetodoSalidaLotes = 'LIFO' | 'FIFO' | 'FEFO';
+
+const CARD = 'rounded-[20px] border border-[rgba(40,30,20,0.09)] bg-[#fffdfa] dark:border-white/10 dark:bg-slate-900';
+const BTN_PRIMARIO = 'inline-flex items-center justify-center gap-2 rounded-xl bg-[#1d1915] px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-black disabled:opacity-60 dark:bg-white dark:text-slate-900 sm:py-2.5';
+const LABEL = 'mb-1.5 block text-[13px] font-semibold text-[#6b645c] dark:text-slate-400';
+
+const METODOS: Array<{ id: MetodoSalidaLotes; titulo: string; texto: string }> = [
+  { id: 'FIFO', titulo: 'Primero el más antiguo', texto: 'FIFO: sale primero el lote que entró antes.' },
+  { id: 'FEFO', titulo: 'Primero el que vence antes', texto: 'FEFO: para insumos con fecha de vencimiento.' },
+  { id: 'LIFO', titulo: 'Primero el más reciente', texto: 'LIFO: sale primero el último lote que entró.' },
+];
+
+const fechaCorta = (iso?: string | null) =>
+  iso ? new Date(iso).toLocaleDateString('es-PE', { day: '2-digit', month: 'short' }) : '';
+
+const hoyInput = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 export default function ProduccionOrdenesPage() {
   const { auth } = useAuthStore();
   const alert = useAlertStore((state) => state.alert);
-  const [loading, setLoading] = useState(false);
-  const [guardando, setGuardando] = useState(false);
-  const [estadoFiltro, setEstadoFiltro] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const habilitado = useMemo(() => tieneModuloProduccion(auth), [auth]);
+
+  const [loading, setLoading] = useState(true);
   const [ordenes, setOrdenes] = useState<Orden[]>([]);
-  const [resumenOrdenId, setResumenOrdenId] = useState<number | null>(null);
-  const [resumenMateriales, setResumenMateriales] = useState<ResumenMaterial[]>([]);
-  const [resumenTotales, setResumenTotales] = useState<ResumenTotales | null>(
-    null,
-  );
-  const [recetasBase, setRecetasBase] = useState<RecetaOption[]>([]);
-  const [recetaOptions, setRecetaOptions] = useState<SelectOption[]>([]);
-  const [productoOptions, setProductoOptions] = useState<SelectOption[]>([]);
-  const [productosBase, setProductosBase] = useState<ProductoOption[]>([]);
-  // Variantes del modelo elegido: la orden se hace sobre una de ellas.
-  const [variantesModelo, setVariantesModelo] = useState<VarianteOption[]>([]);
+  const [recetas, setRecetas] = useState<RecetaListada[]>([]);
+  const [verAnuladas, setVerAnuladas] = useState(false);
+  const [menu, setMenu] = useState<{ orden: Orden; anchor: HTMLElement } | null>(null);
+  const [aAnular, setAAnular] = useState<Orden | null>(null);
+
+  // Nueva orden
+  const [nuevaOpen, setNuevaOpen] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [recetaId, setRecetaId] = useState<number | ''>('');
   const [varianteId, setVarianteId] = useState<number | ''>('');
-  const [ordenesCreadas, setOrdenesCreadas] = useState(0);
-  const [metodoSalidaLotes, setMetodoSalidaLotes] =
-    useState<MetodoSalidaLotes>('LIFO');
+  const [cantidad, setCantidad] = useState<number | ''>('');
+  const [lote, setLote] = useState('');
+  const [fechaProgramada, setFechaProgramada] = useState('');
+
+  // Ajustes
+  const [ajustesOpen, setAjustesOpen] = useState(false);
+  const [metodo, setMetodo] = useState<MetodoSalidaLotes>('LIFO');
   const [guardandoMetodo, setGuardandoMetodo] = useState(false);
-  const [historialConfig, setHistorialConfig] = useState<HistorialConfig[]>([]);
-  const [isHistorialModalOpen, setIsHistorialModalOpen] = useState(false);
-  const [openAccionesId, setOpenAccionesId] = useState<number | null>(null);
-  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
-  const [isFinalizarModalOpen, setIsFinalizarModalOpen] = useState(false);
-  const [cargandoFinalizar, setCargandoFinalizar] = useState(false);
+  const [historial, setHistorial] = useState<Array<{ id: number; detalle?: string; autorNombre: string; creadoEn: string }>>([]);
+
+  // Finalizar
+  const [finalizar, setFinalizar] = useState<OrdenDetalle | null>(null);
   const [guardandoFinalizar, setGuardandoFinalizar] = useState(false);
-  const [ordenFinalizar, setOrdenFinalizar] = useState<OrdenDetalle | null>(null);
-  const [ejecucionForm, setEjecucionForm] = useState({
-    fechaInicio: '',
-    fechaFin: '',
-    cantidadProducida: '' as number | '',
-    mermaTotal: '' as number | '',
-    observaciones: '',
-    componentes: [] as ComponenteEjecucionForm[],
-  });
+  const [producida, setProducida] = useState<number | ''>('');
+  const [observaciones, setObservaciones] = useState('');
+  const [fechaEjecucion, setFechaEjecucion] = useState('');
+  const [componentesEjec, setComponentesEjec] = useState<ComponenteEjecucion[]>([]);
 
-  const mermaTotalCalculada = useMemo(
-    () =>
-      ejecucionForm.componentes.reduce(
-        (acc, item) => acc + Number(item.mermaCantidad || 0),
-        0,
-      ),
-    [ejecucionForm.componentes],
-  );
-
-  const [form, setForm] = useState({
-    recetaId: '' as number | '',
-    productoFinalId: '' as number | '',
-    loteProduccion: '',
-    cantidadObjetivo: '' as number | '',
-  });
-
-  const metodoSalidaOptions: SelectOption[] = [
-    { id: 'LIFO', value: 'LIFO (último que entra, primero que sale)' },
-    { id: 'FIFO', value: 'FIFO (primero que entra, primero que sale)' },
-    { id: 'FEFO', value: 'FEFO (vence primero, sale primero)' },
-  ];
-
-  const estadoOptions: SelectOption[] = [
-    { id: 'TODOS', value: 'Todos' },
-    { id: 'BORRADOR', value: 'BORRADOR' },
-    { id: 'PLANIFICADA', value: 'PLANIFICADA' },
-    { id: 'EN_PROCESO', value: 'EN PROCESO' },
-    { id: 'FINALIZADA', value: 'FINALIZADA' },
-    { id: 'ANULADA', value: 'ANULADA' },
-  ];
-
-  const esFabricacion = useMemo(
-    () => tieneModuloProduccion(auth),
-    [auth],
-  );
-
-  const nombreProductoFinal = (producto?: Orden['productoFinal']) => {
-    const descripcion = producto?.descripcion || '-';
-    const falta = varianteQueFalta(descripcion, producto?.valoresAtributos);
-    return falta ? `${descripcion} · ${falta}` : descripcion;
-  };
-
-  const formatearReceta = (item: RecetaOption) => {
-    const codigo = item.codigo || `REC-${item.id}`;
-    const nombre = item.nombre || 'Sin nombre';
-    const productoFinal = item.productoFinal?.descripcion
-      ? ` · ${item.productoFinal.descripcion}`
-      : '';
-    return `${codigo} · ${nombre}${productoFinal}`;
-  };
-
-  const formatearProducto = (producto: ProductoOption) => {
-    const codigo = producto.codigo || `ID ${producto.id}`;
-    const descripcion = producto.descripcion || 'Sin descripción';
-    const codigoBarras = producto.codigoBarras
-      ? ` · Barras: ${producto.codigoBarras}`
-      : '';
-    return `${codigo} · ${descripcion}${codigoBarras}`;
-  };
-
-  const cargarRecetasActivas = async () => {
-    try {
-      const resp: any = await apiClient.get('/produccion/recetas', {
-        params: { activo: true },
-      });
-      if (resp?.data?.code === 1) {
-        const data: RecetaOption[] = resp.data.data || [];
-        setRecetasBase(data);
-        setRecetaOptions(
-          data.map((item) => ({
-            id: item.id,
-            value: formatearReceta(item),
-          })),
-        );
-      }
-    } catch {
-      // la validación final ocurre al guardar orden
-    }
-  };
-
-  const cargarConfiguracionProduccion = async () => {
-    try {
-      const resp: any = await apiClient.get('/produccion/config');
-      if (resp?.data?.code === 1) {
-        const metodo = String(resp.data.data?.metodoSalidaLotes || 'LIFO')
-          .trim()
-          .toUpperCase() as MetodoSalidaLotes;
-        setMetodoSalidaLotes(
-          metodo === 'FIFO' || metodo === 'FEFO' ? metodo : 'LIFO',
-        );
-      }
-    } catch {
-      // Si falla config, se mantiene LIFO.
-    }
-  };
-
-  const cargarHistorialConfiguracion = async () => {
-    try {
-      const resp: any = await apiClient.get('/produccion/config/historial', {
-        params: { limit: 6 },
-      });
-      if (resp?.data?.code === 1) {
-        setHistorialConfig(resp.data.data || []);
-      }
-    } catch {
-      // opcional para vista
-    }
-  };
-
-  const guardarConfiguracionProduccion = async (metodo: MetodoSalidaLotes) => {
-    try {
-      setGuardandoMetodo(true);
-      const resp: any = await apiClient.patch('/produccion/config', {
-        metodoSalidaLotes: metodo,
-      });
-      if (resp?.data?.code === 1) {
-        setMetodoSalidaLotes(metodo);
-        alert('Método de salida actualizado', 'success');
-        await cargarHistorialConfiguracion();
-      } else {
-        alert(
-          resp?.data?.message || 'No se pudo actualizar método de salida',
-          'error',
-        );
-      }
-    } catch (error: any) {
-      alert(
-        error?.response?.data?.message ||
-          'No se pudo actualizar método de salida',
-        'error',
-      );
-    } finally {
-      setGuardandoMetodo(false);
-    }
-  };
-
-  const cargarOpcionesProducto = async (
-    search = '',
-    callback?: () => void,
-  ) => {
-    try {
-      const resp: any = await apiClient.get('/productos', {
-        params: { search, page: 1, limit: 20, incluirVariantes: true },
-      });
-      if (resp?.data?.code === 1) {
-        const productos: ProductoOption[] = resp.data.data?.productos || [];
-        setProductosBase(productos);
-        setProductoOptions(
-          productos.map((item) => ({
-            id: item.id,
-            value: formatearProducto(item),
-          })),
-        );
-      }
-    } catch {
-      // la validación final ocurre al guardar orden
-    } finally {
-      callback?.();
-    }
-  };
-
-  const buscarProductos = (query: string, callback: () => void) => {
-    void cargarOpcionesProducto(query, callback);
-  };
+  // Resumen
+  const [resumen, setResumen] = useState<{ orden: Orden; materiales: ResumenMaterial[]; mermaValorizada: number } | null>(null);
 
   const cargarOrdenes = async () => {
     try {
-      setLoading(true);
-      const params: any = {};
-      if (estadoFiltro) params.estado = estadoFiltro;
-      const resp: any = await apiClient.get('/produccion/ordenes', { params });
-      if (resp?.data?.code === 1) {
-        setOrdenes(resp.data.data?.data || []);
-      } else {
-        alert(resp?.data?.message || 'No se pudo cargar órdenes', 'error');
-      }
+      const resp: any = await apiClient.get('/produccion/ordenes', { params: { limit: 200 } });
+      if (resp?.data?.code === 1) setOrdenes(resp.data.data?.data || []);
+      else alert(resp?.data?.message || 'No se pudo cargar las órdenes', 'error');
     } catch (error: any) {
-      alert(
-        error?.response?.data?.message || 'No se pudo cargar órdenes',
-        'error',
-      );
+      alert(error?.response?.data?.message || 'No se pudo cargar las órdenes', 'error');
     } finally {
       setLoading(false);
     }
   };
 
+  const cargarRecetas = async () => {
+    try {
+      const resp: any = await apiClient.get('/produccion/recetas', { params: { activo: true } });
+      if (resp?.data?.code === 1) setRecetas(resp.data.data || []);
+    } catch {
+      // sin recetas, el panel de nueva orden lo dice
+    }
+  };
+
+  const cargarAjustes = async () => {
+    try {
+      const [conf, hist]: any[] = await Promise.all([
+        apiClient.get('/produccion/config'),
+        apiClient.get('/produccion/config/historial', { params: { limit: 6 } }),
+      ]);
+      const m = String(conf?.data?.data?.metodoSalidaLotes || 'LIFO').toUpperCase();
+      setMetodo(m === 'FIFO' || m === 'FEFO' ? m : 'LIFO');
+      if (hist?.data?.code === 1) setHistorial(hist.data.data || []);
+    } catch {
+      // se queda LIFO, igual que el backend
+    }
+  };
+
   useEffect(() => {
-    if (esFabricacion) {
-      void cargarOrdenes();
-    }
-  }, [esFabricacion, estadoFiltro]);
+    if (!habilitado) return;
+    void cargarOrdenes();
+    void cargarRecetas();
+  }, [habilitado]);
 
+  const abrirNueva = (idReceta?: number) => {
+    setRecetaId(idReceta ?? '');
+    setVarianteId('');
+    setCantidad('');
+    setFechaProgramada('');
+    setLote(sugerirLote(ordenes.map((o) => o.loteProduccion)));
+    setNuevaOpen(true);
+  };
+
+  // "Producir con esta receta" desde Recetas llega con ?recetaId=
   useEffect(() => {
-    if (esFabricacion) {
-      void cargarRecetasActivas();
-      void cargarOpcionesProducto();
-      void cargarConfiguracionProduccion();
-      void cargarHistorialConfiguracion();
-    }
-  }, [esFabricacion]);
+    const id = Number(searchParams.get('recetaId'));
+    if (!id || loading || !recetas.length) return;
+    abrirNueva(id);
+    searchParams.delete('recetaId');
+    setSearchParams(searchParams, { replace: true });
+  }, [searchParams, loading, recetas.length]);
 
-  const obtenerAlertaMerma = (orden: Orden) => {
-    if (orden.estado !== 'FINALIZADA') {
-      return { label: 'Sin cierre', className: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-gray-400' };
-    }
-    const producida = Number(orden.cantidadProducida || 0);
-    if (producida <= 0) {
-      return {
-        label: 'Finalizada sin producción',
-        className: 'bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400',
-      };
-    }
-    const mermaPct = (Number(orden.mermaTotal || 0) / producida) * 100;
-    const objetivo = Number(orden.receta?.mermaObjetivoPorcentaje || 0);
-    if (mermaPct <= objetivo) {
-      return {
-        label: `OK ${mermaPct.toFixed(2)}% / Obj ${objetivo.toFixed(2)}%`,
-        className: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400',
-      };
-    }
-    if (mermaPct <= objetivo * 1.2 || objetivo === 0) {
-      return {
-        label: `Alerta ${mermaPct.toFixed(2)}% / Obj ${objetivo.toFixed(2)}%`,
-        className: 'bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400',
-      };
-    }
-    return {
-      label: `Crítica ${mermaPct.toFixed(2)}% / Obj ${objetivo.toFixed(2)}%`,
-      className: 'bg-rose-50 text-rose-600 dark:bg-rose-900/20 dark:text-rose-400',
-    };
-  };
-
-  const estadoPill = (estado: string) => {
-    const map: Record<string, { bg: string; text: string; dot: string }> = {
-      BORRADOR: { bg: 'bg-slate-100 dark:bg-slate-800', text: 'text-slate-600 dark:text-gray-300', dot: 'bg-slate-400' },
-      PLANIFICADA: { bg: 'bg-blue-50 dark:bg-blue-900/20', text: 'text-blue-600 dark:text-blue-400', dot: 'bg-blue-500' },
-      EN_PROCESO: { bg: 'bg-amber-50 dark:bg-amber-900/20', text: 'text-amber-600 dark:text-amber-400', dot: 'bg-amber-500' },
-      FINALIZADA: { bg: 'bg-emerald-50 dark:bg-emerald-900/20', text: 'text-emerald-600 dark:text-emerald-400', dot: 'bg-emerald-500' },
-      ANULADA: { bg: 'bg-rose-50 dark:bg-rose-900/20', text: 'text-rose-600 dark:text-rose-400', dot: 'bg-rose-500' },
-    };
-    return (
-      map[estado] || { bg: 'bg-slate-100 dark:bg-slate-800', text: 'text-slate-600 dark:text-gray-300', dot: 'bg-slate-400' }
-    );
-  };
-
-  const onSelectReceta = (
-    id: any,
-    _value: string,
-    _name: string,
-    _idField?: string,
-  ) => {
-    const recetaId = id ? Number(id) : '';
-    const receta = recetasBase.find((item) => item.id === Number(id));
-    setVariantesModelo(receta?.productoFinal?.variantes ?? []);
-    setVarianteId('');
-    setForm((prev) => ({
-      ...prev,
-      recetaId,
-      productoFinalId: receta?.productoFinal?.id ?? prev.productoFinalId,
-    }));
-  };
-
-  const onSelectProductoFinal = (
-    id: any,
-    _value: string,
-    _name: string,
-    _idField?: string,
-  ) => {
-    const producto = productosBase.find((item) => item.id === Number(id));
-    setVariantesModelo(producto?.variantes ?? []);
-    setVarianteId('');
-    setForm((prev) => ({
-      ...prev,
-      productoFinalId: id ? Number(id) : '',
-    }));
-  };
-
-  const onSelectMetodoSalida = (
-    id: any,
-    _value: string,
-    _name: string,
-    _idField?: string,
-  ) => {
-    const metodo = String(id || '')
-      .trim()
-      .toUpperCase() as MetodoSalidaLotes;
-    if (metodo === 'LIFO' || metodo === 'FIFO' || metodo === 'FEFO') {
-      void guardarConfiguracionProduccion(metodo);
-    }
-  };
-
-  const onSelectEstadoFiltro = (
-    id: any,
-    _value: string,
-    _name: string,
-    _idField?: string,
-  ) => {
-    const estado = String(id || '').trim().toUpperCase();
-    setEstadoFiltro(estado === 'TODOS' ? '' : estado);
-  };
+  const recetaElegida = recetas.find((r) => r.id === Number(recetaId));
+  const variantes = recetaElegida?.productoFinal?.variantes ?? [];
+  const materiales = useMemo(() => materialesParaOrden(recetaElegida, cantidad), [recetaElegida, cantidad]);
+  const costoEstimado = materiales.reduce((acc, m) => acc + m.costo, 0);
 
   const crearOrden = async () => {
-    if (!form.loteProduccion.trim() || !form.cantidadObjetivo) {
-      alert('Completa lote y cantidad objetivo', 'warning');
-      return;
-    }
-    if (!form.recetaId && !form.productoFinalId) {
-      alert('Debes enviar receta ID o producto final ID', 'warning');
-      return;
-    }
-    if (variantesModelo.length > 0 && !varianteId) {
-      alert('Elige la talla o el color que vas a producir', 'warning');
-      return;
-    }
-
+    if (!recetaElegida) return alert('Elige la receta a producir', 'warning');
+    if (variantes.length > 0 && !varianteId) return alert('Elige la talla o el color que vas a producir', 'warning');
+    if (!cantidad || Number(cantidad) <= 0) return alert('Indica cuánto vas a producir', 'warning');
+    if (!lote.trim()) return alert('Ponle un número de lote', 'warning');
     try {
       setGuardando(true);
-      const payload: any = {
-        loteProduccion: form.loteProduccion.trim(),
-        cantidadObjetivo: Number(form.cantidadObjetivo),
+      const payload: Record<string, unknown> = {
+        recetaId: recetaElegida.id,
+        loteProduccion: lote.trim(),
+        cantidadObjetivo: Number(cantidad),
       };
-      if (form.recetaId) payload.recetaId = Number(form.recetaId);
       if (varianteId) payload.productoFinalId = Number(varianteId);
-      else if (form.productoFinalId) payload.productoFinalId = Number(form.productoFinalId);
-
+      if (fechaProgramada) payload.fechaProgramada = `${fechaProgramada}T12:00:00`;
       const resp: any = await apiClient.post('/produccion/ordenes', payload);
-      if (resp?.data?.code === 1) {
-        alert('Orden creada correctamente', 'success');
-        // Se conserva la receta: lo normal es seguir con la siguiente talla.
-        setVarianteId('');
-        setOrdenesCreadas((n) => n + 1);
-        setForm((prev) => ({
-          ...prev,
-          loteProduccion: '',
-          cantidadObjetivo: '',
-        }));
-        await cargarOrdenes();
-      } else {
-        alert(resp?.data?.message || 'No se pudo crear orden', 'error');
-      }
+      if (resp?.data?.code !== 1) throw new Error(resp?.data?.message);
+      alert('Orden creada', 'success');
+      setNuevaOpen(false);
+      await cargarOrdenes();
     } catch (error: any) {
-      alert(
-        error?.response?.data?.message || 'No se pudo crear orden',
-        'error',
-      );
+      alert(error?.response?.data?.message || error?.message || 'No se pudo crear la orden', 'error');
     } finally {
       setGuardando(false);
     }
   };
 
-  const cambiarEstado = async (ordenId: number, estado: string) => {
+  const cambiarEstado = async (orden: Orden, estado: EstadoOrden) => {
     try {
-      const resp: any = await apiClient.patch(
-        `/produccion/ordenes/${ordenId}/estado`,
-        { estado },
-      );
-      if (resp?.data?.code === 1) {
-        alert('Estado actualizado', 'success');
-        await cargarOrdenes();
-      } else {
-        alert(resp?.data?.message || 'No se pudo actualizar estado', 'error');
-      }
+      const resp: any = await apiClient.patch(`/produccion/ordenes/${orden.id}/estado`, { estado });
+      if (resp?.data?.code !== 1) throw new Error(resp?.data?.message);
+      alert(`Orden ${orden.loteProduccion}: ${ESTADOS_ORDEN[estado].label.toLowerCase()}`, 'success');
+      await cargarOrdenes();
     } catch (error: any) {
-      alert(
-        error?.response?.data?.message || 'No se pudo actualizar estado',
-        'error',
-      );
+      alert(error?.response?.data?.message || error?.message || 'No se pudo cambiar el estado', 'error');
     }
   };
 
-  const abrirFinalizarOrden = async (ordenId: number) => {
+  const abrirFinalizar = async (orden: Orden) => {
     try {
-      setCargandoFinalizar(true);
-      const resp: any = await apiClient.get(`/produccion/ordenes/${ordenId}`);
-      if (resp?.data?.code !== 1) {
-        alert(resp?.data?.message || 'No se pudo cargar orden', 'error');
-        return;
-      }
-      const orden = resp.data.data as OrdenDetalle;
-      const ahora = new Date();
-      const isoLocal = (d: Date) => {
-        const offset = d.getTimezoneOffset();
-        const local = new Date(d.getTime() - offset * 60000);
-        return local.toISOString().slice(0, 16);
-      };
-      const componentes = (orden.componentes || []).map((item) => ({
-        productoInsumoId: Number(item.productoInsumoId),
-        codigo: item.productoInsumo?.codigo || `ID ${item.productoInsumoId}`,
-        descripcion: item.productoInsumo?.descripcion || 'Sin descripción',
-        unidad: item.unidad || 'UN',
-        cantidadTeorica: Number(item.cantidadTeorica || 0),
-        cantidadConsumida: Number(item.cantidadTeorica || 0),
-        mermaCantidad: Number(item.mermaCantidad || 0),
-        observacion: '',
-      }));
-      setOrdenFinalizar(orden);
-      setEjecucionForm({
-        fechaInicio: isoLocal(ahora),
-        fechaFin: isoLocal(ahora),
-        cantidadProducida:
-          Number(orden.cantidadObjetivo || 0) > 0
-            ? Number(orden.cantidadObjetivo || 0)
-            : '',
-        mermaTotal: '',
-        observaciones: '',
-        componentes,
-      });
-      setIsFinalizarModalOpen(true);
+      const resp: any = await apiClient.get(`/produccion/ordenes/${orden.id}`);
+      if (resp?.data?.code !== 1) throw new Error(resp?.data?.message);
+      const d = resp.data.data as OrdenDetalle;
+      setProducida(Number(d.cantidadObjetivo) || '');
+      setObservaciones('');
+      setFechaEjecucion(hoyInput());
+      setComponentesEjec(
+        (d.componentes || []).map((c) => ({
+          productoInsumoId: Number(c.productoInsumoId),
+          codigo: c.productoInsumo?.codigo || `ID ${c.productoInsumoId}`,
+          descripcion: c.productoInsumo?.descripcion || 'Sin descripción',
+          unidad: c.unidad || 'UN',
+          cantidadTeorica: Number(c.cantidadTeorica || 0),
+          cantidadConsumida: Number(c.cantidadTeorica || 0),
+          mermaCantidad: Number(c.mermaCantidad || 0),
+          observacion: '',
+        })),
+      );
+      setFinalizar(d);
     } catch (error: any) {
-      alert(error?.response?.data?.message || 'No se pudo cargar orden', 'error');
-    } finally {
-      setCargandoFinalizar(false);
+      alert(error?.response?.data?.message || error?.message || 'No se pudo abrir la orden', 'error');
     }
   };
 
-  const actualizarComponenteEjecucion = (
-    index: number,
-    field: 'cantidadConsumida' | 'mermaCantidad' | 'observacion',
-    value: string,
-  ) => {
-    setEjecucionForm((prev) => ({
-      ...prev,
-      componentes: prev.componentes.map((item, idx) =>
-        idx === index
-          ? {
-              ...item,
-              [field]:
-                field === 'observacion'
-                  ? value
-                  : value === ''
-                    ? ''
-                    : Number(value),
-            }
-          : item,
-      ),
-    }));
-  };
+  const mermaTotal = componentesEjec.reduce((acc, c) => acc + Number(c.mermaCantidad || 0), 0);
 
-  const toDisplayDate = (isoLike: string) => {
-    if (!isoLike) return '';
-    const d = new Date(isoLike);
-    if (Number.isNaN(d.getTime())) return '';
-    const day = String(d.getDate()).padStart(2, '0');
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const year = d.getFullYear();
-    return `${day}/${month}/${year}`;
-  };
-
-  const toIsoFromDisplayDate = (displayDate: string) => {
-    if (!displayDate) return '';
-    const [day, month, year] = displayDate.split('/');
-    if (!day || !month || !year) return '';
-    return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}T00:00`;
-  };
-
-  const finalizarOrden = async () => {
-    if (!ordenFinalizar) return;
-    if (!ejecucionForm.cantidadProducida || Number(ejecucionForm.cantidadProducida) <= 0) {
-      alert('Ingresa cantidad producida mayor a 0', 'warning');
-      return;
+  const confirmarFinalizar = async () => {
+    if (!finalizar) return;
+    if (!producida || Number(producida) <= 0) return alert('Indica cuánto se produjo', 'warning');
+    if (componentesEjec.some((c) => c.cantidadConsumida === '' || Number(c.cantidadConsumida) < 0 || Number(c.mermaCantidad || 0) < 0)) {
+      return alert('Revisa lo usado y la merma: no pueden quedar vacíos ni ser negativos', 'warning');
     }
-    if (!ejecucionForm.componentes.length) {
-      alert('La orden no tiene componentes para ejecutar', 'warning');
-      return;
-    }
-    if (
-      ejecucionForm.componentes.some(
-        (item) =>
-          item.cantidadConsumida === '' ||
-          Number(item.cantidadConsumida) < 0 ||
-          item.mermaCantidad === '' ||
-          Number(item.mermaCantidad) < 0,
-      )
-    ) {
-      alert('Revisa consumos/mermas: no pueden ser negativos', 'warning');
-      return;
-    }
-
     try {
       setGuardandoFinalizar(true);
-      const payload = {
-        fechaInicio: ejecucionForm.fechaInicio
-          ? new Date(ejecucionForm.fechaInicio).toISOString()
-          : undefined,
-        fechaFin: ejecucionForm.fechaFin
-          ? new Date(ejecucionForm.fechaFin).toISOString()
-          : undefined,
-        cantidadProducida: Number(ejecucionForm.cantidadProducida),
-        mermaTotal: mermaTotalCalculada,
-        observaciones: ejecucionForm.observaciones || undefined,
-        componentes: ejecucionForm.componentes.map((item) => ({
-          productoInsumoId: item.productoInsumoId,
-          cantidadConsumida: Number(item.cantidadConsumida || 0),
-          mermaCantidad: Number(item.mermaCantidad || 0),
-          observacion: item.observacion || undefined,
+      // Hoy = ahora; otro día = mediodía de ese día (sin saltar de fecha por zona horaria).
+      const ahora = !fechaEjecucion || fechaEjecucion === hoyInput()
+        ? new Date().toISOString()
+        : new Date(`${fechaEjecucion}T12:00:00`).toISOString();
+      const resp: any = await apiClient.post(`/produccion/ordenes/${finalizar.id}/ejecutar`, {
+        fechaInicio: ahora,
+        fechaFin: ahora,
+        cantidadProducida: Number(producida),
+        mermaTotal,
+        observaciones: observaciones || undefined,
+        componentes: componentesEjec.map((c) => ({
+          productoInsumoId: c.productoInsumoId,
+          cantidadConsumida: Number(c.cantidadConsumida || 0),
+          mermaCantidad: Number(c.mermaCantidad || 0),
+          observacion: c.observacion || undefined,
         })),
-      };
-      const resp: any = await apiClient.post(
-        `/produccion/ordenes/${ordenFinalizar.id}/ejecutar`,
-        payload,
-      );
-      if (resp?.data?.code === 1) {
-        alert('Orden finalizada correctamente', 'success');
-        setIsFinalizarModalOpen(false);
-        setOrdenFinalizar(null);
-        await cargarOrdenes();
-      } else {
-        alert(resp?.data?.message || 'No se pudo finalizar orden', 'error');
-      }
+      });
+      if (resp?.data?.code !== 1) throw new Error(resp?.data?.message);
+      alert('Orden finalizada: insumos descontados y producto ingresado al stock', 'success');
+      setFinalizar(null);
+      await cargarOrdenes();
     } catch (error: any) {
-      alert(
-        error?.response?.data?.message || 'No se pudo finalizar orden',
-        'error',
-      );
+      alert(error?.response?.data?.message || error?.message || 'No se pudo finalizar la orden', 'error');
     } finally {
       setGuardandoFinalizar(false);
     }
   };
 
-  const verResumen = async (ordenId: number) => {
+  const verResumen = async (orden: Orden) => {
     try {
-      setResumenOrdenId(ordenId);
-      const resp: any = await apiClient.get(
-        `/produccion/ordenes/${ordenId}/resumen-materiales`,
-      );
-      if (resp?.data?.code === 1) {
-        setResumenMateriales(resp.data.data?.componentes || []);
-        setResumenTotales(resp.data.data?.totales || null);
-      } else {
-        alert(resp?.data?.message || 'No se pudo cargar resumen', 'error');
-      }
+      const resp: any = await apiClient.get(`/produccion/ordenes/${orden.id}/resumen-materiales`);
+      if (resp?.data?.code !== 1) throw new Error(resp?.data?.message);
+      setResumen({
+        orden,
+        materiales: resp.data.data?.componentes || [],
+        mermaValorizada: Number(resp.data.data?.totales?.mermaValorizada || 0),
+      });
     } catch (error: any) {
-      alert(
-        error?.response?.data?.message || 'No se pudo cargar resumen',
-        'error',
-      );
+      alert(error?.response?.data?.message || error?.message || 'No se pudo cargar el resumen', 'error');
     }
   };
 
-  const formatSoles = (value: number | string | null | undefined) => {
-    const n = Number(value || 0);
-    return `S/ ${n.toFixed(2)}`;
+  const guardarMetodo = async (nuevo: MetodoSalidaLotes) => {
+    if (nuevo === metodo) return;
+    try {
+      setGuardandoMetodo(true);
+      const resp: any = await apiClient.patch('/produccion/config', { metodoSalidaLotes: nuevo });
+      if (resp?.data?.code !== 1) throw new Error(resp?.data?.message);
+      setMetodo(nuevo);
+      alert('Ajuste guardado', 'success');
+      await cargarAjustes();
+    } catch (error: any) {
+      alert(error?.response?.data?.message || error?.message || 'No se pudo guardar el ajuste', 'error');
+    } finally {
+      setGuardandoMetodo(false);
+    }
   };
 
-  const componentesEjecucionRows = ejecucionForm.componentes.map((item, index) => ({
-    Componente: (
-      <div>
-        <div className="font-semibold text-slate-800 dark:text-white">{item.codigo}</div>
-        <div className="text-xs text-slate-400">{item.descripcion}</div>
-      </div>
-    ),
-    Teórico: `${item.cantidadTeorica} ${item.unidad}`,
-    Consumido: (
-      <InputPro
-        name={`consumido-${item.productoInsumoId}-${index}`}
-        type="number"
-        value={item.cantidadConsumida}
-        onChange={(e) =>
-          actualizarComponenteEjecucion(index, 'cantidadConsumida', e.target.value)
-        }
-        className="w-28 !py-1.5"
-      />
-    ),
-    Merma: (
-      <InputPro
-        name={`merma-${item.productoInsumoId}-${index}`}
-        type="number"
-        value={item.mermaCantidad}
-        onChange={(e) =>
-          actualizarComponenteEjecucion(index, 'mermaCantidad', e.target.value)
-        }
-        className="w-24 !py-1.5"
-      />
-    ),
-    Observación: (
-      <InputPro
-        name={`obs-${item.productoInsumoId}-${index}`}
-        type="text"
-        value={item.observacion}
-        onChange={(e) =>
-          actualizarComponenteEjecucion(index, 'observacion', e.target.value)
-        }
-        className="w-full min-w-[180px] !py-1.5"
-        placeholder="Opcional"
-      />
-    ),
-  }));
+  const nombreProducto = (p?: Orden['productoFinal']) => {
+    const d = p?.descripcion || '-';
+    const falta = varianteQueFalta(d, p?.valoresAtributos);
+    return falta ? `${d} · ${falta}` : d;
+  };
 
-  if (!esFabricacion) {
+  const anuladas = ordenes.filter((o) => o.estado === 'ANULADA');
+
+  if (!habilitado) {
     return (
-      <div
-        className="min-h-screen -m-5 p-5 bg-[#F7F8FB] dark:bg-[#0B1120] font-jakarta"
-      >
-        <div className="max-w-xl mx-auto mt-16 bg-white dark:bg-[#111827] rounded-3xl shadow-[0_2px_20px_rgba(15,23,42,0.05)] p-8 text-center">
-          <div className="h-14 w-14 mx-auto rounded-2xl bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400 grid place-items-center mb-4">
-            <Icon icon="solar:factory-linear" width={28} />
-          </div>
-          <h2 className="text-[18px] font-extrabold text-slate-800 dark:text-white">
-            Módulo no disponible
-          </h2>
-          <p className="text-sm text-slate-400 mt-1">
-            Tu plan no incluye el módulo de Producción.
-          </p>
+      <div className="p-4 md:p-6">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-800">
+          Tu plan no incluye el módulo de Producción.
         </div>
       </div>
     );
   }
 
   return (
-    <div
-      className="min-h-screen -m-5 p-5 bg-[#F7F8FB] dark:bg-[#0B1120] font-jakarta"
-    >
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm text-slate-400 mb-5">
-        <Icon icon="solar:home-smile-linear" className="text-base" />
-        <span>Panel</span>
-        <Icon icon="solar:alt-arrow-right-linear" className="text-xs" />
-        <span>Producción</span>
-        <Icon icon="solar:alt-arrow-right-linear" className="text-xs" />
-        <span className="font-semibold" style={{ color: ACCENT }}>
-          Órdenes
-        </span>
-      </div>
-
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
-        <div className="min-w-0">
-          <h1 className="text-[22px] font-extrabold text-slate-800 dark:text-white tracking-tight">
-            Órdenes de Producción
-          </h1>
-          <p className="text-sm text-slate-400 mt-0.5">
-            Crea, sigue y controla mermas por lote de producción.
+    <div className="space-y-5 p-4 md:p-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-[26px] font-bold text-[#1d1915] dark:text-white">Órdenes de producción</h1>
+          <p className="text-sm text-[#6b645c] dark:text-slate-400">
+            Planifica qué vas a fabricar. Al finalizar, se descuentan los insumos y entra el producto al stock.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <button
-            onClick={() => setIsHistorialModalOpen(true)}
-            className="h-11 px-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-semibold text-slate-600 dark:text-gray-300 flex items-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+            type="button"
+            onClick={() => { void cargarAjustes(); setAjustesOpen(true); }}
+            className="inline-flex items-center gap-2 rounded-xl border border-[rgba(40,30,20,0.12)] px-4 py-3 text-sm font-bold text-[#1d1915] hover:bg-[#f7f3ed] dark:border-white/10 dark:text-slate-100 dark:hover:bg-slate-800 sm:py-2.5"
           >
-            <Icon icon="solar:history-linear" className="text-lg" /> Historial
+            <Icon icon="solar:settings-linear" width={16} /> Ajustes
           </button>
-          <button
-            onClick={() => void cargarOrdenes()}
-            className="h-11 px-4 rounded-2xl text-white text-sm font-bold flex items-center gap-1.5 shadow-lg shadow-violet-500/30 hover:brightness-105 transition-all"
-            style={{ background: ACCENT }}
-          >
-            <Icon
-              icon="solar:refresh-linear"
-              className={`text-lg ${loading ? 'animate-spin' : ''}`}
-            />{' '}
-            Recargar
+          <button type="button" className={BTN_PRIMARIO} onClick={() => abrirNueva()}>
+            <Icon icon="lucide:plus" width={16} /> Nueva orden
           </button>
         </div>
       </div>
 
-      {/* Método de salida */}
-      <div className="bg-white dark:bg-[#111827] rounded-3xl shadow-[0_2px_20px_rgba(15,23,42,0.05)] p-5 mb-5">
-        <div className="flex flex-col md:flex-row md:items-center gap-4">
-          <div className="flex items-center gap-3 shrink-0">
-            <div className="h-11 w-11 rounded-2xl bg-violet-50 text-violet-600 dark:bg-violet-900/20 dark:text-violet-400 grid place-items-center">
-              <Icon icon="solar:box-linear" width={22} />
-            </div>
-            <div>
-              <p className="text-sm font-bold text-slate-800 dark:text-white">
-                Método de salida de lotes
-              </p>
-              <p className="text-xs text-slate-400">
-                Consumo de insumos en producción
-              </p>
-            </div>
-          </div>
-          <div className="w-full md:max-w-md md:ml-auto">
-            <Select
-              label="Método"
-              name="metodoSalidaLotes"
-              options={metodoSalidaOptions}
-              onChange={onSelectMetodoSalida}
-              value={
-                metodoSalidaOptions.find((opt) => opt.id === metodoSalidaLotes)
-                  ?.value || ''
-              }
-              disabled={guardandoMetodo}
-              withLabel
-              error={null}
-            />
-            {guardandoMetodo ? (
-              <span className="text-xs text-slate-400">Guardando...</span>
-            ) : null}
-          </div>
+      {loading ? (
+        <div className={`${CARD} flex items-center justify-center gap-2 py-20 text-sm text-[#978f86]`}>
+          <Icon icon="line-md:loading-twotone-loop" width={22} /> Cargando órdenes…
         </div>
-      </div>
-
-      {/* Ayuda de estados */}
-      <div className="rounded-2xl bg-blue-50 dark:bg-blue-900/20 p-4 text-sm text-blue-900 dark:text-blue-300 mb-5 flex gap-3">
-        <Icon
-          icon="solar:info-circle-linear"
-          className="text-lg text-blue-500 shrink-0 mt-0.5"
-        />
-        <p>
-          <strong>Estados:</strong> BORRADOR (aún editable), PLANIFICADA (lista
-          para iniciar), EN PROCESO (consumiendo insumos), FINALIZADA (cerrada y
-          ya ingresó producto final), ANULADA (cancelada).
-        </p>
-      </div>
-
-      {/* Nueva Orden */}
-      <div className="bg-white dark:bg-[#111827] rounded-3xl shadow-[0_2px_20px_rgba(15,23,42,0.05)] p-5 mb-5">
-        <div className="flex items-center gap-3 mb-4">
-          <div className="h-9 w-9 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400 grid place-items-center">
-            <Icon icon="solar:add-square-linear" width={20} />
-          </div>
-          <h2 className="text-[15px] font-bold text-slate-800 dark:text-white">Nueva Orden</h2>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-          <Select
-            label="Receta (opcional)"
-            name="recetaId"
-            options={recetaOptions}
-            onChange={onSelectReceta}
-            isSearch
-            withLabel
-            error={null}
-          />
-          <Select
-            label="Producto final (opcional)"
-            name="productoFinalId"
-            options={productoOptions}
-            onChange={onSelectProductoFinal}
-            isSearch
-            handleGetData={buscarProductos}
-            withLabel
-            error={null}
-          />
-          {variantesModelo.length > 0 && (
-            <Select
-              key={`${variantesModelo.map((v) => v.id).join('-')}-${ordenesCreadas}`}
-              label="Talla / color a producir"
-              name="varianteId"
-              options={variantesModelo.map((v) => ({
-                id: v.id,
-                value: etiquetaVariante(v.valoresAtributos) || v.descripcion || `#${v.id}`,
-              }))}
-              onChange={(id: any) => setVarianteId(id ? Number(id) : '')}
-              isSearch
-              withLabel
-              error={null}
-            />
-          )}
-          <InputPro
-            name="loteProduccion"
-            isLabel
-            label="Lote producción"
-            placeholder="Ej: V052027"
-            value={form.loteProduccion}
-            onChange={(e) =>
-              setForm((prev) => ({ ...prev, loteProduccion: e.target.value }))
-            }
-          />
-          <InputPro
-            name="cantidadObjetivo"
-            type="number"
-            isLabel
-            label="Cantidad objetivo"
-            placeholder="Ej: 100"
-            value={form.cantidadObjetivo}
-            onChange={(e) =>
-              setForm((prev) => ({
-                ...prev,
-                cantidadObjetivo: e.target.value ? Number(e.target.value) : '',
-              }))
-            }
-          />
-        </div>
-        <div className="mt-4">
-          <button
-            onClick={() => void crearOrden()}
-            disabled={guardando}
-            className="h-11 px-5 rounded-2xl text-white text-sm font-bold flex items-center gap-1.5 shadow-lg shadow-violet-500/30 hover:brightness-105 transition-all disabled:opacity-60"
-            style={{ background: ACCENT }}
-          >
-            <Icon icon="solar:add-circle-bold" className="text-lg" />
-            {guardando ? 'Guardando...' : 'Crear orden'}
-          </button>
-        </div>
-      </div>
-
-      {/* Órdenes registradas */}
-      <div className="bg-white dark:bg-[#111827] rounded-3xl shadow-[0_2px_20px_rgba(15,23,42,0.05)] overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-slate-100 dark:border-slate-800">
-          <h2 className="text-[15px] font-bold text-slate-800 dark:text-white">
-            Órdenes registradas
-          </h2>
-          <div className="w-full sm:w-auto sm:min-w-[240px]">
-            <Select
-              label="Filtrar estado"
-              name="estadoFiltro"
-              options={estadoOptions}
-              onChange={onSelectEstadoFiltro}
-              value={
-                estadoOptions.find(
-                  (opt) => (estadoFiltro || 'TODOS') === opt.id,
-                )?.value || 'Todos'
-              }
-              withLabel
-              error={null}
-            />
-          </div>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[960px]">
-            <thead>
-              <tr className="text-[11px] font-bold uppercase tracking-wide text-slate-400 border-b border-slate-100 dark:border-slate-800">
-                <th className="py-3 pl-5 px-3">Lote</th>
-                <th className="py-3 px-3">Receta</th>
-                <th className="py-3 px-3">Producto Final</th>
-                <th className="py-3 px-3">Objetivo</th>
-                <th className="py-3 px-3">Producido</th>
-                <th className="py-3 px-3">Alerta Merma</th>
-                <th className="py-3 px-3">Merma (S/)</th>
-                <th className="py-3 px-3">Estado</th>
-                <th className="py-3 px-3 pr-5 text-center">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                Array.from({ length: 6 }).map((_, i) => (
-                  <tr key={i} className="border-b border-slate-50 dark:border-slate-800">
-                    <td colSpan={9} className="py-3.5 px-5">
-                      <div className="h-6 rounded-lg bg-slate-100 dark:bg-slate-800 animate-pulse" />
-                    </td>
-                  </tr>
-                ))
-              ) : ordenes.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="py-16 text-center">
-                    <Icon
-                      icon="solar:clipboard-list-linear"
-                      className="text-5xl text-slate-200 dark:text-slate-700 mx-auto mb-2"
-                    />
-                    <p className="text-slate-400 text-sm">Aún no hay órdenes.</p>
-                  </td>
-                </tr>
-              ) : (
-                ordenes.map((item) => {
-                  const alertaMerma = obtenerAlertaMerma(item);
-                  const pill = estadoPill(item.estado);
-                  return (
-                    <tr
-                      key={item.id}
-                      className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50/60 dark:hover:bg-slate-800 transition-colors"
-                    >
-                      <td className="py-3 pl-5 px-3">
-                        <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-indigo-50 text-indigo-600 dark:bg-indigo-900/20 dark:text-indigo-400">
-                          {item.loteProduccion}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-sm text-slate-500 dark:text-gray-400">
-                        {item.receta?.codigo || '—'}
-                      </td>
-                      <td className="py-3 px-3 text-sm text-slate-600 dark:text-gray-300 truncate max-w-[200px]">
-                        {item.productoFinal ? nombreProductoFinal(item.productoFinal) : '—'}
-                      </td>
-                      <td className="py-3 px-3 font-bold text-slate-800 dark:text-white text-sm">
-                        {item.cantidadObjetivo}
-                      </td>
-                      <td className="py-3 px-3 text-sm text-slate-600 dark:text-gray-300">
-                        {item.cantidadProducida || 0}
-                      </td>
-                      <td className="py-3 px-3">
-                        <span
-                          className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${alertaMerma.className}`}
-                        >
-                          {alertaMerma.label}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 font-bold text-rose-600 text-sm">
-                        {formatSoles(item.mermaValorizada)}
-                      </td>
-                      <td className="py-3 px-3">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${pill.bg} ${pill.text}`}
-                        >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${pill.dot}`}
-                          />
-                          {item.estado}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 pr-5">
-                        <div className="flex justify-center">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              const nextId =
-                                openAccionesId === item.id ? null : item.id;
-                              setOpenAccionesId(nextId);
-                              setAnchorEl(
-                                nextId ? (e.currentTarget as HTMLElement) : null,
-                              );
-                            }}
-                            className="inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 p-1.5 text-slate-500 dark:text-gray-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-                          >
-                            <Icon icon="solar:menu-dots-bold" width={18} />
+      ) : (
+        <>
+          <div className="grid gap-4 lg:grid-cols-3">
+            {COLUMNAS_TABLERO.map((col) => {
+              const items = ordenes.filter((o) => col.estados.includes(o.estado));
+              return (
+                <section key={col.id} className="flex min-h-[200px] flex-col rounded-[20px] bg-[#f3eee6]/70 p-3 dark:bg-slate-800/40">
+                  <header className="mb-3 px-1">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-[15px] font-bold text-[#1d1915] dark:text-slate-100">{col.titulo}</h2>
+                      <span className="rounded-full bg-white px-2 py-0.5 text-[12px] font-bold text-[#6b645c] dark:bg-slate-900 dark:text-slate-300">{items.length}</span>
+                    </div>
+                    <p className="text-[12px] text-[#978f86]">{col.ayuda}</p>
+                  </header>
+                  <div className="flex flex-1 flex-col gap-2.5">
+                    {items.length === 0 ? (
+                      <div className="grid flex-1 place-items-center rounded-2xl border border-dashed border-[rgba(40,30,20,0.15)] p-6 text-center text-[13px] text-[#978f86] dark:border-white/10">
+                        {col.id === 'planificadas' ? (
+                          <button type="button" onClick={() => abrirNueva()} className="font-semibold text-[#1d1915] underline-offset-2 hover:underline dark:text-slate-200">
+                            + Planificar una orden
                           </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                        ) : (
+                          'Nada por aquí'
+                        )}
+                      </div>
+                    ) : (
+                      items.map((o) => (
+                        <TarjetaOrden
+                          key={o.id}
+                          orden={o}
+                          producto={nombreProducto(o.productoFinal)}
+                          onIniciar={() => void cambiarEstado(o, 'EN_PROCESO')}
+                          onFinalizar={() => void abrirFinalizar(o)}
+                          onResumen={() => void verResumen(o)}
+                          onMenu={(anchor) => setMenu({ orden: o, anchor })}
+                        />
+                      ))
+                    )}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
 
-      {resumenOrdenId && (
-        <div className="bg-white dark:bg-[#111827] rounded-3xl shadow-[0_2px_20px_rgba(15,23,42,0.05)] overflow-hidden mt-5">
-          <div className="flex items-center justify-between gap-3 p-4 border-b border-slate-100 dark:border-slate-800">
-            <h3 className="text-[15px] font-bold text-slate-800 dark:text-white">
-              Resumen de Materiales{' '}
-              <span className="text-slate-400 font-semibold">
-                · Orden #{resumenOrdenId}
-              </span>
-            </h3>
-            <button
-              onClick={() => {
-                setResumenOrdenId(null);
-                setResumenMateriales([]);
-                setResumenTotales(null);
-              }}
-              className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-gray-300 flex items-center gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
-            >
-              <Icon icon="solar:close-circle-linear" /> Cerrar
-            </button>
-          </div>
-          <div className="overflow-x-auto">
-            {resumenMateriales.length > 0 ? (
-              <table className="w-full text-left border-collapse min-w-[760px]">
-                <thead>
-                  <tr className="text-[11px] font-bold uppercase tracking-wide text-slate-400 border-b border-slate-100 dark:border-slate-800">
-                    <th className="py-3 pl-5 px-3">Componente</th>
-                    <th className="py-3 px-3">Teórico</th>
-                    <th className="py-3 px-3">Consumido</th>
-                    <th className="py-3 px-3">Sobrante</th>
-                    <th className="py-3 px-3">Merma</th>
-                    <th className="py-3 px-3">Costo Unit.</th>
-                    <th className="py-3 px-3 pr-5">Merma (S/)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {resumenMateriales.map((item) => (
-                    <tr
-                      key={item.componenteId}
-                      className="border-b border-slate-50 dark:border-slate-800 hover:bg-slate-50/60 dark:hover:bg-slate-800 transition-colors"
-                    >
-                      <td className="py-3 pl-5 px-3 text-sm text-slate-700 dark:text-gray-200">
-                        <span className="font-semibold text-slate-700 dark:text-gray-200">
-                          {item.codigo}
-                        </span>
-                        <span className="text-slate-400"> · {item.descripcion}</span>
-                      </td>
-                      <td className="py-3 px-3 text-sm text-slate-500 dark:text-gray-400">
-                        {item.cantidadTeorica} {item.unidad}
-                      </td>
-                      <td className="py-3 px-3 text-sm text-slate-600 dark:text-gray-300">
-                        {item.cantidadConsumida} {item.unidad}
-                      </td>
-                      <td className="py-3 px-3 text-sm text-slate-500 dark:text-gray-400">
-                        {item.cantidadSobrante} {item.unidad}
-                      </td>
-                      <td className="py-3 px-3 text-sm text-slate-600 dark:text-gray-300">
-                        {item.mermaCantidad} {item.unidad}
-                      </td>
-                      <td className="py-3 px-3 text-sm text-slate-500 dark:text-gray-400">
-                        {formatSoles(item.costoUnitario)}
-                      </td>
-                      <td className="py-3 px-3 pr-5 font-bold text-rose-600 text-sm">
-                        {formatSoles(item.mermaValorizada)}
-                      </td>
-                    </tr>
+          {anuladas.length > 0 && (
+            <div>
+              <button type="button" onClick={() => setVerAnuladas((v) => !v)} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#6b645c] hover:text-[#1d1915] dark:text-slate-400">
+                <Icon icon={verAnuladas ? 'solar:alt-arrow-up-linear' : 'solar:alt-arrow-down-linear'} width={14} />
+                {verAnuladas ? 'Ocultar' : 'Ver'} anuladas ({anuladas.length})
+              </button>
+              {verAnuladas && (
+                <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {anuladas.map((o) => (
+                    <TarjetaOrden
+                      key={o.id}
+                      orden={o}
+                      producto={nombreProducto(o.productoFinal)}
+                      onIniciar={() => undefined}
+                      onFinalizar={() => undefined}
+                      onResumen={() => void verResumen(o)}
+                      onMenu={(anchor) => setMenu({ orden: o, anchor })}
+                    />
                   ))}
-                </tbody>
-              </table>
-            ) : (
-              <div className="py-12 text-center">
-                <Icon
-                  icon="solar:box-minimalistic-linear"
-                  className="text-4xl text-slate-200 dark:text-slate-700 mx-auto mb-2"
-                />
-                <p className="text-slate-400 text-sm">
-                  No hay detalle de materiales para esta orden.
-                </p>
-              </div>
-            )}
-          </div>
-          {resumenTotales && (
-            <div className="p-4 border-t border-slate-100 dark:border-slate-800 text-sm flex flex-wrap gap-6">
-              <span className="text-slate-500 dark:text-gray-400">
-                Merma total:{' '}
-                <strong className="text-slate-800 dark:text-white">
-                  {resumenTotales.merma.toFixed(4)}
-                </strong>
-              </span>
-              <span className="text-slate-500 dark:text-gray-400">
-                Merma valorizada:{' '}
-                <strong className="text-rose-600">
-                  {formatSoles(resumenTotales.mermaValorizada)}
-                </strong>
-              </span>
+                </div>
+              )}
             </div>
           )}
-        </div>
+        </>
       )}
 
-      <Modal
-        isOpenModal={isHistorialModalOpen}
-        closeModal={() => setIsHistorialModalOpen(false)}
-        title="Historial reciente de cambios"
-        width="680px"
-        height="auto"
-      >
-        <div className="p-4 space-y-3">
-          {historialConfig.length > 0 ? (
-            <div className="space-y-2">
-              {historialConfig.map((item) => (
-                <div
-                  key={item.id}
-                  className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 p-3"
-                >
-                  <p className="text-sm text-slate-700 dark:text-gray-200">
-                    {item.detalle || 'Sin detalle'}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-400">
-                    {item.autorNombre} ·{' '}
-                    {new Date(item.creadoEn).toLocaleString('es-PE')}
-                  </p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-sm text-slate-400">
-              Aún no hay cambios registrados.
-            </div>
-          )}
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              onClick={() => void cargarHistorialConfiguracion()}
-              color="secondary"
-              outline
-              className="text-sm"
-            >
-              Actualizar
-            </Button>
-            <Button
-              onClick={() => setIsHistorialModalOpen(false)}
-              color="primary"
-              className="text-sm"
-            >
-              Cerrar
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
-      <TableActionMenu
-        isOpen={!!openAccionesId && !!anchorEl}
-        anchorEl={anchorEl}
-        onClose={() => {
-          setOpenAccionesId(null);
-          setAnchorEl(null);
-        }}
-      >
-        {openAccionesId && (() => {
-          const orden = ordenes.find((o) => o.id === openAccionesId);
-          if (!orden) return null;
-
-          const puedePlanificar =
-            orden.estado === 'BORRADOR' ||
-            orden.estado === 'EN_PROCESO' ||
-            orden.estado === 'ANULADA';
-          const puedeIniciar =
-            orden.estado === 'BORRADOR' || orden.estado === 'PLANIFICADA';
-          const puedeAnular =
-            orden.estado === 'BORRADOR' ||
-            orden.estado === 'PLANIFICADA' ||
-            orden.estado === 'EN_PROCESO';
-          const puedeFinalizar = orden.estado === 'EN_PROCESO';
-
+      <TableActionMenu isOpen={!!menu} anchorEl={menu?.anchor ?? null} onClose={() => setMenu(null)} className="min-w-[220px]">
+        {menu && (() => {
+          const a = accionesOrden(menu.orden.estado);
+          const cerrar = () => setMenu(null);
           return (
             <>
-              {puedePlanificar && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void cambiarEstado(orden.id, 'PLANIFICADA');
-                    setOpenAccionesId(null);
-                    setAnchorEl(null);
-                  }}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-700"
-                >
-                  <Icon icon="solar:clipboard-list-bold" width={16} />
-                  <span>{orden.estado === 'ANULADA' ? 'Reactivar' : 'Planificar'}</span>
-                </button>
+              <MenuItem icon="solar:document-text-linear" label="Ver materiales" onClick={() => { void verResumen(menu.orden); cerrar(); }} />
+              {a.volverAPlanificar && (
+                <MenuItem
+                  icon="solar:undo-left-linear"
+                  label={menu.orden.estado === 'ANULADA' ? 'Reactivar' : 'Volver a por iniciar'}
+                  onClick={() => { void cambiarEstado(menu.orden, 'PLANIFICADA'); cerrar(); }}
+                />
               )}
-              {puedeIniciar && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void cambiarEstado(orden.id, 'EN_PROCESO');
-                    setOpenAccionesId(null);
-                    setAnchorEl(null);
-                  }}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-700"
-                >
-                  <Icon icon="solar:play-bold" width={16} />
-                  <span>Iniciar</span>
-                </button>
-              )}
-              {puedeAnular && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void cambiarEstado(orden.id, 'ANULADA');
-                    setOpenAccionesId(null);
-                    setAnchorEl(null);
-                  }}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
-                >
-                  <Icon icon="solar:close-circle-bold" width={16} />
-                  <span>Anular</span>
-                </button>
-              )}
-              {puedeFinalizar && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void abrirFinalizarOrden(orden.id);
-                    setOpenAccionesId(null);
-                    setAnchorEl(null);
-                  }}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20"
-                >
-                  <Icon icon="solar:check-circle-bold" width={16} />
-                  <span>Finalizar orden</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  void verResumen(orden.id);
-                  setOpenAccionesId(null);
-                  setAnchorEl(null);
-                }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-slate-700"
-              >
-                <Icon icon="solar:document-text-bold" width={16} />
-                <span>Ver resumen</span>
-              </button>
+              {a.anular && <MenuItem icon="solar:close-circle-linear" label="Anular" danger onClick={() => { setAAnular(menu.orden); cerrar(); }} />}
             </>
           );
         })()}
       </TableActionMenu>
 
-      <Modal
-        isOpenModal={isFinalizarModalOpen}
-        closeModal={() => {
-          if (guardandoFinalizar) return;
-          setIsFinalizarModalOpen(false);
-        }}
-        title={
-          ordenFinalizar
-            ? `Finalizar Orden · ${ordenFinalizar.loteProduccion}`
-            : 'Finalizar Orden'
-        }
-        width="980px"
-        height="auto"
-      >
-        <div className="p-4 space-y-4">
-          {cargandoFinalizar ? (
-            <div className="text-sm text-slate-400">Cargando datos...</div>
+      <ModalConfirm
+        isOpenModal={!!aAnular}
+        setIsOpenModal={(v) => { if (!v) setAAnular(null); }}
+        confirmSubmit={() => { if (aAnular) void cambiarEstado(aAnular, 'ANULADA'); setAAnular(null); }}
+        confirmText="Anular"
+        title="Anular orden"
+        information={`¿Anular la orden ${aAnular?.loteProduccion}? No se mueve stock; puedes reactivarla después.`}
+      />
+
+      {/* Nueva orden */}
+      <DrawerHearth isOpen={nuevaOpen} onClose={() => setNuevaOpen(false)} label="Nueva orden" width={620} contentKey={nuevaOpen ? 'abierta' : null}>
+        <div data-drawer-stagger className="space-y-6">
+          <DrawerHeader icon="solar:play-circle-linear" tone="iris" title="Nueva orden" subtitle="Qué vas a fabricar y cuánto." />
+          {recetas.length === 0 ? (
+            <div className="rounded-2xl bg-[#f7f3ed] p-5 text-sm text-[#6b645c] dark:bg-slate-800/60 dark:text-slate-300">
+              Para producir primero necesitas una receta: qué insumos lleva el producto.{' '}
+              <Link to="/administrador/produccion/recetas" className="font-bold text-[#1d1915] underline dark:text-white">Crear una receta</Link>
+            </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                <Calendar
-                  text="Fecha inicio"
-                  name="fechaInicio"
-                  value={toDisplayDate(ejecucionForm.fechaInicio)}
-                  onChange={(date: string) =>
-                    setEjecucionForm((prev) => ({
-                      ...prev,
-                      fechaInicio: toIsoFromDisplayDate(date),
-                    }))
-                  }
+              <section className="space-y-4">
+                <Select
+                  label="Receta"
+                  name="recetaId"
+                  options={recetas.map((r) => ({ id: r.id, value: `${r.nombre} · ${r.productoFinal?.descripcion || ''} (${r.codigo})` }))}
+                  onChange={(id: any) => { setRecetaId(id ? Number(id) : ''); setVarianteId(''); }}
+                  value={recetaElegida ? `${recetaElegida.nombre} · ${recetaElegida.productoFinal?.descripcion || ''} (${recetaElegida.codigo})` : ''}
+                  isSearch
+                  withLabel
+                  error={null}
                 />
-                <Calendar
-                  text="Fecha fin"
-                  name="fechaFin"
-                  value={toDisplayDate(ejecucionForm.fechaFin)}
-                  onChange={(date: string) =>
-                    setEjecucionForm((prev) => ({
-                      ...prev,
-                      fechaFin: toIsoFromDisplayDate(date),
-                    }))
-                  }
-                />
-                <InputPro
-                  name="cantidadProducida"
-                  type="number"
-                  isLabel
-                  label="Cantidad producida"
-                  value={ejecucionForm.cantidadProducida}
-                  onChange={(e) =>
-                    setEjecucionForm((prev) => ({
-                      ...prev,
-                      cantidadProducida: e.target.value
-                        ? Number(e.target.value)
-                        : '',
-                    }))
-                  }
-                />
-                <InputPro
-                  name="mermaTotal"
-                  type="number"
-                  isLabel
-                  label="Merma total (automática)"
-                  value={Number(mermaTotalCalculada.toFixed(4))}
-                  readOnly
-                  className="bg-slate-50 dark:bg-slate-800"
-                />
-              </div>
-
-              <InputPro
-                name="observaciones"
-                isLabel
-                label="Observaciones"
-                value={ejecucionForm.observaciones}
-                onChange={(e) =>
-                  setEjecucionForm((prev) => ({
-                    ...prev,
-                    observaciones: e.target.value,
-                  }))
-                }
-              />
-
-              <div className="rounded-xl border border-slate-100 dark:border-slate-800 overflow-hidden">
-                <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800 text-sm font-semibold text-slate-700 dark:text-gray-200">
-                  Componentes consumidos
-                </div>
-                <div className="overflow-x-auto">
-                  <DataTable
-                    bodyData={componentesEjecucionRows}
-                    headerColumns={[
-                      'Componente',
-                      'Teórico',
-                      'Consumido',
-                      'Merma',
-                      'Observación',
-                    ]}
+                {variantes.length > 0 && (
+                  <Select
+                    key={`var-${recetaId}`}
+                    label="Talla / color a producir"
+                    name="varianteId"
+                    options={variantes.map((v) => ({ id: v.id, value: etiquetaVariante(v.valoresAtributos) || v.descripcion || `#${v.id}` }))}
+                    onChange={(id: any) => setVarianteId(id ? Number(id) : '')}
+                    withLabel
+                    error={null}
                   />
+                )}
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <span className={LABEL}>Cantidad a producir{recetaElegida ? ` (${recetaElegida.unidadRendimiento})` : ''}</span>
+                    <input type="number" min={0} className={`${DRAWER_INPUT} w-full`} value={cantidad} onChange={(e) => setCantidad(e.target.value === '' ? '' : Number(e.target.value))} />
+                  </label>
+                  <label className="block">
+                    <span className={LABEL}>Para el día (opcional)</span>
+                    <input type="date" min={hoyInput()} className={`${DRAWER_INPUT} w-full`} value={fechaProgramada} onChange={(e) => setFechaProgramada(e.target.value)} />
+                  </label>
                 </div>
-              </div>
+                <label className="block">
+                  <span className={LABEL}>N° de lote</span>
+                  <input className={`${DRAWER_INPUT} w-full uppercase`} value={lote} onChange={(e) => setLote(e.target.value.toUpperCase())} />
+                </label>
+              </section>
+
+              {recetaElegida && (
+                <section>
+                  <h3 className={DRAWER_H3}>Insumos que vas a usar</h3>
+                  <ul className="divide-y divide-[rgba(40,30,20,0.07)] rounded-2xl border border-[rgba(40,30,20,0.09)] dark:divide-white/5 dark:border-white/10">
+                    {materiales.map((m) => (
+                      <li key={m.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                        <span className="min-w-0 truncate text-[#1d1915] dark:text-slate-100">{m.descripcion}</span>
+                        <span className="shrink-0 font-bold text-[#1d1915] dark:text-slate-100">
+                          {cantidad ? `${formatCantidad(m.necesario)} ${m.unidad}` : '—'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {!!cantidad && (
+                    <div className={`${DRAWER_WELL} mt-3`}>
+                      <span className="text-[13px] font-semibold text-[#6b645c] dark:text-slate-400">Costo estimado de insumos</span>
+                      <span className="text-[22px] font-bold text-[#1d1915] dark:text-slate-100" style={DRAWER_MONTO_STYLE}>{formatSoles(costoEstimado)}</span>
+                    </div>
+                  )}
+                </section>
+              )}
 
               <div className="flex justify-end gap-2">
-                <Button
-                  onClick={() => setIsFinalizarModalOpen(false)}
-                  color="secondary"
-                  outline
-                  className="text-sm"
-                  disabled={guardandoFinalizar}
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  onClick={() => void finalizarOrden()}
-                  color="success"
-                  className="text-sm"
-                  disabled={guardandoFinalizar}
-                >
-                  {guardandoFinalizar ? 'Finalizando...' : 'Finalizar orden'}
-                </Button>
+                <button type="button" className={DRAWER_BTN} onClick={() => setNuevaOpen(false)} disabled={guardando}>Cancelar</button>
+                <button type="button" className={BTN_PRIMARIO} onClick={() => void crearOrden()} disabled={guardando}>
+                  <Icon icon={guardando ? 'line-md:loading-twotone-loop' : 'lucide:check'} width={16} />
+                  {guardando ? 'Creando…' : 'Crear orden'}
+                </button>
               </div>
             </>
           )}
         </div>
+      </DrawerHearth>
+
+      {/* Finalizar */}
+      <DrawerHearth isOpen={!!finalizar} onClose={() => { if (!guardandoFinalizar) setFinalizar(null); }} label="Finalizar orden" width={760} contentKey={finalizar?.id ?? null}>
+        {finalizar && (
+          <div data-drawer-stagger className="space-y-6">
+            <DrawerHeader icon="solar:check-circle-linear" tone="spruce" title={`Finalizar ${finalizar.loteProduccion}`} subtitle="Anota cuánto salió y cuánto insumo se usó de verdad." />
+            <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <label className="block">
+                <span className={LABEL}>Fecha de producción</span>
+                <input type="date" max={hoyInput()} className={`${DRAWER_INPUT} w-full`} value={fechaEjecucion} onChange={(e) => setFechaEjecucion(e.target.value)} />
+              </label>
+              <label className="block">
+                <span className={LABEL}>Cantidad producida</span>
+                <input type="number" min={0} className={`${DRAWER_INPUT} w-full`} value={producida} onChange={(e) => setProducida(e.target.value === '' ? '' : Number(e.target.value))} />
+                <span className="mt-1 block text-[12px] text-[#978f86]">Planificado: {formatCantidad(finalizar.cantidadObjetivo)}</span>
+              </label>
+              <div className={`${DRAWER_WELL} col-span-2 sm:col-span-1`}>
+                <span className="text-[13px] font-semibold text-[#6b645c] dark:text-slate-400">Merma total</span>
+                <span className="text-[20px] font-bold text-[#1d1915] dark:text-slate-100">{formatCantidad(mermaTotal)}</span>
+              </div>
+            </section>
+            <section>
+              <h3 className={DRAWER_H3}>Insumos usados</h3>
+              <div className="space-y-2">
+                {componentesEjec.map((c, idx) => (
+                  <div key={`${c.productoInsumoId}-${idx}`} className="rounded-2xl border border-[rgba(40,30,20,0.09)] p-3 dark:border-white/10">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="min-w-0 truncate text-sm font-bold text-[#1d1915] dark:text-slate-100">{c.descripcion}</p>
+                      <p className="shrink-0 text-[12px] text-[#978f86]">Receta: {formatCantidad(c.cantidadTeorica)} {c.unidad}</p>
+                    </div>
+                    <div className="mt-2 grid grid-cols-[1fr_1fr_2fr] gap-2">
+                      <label className="block">
+                        <span className="text-[11.5px] font-semibold text-[#978f86]">Usado ({c.unidad})</span>
+                        <input type="number" min={0} className={`${DRAWER_INPUT} !h-10 w-full`} value={c.cantidadConsumida}
+                          onChange={(e) => setComponentesEjec((p) => p.map((x, i) => (i === idx ? { ...x, cantidadConsumida: e.target.value === '' ? '' : Number(e.target.value) } : x)))} />
+                      </label>
+                      <label className="block">
+                        <span className="text-[11.5px] font-semibold text-[#978f86]">Merma</span>
+                        <input type="number" min={0} className={`${DRAWER_INPUT} !h-10 w-full`} value={c.mermaCantidad}
+                          onChange={(e) => setComponentesEjec((p) => p.map((x, i) => (i === idx ? { ...x, mermaCantidad: e.target.value === '' ? '' : Number(e.target.value) } : x)))} />
+                      </label>
+                      <label className="block">
+                        <span className="text-[11.5px] font-semibold text-[#978f86]">Nota</span>
+                        <input className={`${DRAWER_INPUT} !h-10 w-full`} placeholder="Opcional" value={c.observacion}
+                          onChange={(e) => setComponentesEjec((p) => p.map((x, i) => (i === idx ? { ...x, observacion: e.target.value } : x)))} />
+                      </label>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+            <label className="block">
+              <span className={LABEL}>Observaciones</span>
+              <input className={`${DRAWER_INPUT} w-full`} value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Opcional" />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button type="button" className={DRAWER_BTN} onClick={() => setFinalizar(null)} disabled={guardandoFinalizar}>Cancelar</button>
+              <button type="button" className={BTN_PRIMARIO} onClick={() => void confirmarFinalizar()} disabled={guardandoFinalizar}>
+                <Icon icon={guardandoFinalizar ? 'line-md:loading-twotone-loop' : 'lucide:check'} width={16} />
+                {guardandoFinalizar ? 'Finalizando…' : 'Finalizar y mover stock'}
+              </button>
+            </div>
+          </div>
+        )}
+      </DrawerHearth>
+
+      {/* Materiales de una orden */}
+      <DrawerHearth isOpen={!!resumen} onClose={() => setResumen(null)} label="Materiales de la orden" width={720} contentKey={resumen?.orden.id ?? null}>
+        {resumen && (
+          <div data-drawer-stagger className="space-y-6">
+            <DrawerHeader
+              icon="solar:document-text-linear"
+              tone="iris"
+              title={resumen.orden.loteProduccion}
+              subtitle={<><DrawerEstado label={ESTADOS_ORDEN[resumen.orden.estado]?.label || resumen.orden.estado} tone={ESTADOS_ORDEN[resumen.orden.estado]?.tone || 'plain'} /> · {nombreProducto(resumen.orden.productoFinal)}</>}
+            />
+            {resumen.materiales.length === 0 ? (
+              <p className="text-sm text-[#978f86]">Esta orden no tiene insumos registrados.</p>
+            ) : (
+              <div className="overflow-x-auto rounded-2xl border border-[rgba(40,30,20,0.09)] dark:border-white/10">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-[12px] text-[#978f86]">
+                      <th className="px-4 py-2 font-semibold">Insumo</th>
+                      <th className="px-3 py-2 text-right font-semibold">Receta</th>
+                      <th className="px-3 py-2 text-right font-semibold">Usado</th>
+                      <th className="px-3 py-2 text-right font-semibold">Merma</th>
+                      <th className="px-4 py-2 text-right font-semibold">Merma S/</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[rgba(40,30,20,0.07)] dark:divide-white/5">
+                    {resumen.materiales.map((m) => (
+                      <tr key={m.componenteId} className="text-[#1d1915] dark:text-slate-100">
+                        <td className="px-4 py-2.5">{m.descripcion}</td>
+                        <td className="px-3 py-2.5 text-right">{formatCantidad(m.cantidadTeorica)} {m.unidad}</td>
+                        <td className="px-3 py-2.5 text-right">{formatCantidad(m.cantidadConsumida)} {m.unidad}</td>
+                        <td className="px-3 py-2.5 text-right">{formatCantidad(m.mermaCantidad)}</td>
+                        <td className="px-4 py-2.5 text-right font-semibold text-rose-700 dark:text-rose-300">{formatSoles(m.mermaValorizada)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div className={DRAWER_WELL}>
+              <span className="text-[13px] font-semibold text-[#6b645c] dark:text-slate-400">Merma valorizada</span>
+              <span className="text-[22px] font-bold text-rose-700 dark:text-rose-300" style={DRAWER_MONTO_STYLE}>{formatSoles(resumen.mermaValorizada)}</span>
+            </div>
+          </div>
+        )}
+      </DrawerHearth>
+
+      {/* Ajustes */}
+      <Modal isOpenModal={ajustesOpen} closeModal={() => setAjustesOpen(false)} title="Ajustes de producción" width="560px" height="auto">
+        <div className="space-y-4 p-5">
+          <div>
+            <p className="text-sm font-bold text-[#1d1915] dark:text-slate-100">Si un insumo tiene lotes, ¿de cuál se descuenta?</p>
+            <p className="text-[13px] text-[#6b645c] dark:text-slate-400">Se aplica al finalizar cada orden.</p>
+          </div>
+          <div className="space-y-2">
+            {METODOS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                disabled={guardandoMetodo}
+                onClick={() => void guardarMetodo(m.id)}
+                className={`flex w-full items-start gap-3 rounded-2xl border p-3 text-left transition-colors ${metodo === m.id ? 'border-[#1d1915] bg-[#f7f3ed] dark:border-white dark:bg-slate-800' : 'border-[rgba(40,30,20,0.12)] hover:bg-[#f7f3ed] dark:border-white/10 dark:hover:bg-slate-800'}`}
+              >
+                <Icon icon={metodo === m.id ? 'solar:check-circle-bold' : 'solar:record-linear'} width={20} className="mt-0.5 shrink-0 text-[#1d1915] dark:text-white" />
+                <span>
+                  <span className="block text-sm font-bold text-[#1d1915] dark:text-slate-100">{m.titulo}</span>
+                  <span className="block text-[12.5px] text-[#6b645c] dark:text-slate-400">{m.texto}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          {historial.length > 0 && (
+            <div>
+              <p className="mb-1.5 text-[13px] font-semibold text-[#6b645c] dark:text-slate-400">Últimos cambios</p>
+              <ul className="space-y-1 text-[12.5px] text-[#6b645c] dark:text-slate-400">
+                {historial.map((h) => (
+                  <li key={h.id}>
+                    {h.detalle || 'Cambio de ajuste'} — {h.autorNombre}, {new Date(h.creadoEn).toLocaleString('es-PE')}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
       </Modal>
     </div>
+  );
+}
+
+function TarjetaOrden({
+  orden: o,
+  producto,
+  onIniciar,
+  onFinalizar,
+  onResumen,
+  onMenu,
+}: {
+  orden: Orden;
+  producto: string;
+  onIniciar: () => void;
+  onFinalizar: () => void;
+  onResumen: () => void;
+  onMenu: (anchor: HTMLElement) => void;
+}) {
+  const a = accionesOrden(o.estado);
+  const estado = ESTADOS_ORDEN[o.estado] || { label: o.estado, tone: 'plain' as const };
+  const merma = alertaMerma(o);
+  const objetivo = Number(o.cantidadObjetivo || 0);
+  const hecho = Number(o.cantidadProducida || 0);
+  const fecha = o.estado === 'FINALIZADA' ? o.fechaFin : o.fechaProgramada;
+  return (
+    <article className={`${CARD} p-3.5 shadow-[0_1px_2px_rgba(40,30,20,0.04)]`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-[14.5px] font-bold text-[#1d1915] dark:text-slate-100">{producto}</p>
+          <p className="truncate text-[12px] text-[#978f86]">
+            {o.loteProduccion}
+            {o.receta?.codigo ? ` · ${o.receta.codigo}` : ''}
+            {fecha ? ` · ${fechaCorta(fecha)}` : ''}
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label="Más acciones"
+          onClick={(e) => onMenu(e.currentTarget)}
+          className="-mr-1 -mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[#978f86] hover:bg-[#efe9df] hover:text-[#1d1915] dark:hover:bg-slate-700"
+        >
+          <Icon icon="solar:menu-dots-bold" width={16} />
+        </button>
+      </div>
+
+      <div className="mt-2.5 flex items-center justify-between gap-2 text-[13px]">
+        <span className="font-bold">
+          {o.estado === 'BORRADOR' || o.estado === 'ANULADA' ? <DrawerEstado label={estado.label} tone={estado.tone} /> : merma ? <DrawerEstado label={merma.label} tone={merma.tone} /> : null}
+        </span>
+        <span className="text-[#6b645c] dark:text-slate-400">
+          {o.estado === 'FINALIZADA'
+            ? <><b className="text-[#1d1915] dark:text-slate-100">{formatCantidad(hecho)}</b> de {formatCantidad(objetivo)}</>
+            : <>Producir <b className="text-[#1d1915] dark:text-slate-100">{formatCantidad(objetivo)}</b></>}
+        </span>
+      </div>
+
+      {(a.iniciar || a.finalizar || o.estado === 'FINALIZADA') && (
+        <div className="mt-3 flex gap-2">
+          {a.iniciar && (
+            <button type="button" onClick={onIniciar} className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#e8e6fb] text-[13px] font-bold text-[#4a41c4] hover:bg-[#dcd9f8] dark:bg-[#7a72e6]/20 dark:text-[#aaa4f5]">
+              <Icon icon="solar:play-linear" width={15} /> Iniciar
+            </button>
+          )}
+          {a.finalizar && (
+            <button type="button" onClick={onFinalizar} className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#dcf2ec] text-[13px] font-bold text-[#0a7a63] hover:bg-[#cdeee5] dark:bg-emerald-500/15 dark:text-emerald-300">
+              <Icon icon="solar:check-circle-linear" width={15} /> Finalizar
+            </button>
+          )}
+          {o.estado === 'FINALIZADA' && (
+            <button type="button" onClick={onResumen} className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[rgba(40,30,20,0.12)] text-[13px] font-bold text-[#1d1915] hover:bg-[#f7f3ed] dark:border-white/10 dark:text-slate-100 dark:hover:bg-slate-800">
+              <Icon icon="solar:document-text-linear" width={15} /> Ver materiales
+              {Number(o.mermaValorizada || 0) > 0 && <span className="font-semibold text-rose-600">· {formatSoles(o.mermaValorizada)}</span>}
+            </button>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+function MenuItem({ icon, label, onClick, danger }: { icon: string; label: string; onClick: () => void; danger?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium ${danger ? 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20' : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-slate-700'}`}
+    >
+      <Icon icon={icon} width={18} /> {label}
+    </button>
   );
 }

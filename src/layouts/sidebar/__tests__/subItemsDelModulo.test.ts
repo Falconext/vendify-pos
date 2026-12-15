@@ -82,3 +82,14 @@ describe('sin ítems escritos en duro', () => {
     expect(fuente).not.toContain('extraItems');
   });
 });
+
+describe('etiquetaDeRuta', () => {
+  it('toma el nombre de la opción del menú; gana la ruta más específica', () => {
+    const { etiquetaDeRuta } = jest.requireActual('../sidebarMeta');
+    const produccion = { id: 41, subModulos: [sm(41, 'produccion:recetas', 1), sm(41, 'produccion:ordenes', 2)] };
+    const listas = { id: 4, subModulos: [sm(4, 'kardex:listas-precio', 12, '/administrador/listas-precio'), sm(4, 'kardex:reprecio-masivo', 13, '/administrador/listas-precio/reprecio')] };
+    expect(etiquetaDeRuta('/administrador/produccion/recetas', admin(), [produccion])).toBe('recetas');
+    expect(etiquetaDeRuta('/administrador/listas-precio/reprecio', admin(), [listas])).toBe('reprecio-masivo');
+    expect(etiquetaDeRuta('/administrador/otra', admin(), [produccion])).toBeNull();
+  });
+});
