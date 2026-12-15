@@ -19,6 +19,10 @@ import { useThemeStore, SIDEBAR_COLOR_HEX } from '@/zustand/theme';
 // ─── Estilo CRM claro (Brix UI) ────────────────────────────────────────────────
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+// Día calendario en la hora del navegador (no UTC: de noche en Lima ya es mañana en UTC).
+const fechaLocalISO = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 const fmt = (v: string) =>
     new Intl.DateTimeFormat('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(v));
 const diasRestantes = (fechaFin: string): number =>
@@ -89,7 +93,7 @@ function ContratoModal({ contrato, onClose, onSaved }: { contrato?: IContratoVeh
     const [unidades, setUnidades] = useState<UnidadForm[]>(() => unidadesDeContrato(contrato));
     const [vehiculoPick, setVehiculoPick] = useState('');
     const [form, setForm] = useState({
-        fechaInicio: contrato ? new Date(contrato.fechaInicio).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+        fechaInicio: fechaLocalISO(contrato ? new Date(contrato.fechaInicio) : new Date()),
         duracionMeses: contrato ? String(mesesEntre(contrato.fechaInicio, contrato.fechaFin)) : '12',
         productoId: contrato?.producto?.id ? String(contrato.producto.id) : '',
         montoAnual: contrato?.montoAnual != null ? String(contrato.montoAnual) : '', // solo edición (total)
@@ -141,7 +145,9 @@ function ContratoModal({ contrato, onClose, onSaved }: { contrato?: IContratoVeh
         setLoading(true);
         try {
             const base: any = {
-                fechaInicio: form.fechaInicio,
+                // Mediodía local: 'YYYY-MM-DD' solo se lee como medianoche UTC y en Lima
+                // queda guardado (y se muestra) como el día anterior.
+                fechaInicio: `${form.fechaInicio}T12:00:00`,
                 duracionMeses: parseInt(form.duracionMeses),
                 productoId: form.productoId ? parseInt(form.productoId) : undefined,
                 observaciones: form.observaciones || undefined,
@@ -161,7 +167,7 @@ function ContratoModal({ contrato, onClose, onSaved }: { contrato?: IContratoVeh
 
     const fechaFinPreview = (() => {
         if (!form.fechaInicio || !form.duracionMeses) return null;
-        const d = new Date(form.fechaInicio); d.setMonth(d.getMonth() + parseInt(form.duracionMeses));
+        const d = new Date(`${form.fechaInicio}T12:00:00`); d.setMonth(d.getMonth() + parseInt(form.duracionMeses));
         return fmt(d.toISOString());
     })();
 
