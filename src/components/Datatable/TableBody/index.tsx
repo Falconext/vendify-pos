@@ -181,7 +181,9 @@ const TableBody: FC<ITableBodyProps> = ({ data, formValues, actions, columns }) 
                             if (isNoteType08 || isNoteType09 || isNoteType10) isEditable = key === 'precioUnitario';
 
                             const cellValue = cell === null || cell === undefined ? '' : cell.toString();
-                            const isTruncatable = key === 'direccion' || key === 'nombre' || key === 'razonSocial';
+                            // Solo texto: una pantalla que ya arma la celda salía como "[Object Object]".
+                            const isTruncatable = (typeof cell === 'string' || typeof cell === 'number')
+                                && (key === 'direccion' || key === 'nombre' || key === 'razonSocial');
                             const isConceptoColumn = keyLower === 'concepto';
                             const centered = CENTERED_KEYS.has(keyLower);
 
