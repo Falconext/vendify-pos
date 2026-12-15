@@ -6,6 +6,11 @@ const lineas = [
 ];
 
 describe('entregas de una orden de compra', () => {
+    it('sin productos cargados no da por recibido todo y avisa', () => {
+        expect(llegaTodo([], {})).toBe(false);
+        expect(errorDeLlegadas([], {})).toMatch(/aún no cargan/);
+    });
+
     it('calcula lo pendiente y el avance', () => {
         expect(pendienteDe(lineas[0])).toBe(40);
         expect(progresoOrden(lineas)).toEqual({ recibido: 60, pedido: 150 });

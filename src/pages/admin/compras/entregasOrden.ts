@@ -34,12 +34,16 @@ export const fmtCant = (x: number) => String(Number(x.toFixed(4)));
 export const armarLlegadas = (lineas: LineaOrden[], valores: Record<number, string>) =>
     lineas.map((l) => ({ detalleId: l.id, cantidad: n(valores[l.id]) }));
 
-/** ¿Con estas cantidades llega todo lo que falta? */
+/**
+ * ¿Con estas cantidades llega todo lo que falta? Sin líneas no se sabe: si aún
+ * no cargan, decir que sí registraría como recibido lo que no llegó.
+ */
 export const llegaTodo = (lineas: LineaOrden[], valores: Record<number, string>) =>
-    lineas.every((l) => n(valores[l.id]) >= pendienteDe(l) - 1e-9);
+    lineas.length > 0 && lineas.every((l) => n(valores[l.id]) >= pendienteDe(l) - 1e-9);
 
 /** Error para el usuario, o null si las cantidades sirven. */
 export const errorDeLlegadas = (lineas: LineaOrden[], valores: Record<number, string>): string | null => {
+    if (lineas.length === 0) return 'Los productos de la orden aún no cargan. Espera un momento o vuelve a abrirla.';
     for (const l of lineas) {
         const c = n(valores[l.id]);
         if (c < 0) return 'Las cantidades no pueden ser negativas.';
