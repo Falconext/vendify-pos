@@ -1050,7 +1050,9 @@ const ModalNuevaCompra = ({ isOpen, onClose, onSuccess, compra }: ModalNuevaComp
         }
 
         if (!proveedorId) {
-            alert("Seleccione un proveedor", "error");
+            // Escribir el RUC no basta: hay que elegirlo de la lista o crearlo.
+            alert('Elige el proveedor de la lista (búscalo por RUC o nombre y tócalo). Si no está registrado, créalo con el botón "Nuevo".', "error");
+            setShowNuevoProveedor(true);
             return;
         }
         if (items.length === 0) {
@@ -1142,7 +1144,13 @@ const ModalNuevaCompra = ({ isOpen, onClose, onSuccess, compra }: ModalNuevaComp
     };
 
     const handleSubmit = async () => {
-        const sinVincular = items.filter(i => i._sinVincular).length;
+        // En una compra de consumo propio, que las líneas no muevan stock es
+        // lo que se quiere: avisarlo como si fuera un problema solo confunde.
+        // Solo cuando el usuario la marcó a propósito. El modo automático la
+        // daba por gasto si TODAS las líneas venían sueltas, y una factura leída
+        // con IA cuyo único producto no se reconoció se guardaba sin aviso y sin
+        // sumar stock (PUNTO FERRETERO 19-11, CUT-60P).
+        const sinVincular = esGasto === true ? 0 : items.filter(i => i._sinVincular).length;
         if (sinVincular > 0) {
             setShowConfirmUnlinked(true);
             return;
@@ -2221,8 +2229,8 @@ const ModalNuevaCompra = ({ isOpen, onClose, onSuccess, compra }: ModalNuevaComp
             <ModalConfirm
                 isOpenModal={showConfirmUnlinked}
                 setIsOpenModal={setShowConfirmUnlinked}
-                title="Confirmar Guardado"
-                information={`${items.filter(i => i._sinVincular).length} producto(s) del XML no están vinculados y no actualizarán stock. ¿Deseas continuar de todos modos?`}
+                title="Hay líneas sin producto"
+                information={`Estas líneas no están vinculadas a un producto y NO sumarán stock: ${items.filter(i => i._sinVincular).map((i: any) => `"${String(i.descripcion || '').slice(0, 60)}"`).join(', ')}. Vincúlalas con su producto (botón de vincular en la línea), o si es un gasto marca "Compra de consumo propio". ¿Guardar igual?`}
                 confirmText="Sí, guardar compra"
                 confirmSubmit={confirmGuardarConSinVincular}
             />
