@@ -13,8 +13,9 @@ import MetodosPagoView from './metodos-pago/MetodosPagoView';
 import ConciliacionView from './conciliacion/ConciliacionView';
 import ClientesView from './clientes/ClientesView';
 import ResumenAnualView from './resumen-anual/ResumenAnualView';
+import HorariosView from './horarios/HorariosView';
 
-type TabId = 'rentabilidad' | 'anual' | 'flujo' | 'comisiones' | 'categorias' | 'productos' | 'clientes' | 'metodosPago' | 'conciliacion';
+type TabId = 'rentabilidad' | 'anual' | 'flujo' | 'comisiones' | 'horarios' | 'categorias' | 'productos' | 'clientes' | 'metodosPago' | 'conciliacion';
 
 interface Tab {
     id: TabId;
@@ -47,6 +48,12 @@ const TABS: Tab[] = [
         label: 'Comisiones',
         icon: 'solar:users-group-rounded-bold-duotone',
         description: 'Comisiones por vendedor',
+    },
+    {
+        id: 'horarios',
+        label: 'Horarios',
+        icon: 'solar:clock-circle-bold-duotone',
+        description: 'A qué hora entran más pedidos, por vendedor y por canal',
     },
     {
         id: 'categorias',
@@ -221,6 +228,12 @@ export default function FinanzasTabs() {
             {activeTab === 'comisiones' && (
                 <div className="px-3 pb-6 sm:px-6">
                     <ComisionesView />
+                </div>
+            )}
+
+            {activeTab === 'horarios' && (
+                <div className="px-3 pb-6 sm:px-6">
+                    <HorariosView sedeId={sede.sedeId} />
                 </div>
             )}
 

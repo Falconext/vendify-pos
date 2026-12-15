@@ -1,3 +1,4 @@
+import CompromisosPanel from './components/CompromisosPanel';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '@iconify/react';
@@ -403,6 +404,12 @@ export default function RentabilidadView(props: RentabilidadViewProps) {
                             </div>
                             {/* Right panels — 40%: Gastos + Ingresos stacked */}
                             <div className="lg:col-span-2 flex flex-col gap-6">
+                                <CompromisosPanel
+                                    gananciaBruta={pnl.gananciaBruta}
+                                    unidadesVendidas={pnl.unidadesVendidas}
+                                    esMes={periodo === 'mes'}
+                                    puedeEditar={esAdmin}
+                                />
                                 <GastosPanel
                                     gastos={gastos}
                                     onAgregar={abrirModalCrear}

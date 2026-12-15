@@ -6,6 +6,8 @@ import ModalConfirm from '@/components/ModalConfirm';
 import { usePeriodo } from '../shared/usePeriodo';
 import { PeriodoSelector, PeriodoTitulo } from '../shared/PeriodoSelector';
 import BotonExportar from '@/components/BotonExportar';
+import ComisionDesdePedido from './ComisionDesdePedido';
+import LiquidacionMes from './LiquidacionMes';
 
 interface ComisionDetalle {
     id: number;
@@ -52,6 +54,8 @@ export default function ComisionesView() {
     // Vendedor cuya liquidación se va a deshacer (abre la confirmación).
     const [aRevertir, setARevertir] = useState<VendedorComision | null>(null);
     const [revirtiendo, setRevirtiendo] = useState(false);
+    // Al liquidar o deshacer, la liquidación del mes vuelve a leer lo pendiente.
+    const [liqRecarga, setLiqRecarga] = useState(0);
 
     // ── Filtros ───────────────────────────────────────────────────────────────
     const [filtroVendedor, setFiltroVendedor] = useState<number | null>(null);
@@ -106,6 +110,7 @@ export default function ComisionesView() {
             await patch(`/comisiones/pagar/${vendedorId}?${periodo.queryParams()}`, {});
             alertFn('Comisiones marcadas como PAGADO', 'success');
             fetchData();
+            setLiqRecarga((n) => n + 1);
         } catch {
             alertFn('Error al marcar comisiones', 'error');
         } finally {
@@ -123,6 +128,7 @@ export default function ComisionesView() {
             alertFn('Liquidación deshecha: las comisiones volvieron a pendiente', 'success');
             setARevertir(null);
             fetchData();
+            setLiqRecarga((n) => n + 1);
         } catch {
             alertFn('No se pudo deshacer la liquidación', 'error');
         } finally {
@@ -195,6 +201,8 @@ export default function ComisionesView() {
                 />
                 </div>
             </div>
+
+            <ComisionDesdePedido />
 
             {/* ── Fila 2: filtros (solo si hay algo que filtrar: el período ya vive arriba) ── */}
             {(todosLosVendedores.length > 1 || hayFiltrosActivos) && (
@@ -269,6 +277,10 @@ export default function ComisionesView() {
                     </div>
                 ))}
             </div>
+
+            {periodo.periodo === 'mes' && (
+                <LiquidacionMes mes={periodo.mesActual} anio={periodo.anioActual} label={periodo.label} recarga={liqRecarga} />
+            )}
 
             {/* ── Lista vendedores ── */}
             {isLoading ? (
