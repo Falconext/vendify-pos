@@ -25,6 +25,10 @@ type Vista = 'lista' | 'form' | 'listo';
 
 const POR_PAGINA = 20;
 
+
+/** Lo que espera la pantalla al guardar una entrada o salida (ver `guardar`). */
+const ESPERA_GUARDAR_MS = 120_000;
+
 export function useEntradasSalidasViewModel() {
     const { sedeActiva } = useAuthStore();
     const { alert } = useAlertStore();
@@ -233,7 +237,10 @@ export function useEntradasSalidasViewModel() {
         }
         setGuardando(true);
         try {
-            const { data } = await apiClient.post('/inventario-documentos', armarPayload(tipo, motivo, detalleTexto, lineas));
+            // Cada fila es un movimiento de kardex: 96 productos tardan 13–26 s
+            // y el límite general de 12 s mostraba "error" con la carga ya
+            // guardada; el reintento la duplicaba (WAWABB 14-12).
+            const { data } = await apiClient.post('/inventario-documentos', armarPayload(tipo, motivo, detalleTexto, lineas), { timeout: ESPERA_GUARDAR_MS });
             const doc = data?.data as DetalleDocumento & { noAplicadas?: { linea: number; mensaje: string }[] };
             setDetalle(doc);
             setVista('listo');
@@ -244,6 +251,11 @@ export function useEntradasSalidasViewModel() {
             }
         } catch (e: any) {
             const resp = e?.response?.data;
+            if (!e?.response) {
+                // Sin respuesta no se sabe si se guardó: puede seguir procesándose.
+                alert('No llegó la respuesta. Revisa el listado antes de volver a guardar: puede que sí se haya registrado.', 'warning');
+                return;
+            }
             setProblemas(problemasPorClave(lineas, resp?.problemas));
             alert(resp?.message || 'No se pudo guardar', 'error');
         } finally {
