@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { diaLima, hoyLima } from '@/utils/fechaLima';
 import { Icon } from '@iconify/react';
 import { useComprasStore } from '@/zustand/compras';
 import Select from '@/components/Select';
@@ -19,6 +20,9 @@ const ModalRegistrarPagoCompra = ({ isOpen, compra, onClose, onSuccess }: ModalR
     const [medioPago, setMedioPago] = useState('EFECTIVO');
     const [observacion, setObservacion] = useState('');
     const [referencia, setReferencia] = useState('');
+    // Día en que salió la plata (se anota a veces días después, y con la fecha
+    // de hoy no cuadraba con el estado de cuenta del banco).
+    const [fechaPago, setFechaPago] = useState(hoyLima());
     const [localCompra, setLocalCompra] = useState<any>(null);
     // Cuenta de la que sale una transferencia. Sin esto el abono no bajaba de
     // ninguna cuenta, y quien paga parte desde una y parte desde otra (IRBA:
@@ -42,6 +46,7 @@ const ModalRegistrarPagoCompra = ({ isOpen, compra, onClose, onSuccess }: ModalR
         setMedioPago('EFECTIVO');
         setObservacion('');
         setReferencia('');
+        setFechaPago(hoyLima());
         setCuentaBancariaId(0);
         void listarCuentas();
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -56,6 +61,16 @@ const ModalRegistrarPagoCompra = ({ isOpen, compra, onClose, onSuccess }: ModalR
 
     const saldoActual = Number(localCompra?.saldo || 0);
     const montoNum = Number(monto) || 0;
+    const hoy = hoyLima();
+    const emision = diaLima(localCompra?.fechaEmision);
+    const errorFecha = !fechaPago
+        ? 'Elige la fecha del pago.'
+        : fechaPago > hoy
+          ? 'No puede ser posterior a hoy.'
+          : emision && fechaPago < emision
+            ? `No puede ser anterior a la emisión de la compra (${emision.split('-').reverse().join('/')}).`
+            : '';
+    const pagoAtrasado = !errorFecha && fechaPago < hoy;
     const nuevoSaldo = Math.max(0, saldoActual - montoNum);
 
     // Compra en dólares: el abono va en US$ (misma moneda que el saldo) y se
@@ -101,6 +116,7 @@ const ModalRegistrarPagoCompra = ({ isOpen, compra, onClose, onSuccess }: ModalR
         if (montoNum <= 0) return;
         if (montoNum > saldoActual) return;
         if (!localCompra?.id) return;
+        if (errorFecha) return;
 
         if (esUSD && !(tcPagoNum > 0)) return;
 
@@ -109,6 +125,7 @@ const ModalRegistrarPagoCompra = ({ isOpen, compra, onClose, onSuccess }: ModalR
             medioPago,
             observacion: observacion || undefined,
             referencia: referencia || undefined,
+            fecha: fechaPago,
             tipoCambio: esUSD ? tcPagoNum : undefined,
             cuentaBancariaId: medioPago === 'TRANSFERENCIA' && cuentaBancariaId ? cuentaBancariaId : undefined,
         });
@@ -233,6 +250,24 @@ const ModalRegistrarPagoCompra = ({ isOpen, compra, onClose, onSuccess }: ModalR
                         </div>
                     </div>
 
+                    <div>
+                        <label htmlFor="fecha-pago-compra" className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-2 tracking-wider">Fecha de pago</label>
+                        <input
+                            id="fecha-pago-compra"
+                            type="date"
+                            value={fechaPago}
+                            min={emision || undefined}
+                            max={hoy}
+                            onChange={(e) => setFechaPago(e.target.value)}
+                            className={`w-full px-4 py-2.5 bg-white dark:bg-slate-900 border text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-violet-500/20 focus:border-violet-500 transition-all outline-none ${errorFecha ? 'border-rose-400' : 'border-gray-200 dark:border-slate-800'}`}
+                        />
+                        {errorFecha ? (
+                            <p className="mt-1 text-[11px] font-semibold text-rose-600">{errorFecha}</p>
+                        ) : pagoAtrasado && medioPago === 'EFECTIVO' ? (
+                            <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">Como es de otro día, no se descuenta de la caja abierta de hoy.</p>
+                        ) : null}
+                    </div>
+
                     {medioPago === 'TRANSFERENCIA' && (
                         cuentasActivas.length === 0 ? (
                             <p className="text-[11px] text-amber-600 dark:text-amber-400">
@@ -287,7 +322,7 @@ const ModalRegistrarPagoCompra = ({ isOpen, compra, onClose, onSuccess }: ModalR
                     </button>
                     <button
                         onClick={handleSubmit}
-                        disabled={loading || montoNum <= 0 || montoNum > saldoActual || (esUSD && !(tcPagoNum > 0))}
+                        disabled={loading || montoNum <= 0 || montoNum > saldoActual || (esUSD && !(tcPagoNum > 0)) || !!errorFecha}
                         className="px-8 py-3 btn-accent rounded-xl transition-all font-bold text-sm shadow-lg shadow-black/20 dark:shadow-none flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed group"
                     >
                         {loading ? (
