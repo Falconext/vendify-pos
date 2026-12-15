@@ -11,6 +11,7 @@ export const CANALES_VENTA = [
     { codigo: 'TIENDA_FISICA', nombre: 'Tienda física', icono: 'solar:shop-bold-duotone', color: '#F59E0B' },
     { codigo: 'LLAMADA', nombre: 'Llamada', icono: 'solar:phone-bold-duotone', color: '#6366F1' },
     { codigo: 'REFERIDO', nombre: 'Recomendación', icono: 'solar:users-group-rounded-bold-duotone', color: '#8B5CF6' },
+    { codigo: 'RECOMPRA', nombre: 'Recompra', icono: 'solar:restart-bold-duotone', color: '#10B981' },
     { codigo: 'OTRO', nombre: 'Otro', icono: 'solar:menu-dots-bold', color: '#6B7280' },
 ] as const;
 
