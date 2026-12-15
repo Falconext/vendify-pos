@@ -14,12 +14,20 @@ import {
 
 // Columnas elegidas: comodidad por navegador, no dato del negocio.
 const LS_COLUMNAS = 'VEHICULOS_GPS_COLUMNAS';
+const LS_IMEI_VISTO = 'VEHICULOS_GPS_IMEI_VISTO';
 const leerColumnas = (): ColumnaGps[] => {
     try {
         const guardadas = JSON.parse(localStorage.getItem(LS_COLUMNAS) || 'null');
         const validas = Array.isArray(guardadas)
             ? guardadas.filter((c: string) => COLUMNAS_GPS.some((col) => col.id === c))
             : [];
+        // IMEI llegó después (TECSI 15-11): quien ya mostraba "Equipo GPS" lo ve
+        // aparecer al lado una sola vez; si después lo quita, se respeta.
+        if (validas.includes('gpsEquipo') && !validas.includes('gpsImei') && !localStorage.getItem(LS_IMEI_VISTO)) {
+            validas.splice(validas.indexOf('gpsEquipo') + 1, 0, 'gpsImei');
+            localStorage.setItem(LS_COLUMNAS, JSON.stringify(validas));
+        }
+        localStorage.setItem(LS_IMEI_VISTO, '1');
         return validas.length ? validas : COLUMNAS_GPS_DEFAULT;
     } catch { return COLUMNAS_GPS_DEFAULT; }
 };
@@ -100,7 +108,7 @@ export default function EquiposGpsView({ onEditar, recarga }: { onEditar: (v: IV
             {/* Filtros */}
             <div className="flex flex-col gap-3 border-b border-gray-100 p-5 dark:border-slate-800 lg:flex-row lg:items-end">
                 <div className="w-full lg:max-w-xs">
-                    <InputPro name="searchGps" value={search} onChange={(e) => setSearch(e.target.value)} label="Buscar placa, chip o ubicación" isLabel error={null} />
+                    <InputPro name="searchGps" value={search} onChange={(e) => setSearch(e.target.value)} label="Buscar placa, chip, IMEI o ubicación" isLabel error={null} />
                 </div>
                 <div className="w-full lg:max-w-xs">
                     <Select

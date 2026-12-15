@@ -13,8 +13,13 @@ export interface IVehiculo {
     // Equipo GPS instalado.
     gpsUbicacion?: string | null;
     gpsEquipo?: string | null;
+    gpsImei?: string | null;
     gpsSim?: string | null;
     gpsOperador?: string | null;
+    // Acceso del cliente a la app de rastreo.
+    gpsApp?: string | null;
+    gpsUsuario?: string | null;
+    gpsClave?: string | null;
     creadoEn: string;
     actualizadoEn: string;
     cliente?: {

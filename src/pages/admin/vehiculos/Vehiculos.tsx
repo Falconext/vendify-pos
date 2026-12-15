@@ -54,7 +54,8 @@ function VehiculoModal({ vehiculo, onClose, onSaved }: { vehiculo?: IVehiculo | 
         color: vehiculo?.color ?? '', anio: vehiculo?.anio?.toString() ?? '', observaciones: vehiculo?.observaciones ?? '',
         kilometraje: vehiculo?.kilometraje?.toString() ?? '', nivelCombustible: vehiculo?.nivelCombustible ?? '',
         gpsUbicacion: vehiculo?.gpsUbicacion ?? '', gpsEquipo: vehiculo?.gpsEquipo ?? '',
-        gpsSim: vehiculo?.gpsSim ?? '', gpsOperador: vehiculo?.gpsOperador ?? '',
+        gpsImei: vehiculo?.gpsImei ?? '', gpsSim: vehiculo?.gpsSim ?? '', gpsOperador: vehiculo?.gpsOperador ?? '',
+        gpsApp: vehiculo?.gpsApp ?? '', gpsUsuario: vehiculo?.gpsUsuario ?? '', gpsClave: vehiculo?.gpsClave ?? '',
     });
     // Checklist de inspección inicial: solo al registrar un vehículo nuevo.
     const [checks, setChecks] = useState<ChecklistState>({});
@@ -76,7 +77,8 @@ function VehiculoModal({ vehiculo, onClose, onSaved }: { vehiculo?: IVehiculo | 
                 nivelCombustible: form.nivelCombustible || undefined,
                 // '' y no undefined: al editar, borrar el dato tiene que borrarlo.
                 gpsUbicacion: form.gpsUbicacion.trim(), gpsEquipo: form.gpsEquipo.trim(),
-                gpsSim: form.gpsSim.trim(), gpsOperador: form.gpsOperador.trim(),
+                gpsImei: form.gpsImei.trim(), gpsSim: form.gpsSim.trim(), gpsOperador: form.gpsOperador.trim(),
+                gpsApp: form.gpsApp.trim(), gpsUsuario: form.gpsUsuario.trim(), gpsClave: form.gpsClave.trim(),
             };
             if (vehiculo) {
                 const ok = await updateVehiculo(vehiculo.id, payload);

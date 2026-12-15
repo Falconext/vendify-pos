@@ -6,8 +6,8 @@
 import type { IVehiculo } from '@/interfaces/vehiculo';
 
 export type ColumnaGps =
-    | 'placa' | 'vehiculo' | 'color' | 'anio' | 'gpsEquipo'
-    | 'gpsUbicacion' | 'gpsSim' | 'gpsOperador' | 'observaciones';
+    | 'placa' | 'vehiculo' | 'color' | 'anio' | 'gpsEquipo' | 'gpsImei'
+    | 'gpsUbicacion' | 'gpsSim' | 'gpsOperador' | 'gpsApp' | 'gpsUsuario' | 'gpsClave' | 'observaciones';
 
 export const COLUMNAS_GPS: { id: ColumnaGps; label: string; valor: (v: IVehiculo) => string }[] = [
     { id: 'placa', label: 'Placa', valor: (v) => v.placa },
@@ -16,8 +16,12 @@ export const COLUMNAS_GPS: { id: ColumnaGps; label: string; valor: (v: IVehiculo
     { id: 'color', label: 'Color', valor: (v) => v.color ?? '' },
     { id: 'anio', label: 'Año', valor: (v) => (v.anio ? String(v.anio) : '') },
     { id: 'gpsEquipo', label: 'Equipo GPS', valor: (v) => v.gpsEquipo ?? '' },
+    { id: 'gpsImei', label: 'IMEI', valor: (v) => v.gpsImei ?? '' },
     { id: 'gpsUbicacion', label: 'Ubicación del equipo', valor: (v) => v.gpsUbicacion ?? '' },
     { id: 'gpsOperador', label: 'Operador', valor: (v) => v.gpsOperador ?? '' },
+    { id: 'gpsApp', label: 'App', valor: (v) => v.gpsApp ?? '' },
+    { id: 'gpsUsuario', label: 'Usuario', valor: (v) => v.gpsUsuario ?? '' },
+    { id: 'gpsClave', label: 'Contraseña', valor: (v) => v.gpsClave ?? '' },
     { id: 'observaciones', label: 'Nota / detalles', valor: (v) => v.observaciones ?? '' },
 ];
 
