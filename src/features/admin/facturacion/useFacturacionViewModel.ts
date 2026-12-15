@@ -68,7 +68,7 @@ import { detalleAdicionalParaPayload } from "@/utils/detalleAdicional";
 import { tipoCambioService } from "@/services/tipoCambio.service";
 import { PORCENTAJE_RETENCION, aplicaRetencion, calcularRetencion } from './retencion';
 import { esOperacionDetraccion } from './detraccion';
-import { diasEmisionRetroactiva, fechaFueraDePlazo } from './fechaEmisionRetroactiva';
+import { comoTexto, diasEmisionRetroactiva, fechaAlEmitir, fechaFueraDePlazo } from './fechaEmisionRetroactiva';
 import { AVISO_OPERACION, exigeNroOperacion, faltaOperacion, sinFechaRetroactiva } from '@/utils/asesorComercial';
 import { esDeOtraSede, mensajeOtraSede, normalizarSedePedido } from '@/features/admin/tienda/sedePedido';
 import { aplicacionEfectiva, lineasDeEnvio } from './aplicacionMontoEnvio';
@@ -544,6 +544,29 @@ export const useFacturacionViewModel = () => {
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     })();
     const [fechaEmisionManual, setFechaEmisionManual] = useState<string>(todayStr);
+    // ¿La fecha la eligió el vendedor? Si no, es solo el "hoy" de cuando se
+    // abrió la pantalla y debe seguir al reloj (ver `fechaAlEmitir`).
+    const fechaElegidaAManoRef = useRef(false);
+    const elegirFechaEmision = (valor: string) => {
+        fechaElegidaAManoRef.current = valor !== comoTexto(new Date());
+        setFechaEmisionManual(valor);
+    };
+
+    // Con la pantalla abierta de un día para otro, el selector se pone al día
+    // solo (cada minuto y al volver a la pestaña) mientras nadie lo haya tocado.
+    useEffect(() => {
+        const ponerAlDia = () => {
+            if (fechaElegidaAManoRef.current) return;
+            const hoy = comoTexto(new Date());
+            setFechaEmisionManual(prev => (prev === hoy ? prev : hoy));
+        };
+        const intervalo = window.setInterval(ponerAlDia, 60_000);
+        document.addEventListener('visibilitychange', ponerAlDia);
+        return () => {
+            window.clearInterval(intervalo);
+            document.removeEventListener('visibilitychange', ponerAlDia);
+        };
+    }, []);
 
     const initFormValues: IFormInvoice = {
         clienteId: 0,
@@ -2208,6 +2231,7 @@ export const useFacturacionViewModel = () => {
     // emitir un comprobante fuera de plazo en silencio.
     useEffect(() => {
         if (fechaFueraDePlazo(fechaEmisionManual, (formValues as any)?.tipoDoc)) {
+            fechaElegidaAManoRef.current = false;
             setFechaEmisionManual(todayStr);
         }
     }, [(formValues as any)?.tipoDoc]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -3053,7 +3077,7 @@ export const useFacturacionViewModel = () => {
         }
 
         // Fecha de emisión: usar la fecha seleccionada por el usuario (con hora Lima actual)
-        const [fyear, fmonth, fday] = fechaEmisionManual.split('-').map(Number);
+        const [fyear, fmonth, fday] = fechaAlEmitir(fechaEmisionManual, fechaElegidaAManoRef.current).split('-').map(Number);
         const fechaEmisionDate = new Date(fyear, fmonth - 1, fday, new Date().getHours(), new Date().getMinutes(), new Date().getSeconds());
         const fechaEmision = formatISO(fechaEmisionDate, { representation: 'complete' });
 
@@ -3673,7 +3697,8 @@ export const useFacturacionViewModel = () => {
         setDescuentoSolesNV(0);
         setDescuentoModoNV('SOLES');
         setFechaVencimientoCredito('');
-        setFechaEmisionManual(todayStr);
+        fechaElegidaAManoRef.current = false;
+        setFechaEmisionManual(comoTexto(new Date()));
         setPaymentDetail(pagoDetalleInicial);
         setAnticipos([]);
         setVendedorCampoId(null);
@@ -3740,7 +3765,7 @@ export const useFacturacionViewModel = () => {
         adelantoMetodo, setAdelantoMetodo,
         fechaRecojo, setFechaRecojo,
         descontarStockNP, setDescontarStockNP, puedeDescontarStockNP,
-        fechaEmisionManual, setFechaEmisionManual,
+        fechaEmisionManual, setFechaEmisionManual: elegirFechaEmision,
         fechaEmisionMinDate: (() => {
             // Misma regla que `fechaEmisionDiasAtras`. Estaba duplicada a mano:
             // si las dos no coinciden, el campo se muestra pero no deja elegir.

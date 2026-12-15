@@ -53,7 +53,7 @@ export const permiteFechaRetroactiva = (tipoDoc?: string | null): boolean =>
     diasEmisionRetroactiva(tipoDoc) > 0;
 
 /** Fecha en formato YYYY-MM-DD, que es como la maneja el selector. */
-const comoTexto = (d: Date): string =>
+export const comoTexto = (d: Date): string =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** La fecha más antigua que admite este documento. */
@@ -76,3 +76,19 @@ export const fechaFueraDePlazo = (
     hoy = new Date(),
 ): boolean =>
     fechaElegida < fechaMinima(tipoDoc, hoy) || fechaElegida > comoTexto(hoy);
+
+/**
+ * Fecha con la que se emite al guardar.
+ *
+ * La pantalla de ventas anota "hoy" al abrirse y no la cambia sola. Nexora
+ * (14-12) tenía la pantalla abierta desde la noche del 13: su venta de las
+ * 2:25 a. m. salió con fecha 13 y no aparecía en el panel de ventas de hoy.
+ *
+ * Si el vendedor no tocó la fecha, vale la de este momento; si la eligió a
+ * mano (fechar hacia atrás), se respeta la suya.
+ */
+export const fechaAlEmitir = (
+    fechaDelSelector: string,
+    elegidaAMano: boolean,
+    ahora = new Date(),
+): string => (elegidaAMano ? fechaDelSelector : comoTexto(ahora));

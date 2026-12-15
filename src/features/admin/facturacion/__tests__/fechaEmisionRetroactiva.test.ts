@@ -16,6 +16,7 @@ import {
     DIAS_INFORMAL,
     TIPOS_INFORMALES,
     diasEmisionRetroactiva,
+    fechaAlEmitir,
     fechaFueraDePlazo,
     fechaMinima,
     permiteFechaRetroactiva,
@@ -116,5 +117,22 @@ describe('Cambiar de documento no puede dejar una fecha fuera de plazo', () => {
     it('el mínimo de la nota de venta es 5 días atrás', () => {
         expect(fechaMinima('NV', HOY)).toBe(haceDias(5));
         expect(fechaMinima('01', HOY)).toBe(haceDias(3));
+    });
+});
+
+describe('Fecha al emitir con la pantalla abierta de un día para otro', () => {
+    // Nexora 14-12: pantalla abierta el 13 en la noche, venta a las 2:25 a. m.
+    const madrugadaDel14 = new Date(2026, 11, 14, 2, 25, 0);
+
+    it('si nadie tocó la fecha, sale con la de este momento', () => {
+        expect(fechaAlEmitir('2026-12-13', false, madrugadaDel14)).toBe('2026-12-14');
+    });
+
+    it('si el vendedor la eligió a mano, se respeta', () => {
+        expect(fechaAlEmitir('2026-12-12', true, madrugadaDel14)).toBe('2026-12-12');
+    });
+
+    it('en el mismo día no cambia nada', () => {
+        expect(fechaAlEmitir('2026-12-14', false, madrugadaDel14)).toBe('2026-12-14');
     });
 });
