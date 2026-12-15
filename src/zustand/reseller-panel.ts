@@ -260,7 +260,7 @@ export const useResellerPanelStore = create<IResellerPanelState>((set, get) => (
                 useAlertStore.getState().alert('Marca actualizada correctamente', 'success');
                 return { success: true };
             }
-            useAlertStore.getState().alert(resp.message || 'Error al actualizar la marca', 'error');
+            useAlertStore.getState().alert(resp.error || resp.message || 'Error al actualizar la marca', 'error');
             return { success: false, error: resp.message };
         } catch (error: any) {
             useAlertStore.setState({ loading: false });
@@ -487,7 +487,7 @@ export const useResellerPanelStore = create<IResellerPanelState>((set, get) => (
                 useAlertStore.getState().alert('Cliente actualizado correctamente', 'success');
                 return { success: true };
             }
-            useAlertStore.getState().alert(resp.message || 'Error al actualizar cliente', 'error');
+            useAlertStore.getState().alert(resp.error || resp.message || 'Error al actualizar cliente', 'error');
             return { success: false };
         } catch (error: any) {
             useAlertStore.setState({ loading: false });
