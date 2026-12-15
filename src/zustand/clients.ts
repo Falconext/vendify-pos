@@ -177,9 +177,9 @@ export const useClientsStore = create<IClientsState>()(devtools((set, _get) => (
         try {
             const explicitType = String(tipoDoc || '').toUpperCase();
             const type = explicitType || (nroDoc.length === 11 ? 'RUC' : nroDoc.length === 8 ? 'DNI' : '');
-            if (type !== 'DNI' && type !== 'RUC') {
+            if (type !== 'DNI' && type !== 'RUC' && type !== 'CE') {
                 useAlertStore.setState({ loading: false });
-                useAlertStore.getState().alert('La consulta automática solo está disponible para DNI y RUC. Registra este documento manualmente.', 'warning');
+                useAlertStore.getState().alert('La consulta automática solo está disponible para DNI, RUC y carnet de extranjería. Registra este documento manualmente.', 'warning');
                 return null;
             }
             const endpoint = `clientes/consultar/${type}/${nroDoc}`;

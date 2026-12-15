@@ -32,7 +32,7 @@ const persons = [
 const DOC_TYPES = [
     { key: 'DNI', label: 'DNI', digits: 8, hint: 'Ingresa 8 dígitos para consultar automáticamente' },
     { key: 'RUC', label: 'RUC', digits: 11, hint: 'Ingresa 11 dígitos para consultar RUC automáticamente' },
-    { key: 'CE', label: 'C.E.', digits: null, hint: 'Carnet de Extranjería: se registra manualmente, sin consulta automática' },
+    { key: 'CE', label: 'C.E.', digits: null, hint: 'Ingresa los 9 dígitos del carnet para consultar el nombre automáticamente' },
     { key: 'PASAPORTE', label: 'Pasaporte', digits: null, hint: null },
     { key: 'OTRO', label: 'Otro', digits: null, hint: 'Sin documento: puedes dejarlo vacío. Para boletas a consumidor final sin RUC/DNI (p. ej. un colegio), hasta S/ 700.' },
 ];
@@ -120,9 +120,11 @@ export default function ModalClient({
 
         if (name === 'nroDoc') {
             const clean = normalizeDoc(activeTipoDoc, value);
+            // Carnet de extranjería: 9 dígitos, consulta por json.pe (24-11).
             const shouldLookup =
                 (activeTipoDoc === 'DNI' && clean.length === 8) ||
-                (activeTipoDoc === 'RUC' && clean.length === 11);
+                (activeTipoDoc === 'RUC' && clean.length === 11) ||
+                (activeTipoDoc === 'CE' && /^\d{9}$/.test(clean));
 
             if (shouldLookup) {
                 const result = await getClientFromDoc(clean, activeTipoDoc);
