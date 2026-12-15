@@ -13,6 +13,7 @@ import type {
 } from '@/interfaces/vehiculo';
 import ChecklistPicker, { type ChecklistState, checklistToPayload } from './ChecklistPicker';
 import { printActa } from './actaPrint';
+import EquiposGpsView from './EquiposGpsView';
 import { useThemeStore, SIDEBAR_COLOR_HEX } from '@/zustand/theme';
 
 // ─── Estilo CRM claro (ver src/pages/admin/Index.tsx) ──────────────────────────
@@ -52,6 +53,8 @@ function VehiculoModal({ vehiculo, onClose, onSaved }: { vehiculo?: IVehiculo | 
         placa: vehiculo?.placa ?? '', marca: vehiculo?.marca ?? '', modelo: vehiculo?.modelo ?? '',
         color: vehiculo?.color ?? '', anio: vehiculo?.anio?.toString() ?? '', observaciones: vehiculo?.observaciones ?? '',
         kilometraje: vehiculo?.kilometraje?.toString() ?? '', nivelCombustible: vehiculo?.nivelCombustible ?? '',
+        gpsUbicacion: vehiculo?.gpsUbicacion ?? '', gpsEquipo: vehiculo?.gpsEquipo ?? '',
+        gpsSim: vehiculo?.gpsSim ?? '', gpsOperador: vehiculo?.gpsOperador ?? '',
     });
     // Checklist de inspección inicial: solo al registrar un vehículo nuevo.
     const [checks, setChecks] = useState<ChecklistState>({});
@@ -71,6 +74,9 @@ function VehiculoModal({ vehiculo, onClose, onSaved }: { vehiculo?: IVehiculo | 
                 anio: form.anio ? parseInt(form.anio) : undefined, observaciones: form.observaciones.trim() || undefined,
                 kilometraje: form.kilometraje ? parseInt(form.kilometraje) : undefined,
                 nivelCombustible: form.nivelCombustible || undefined,
+                // '' y no undefined: al editar, borrar el dato tiene que borrarlo.
+                gpsUbicacion: form.gpsUbicacion.trim(), gpsEquipo: form.gpsEquipo.trim(),
+                gpsSim: form.gpsSim.trim(), gpsOperador: form.gpsOperador.trim(),
             };
             if (vehiculo) {
                 const ok = await updateVehiculo(vehiculo.id, payload);
@@ -122,6 +128,16 @@ function VehiculoModal({ vehiculo, onClose, onSaved }: { vehiculo?: IVehiculo | 
                         <div className="grid grid-cols-2 gap-4">
                             <InputPro name="kilometraje" type="number" value={form.kilometraje} onChange={handleChange} isLabel label="Kilometraje" placeholder="0" error={null} />
                             <Select name="nivelCombustible" label="Nivel de combustible" options={NIVEL_OPTS} value={form.nivelCombustible} onChange={(id: any) => setForm((f) => ({ ...f, nivelCombustible: String(id) as NivelCombustible }))} placeholder="— Seleccionar —" error={null} />
+                        </div>
+                        {/* Equipo GPS: lo que el técnico necesita para el mantenimiento */}
+                        <div className="space-y-4 rounded-xl border border-slate-100 p-4 dark:border-slate-800">
+                            <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"><Icon icon="solar:map-point-wave-bold" className="text-sm" />Equipo GPS</p>
+                            <InputPro name="gpsUbicacion" value={form.gpsUbicacion} onChange={handleChange} isLabel label="Ubicación del equipo" placeholder="Fusilera, timón, altura de la radio..." error={null} />
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                <InputPro name="gpsEquipo" value={form.gpsEquipo} onChange={handleChange} isLabel label="Modelo de equipo" placeholder="GS900, 303F/G..." error={null} />
+                                <InputPro name="gpsSim" value={form.gpsSim} onChange={handleChange} isLabel label="N° SIM / chip" placeholder="926363097" error={null} />
+                                <InputPro name="gpsOperador" value={form.gpsOperador} onChange={handleChange} isLabel label="Operador" placeholder="IOT, CUY, Claro..." error={null} />
+                            </div>
                         </div>
                         {/* Checklist de inspección inicial — solo al registrar un vehículo nuevo */}
                         {!vehiculo && (
@@ -316,6 +332,24 @@ function DetalleModal({ vehiculo, onClose, onNuevaActa }: { vehiculo: IVehiculo;
                                     </div>
                                 ))}
                             </div>
+                            {(detalle.gpsUbicacion || detalle.gpsSim || detalle.gpsEquipo || detalle.gpsOperador) && (
+                                <div className="rounded-xl border border-slate-100 p-4 dark:border-slate-800">
+                                    <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100"><Icon icon="solar:map-point-wave-bold" className="text-lg text-slate-400" />Equipo GPS</div>
+                                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
+                                        {[
+                                            { label: 'Ubicación', value: detalle.gpsUbicacion },
+                                            { label: 'Equipo', value: detalle.gpsEquipo },
+                                            { label: 'SIM / chip', value: detalle.gpsSim },
+                                            { label: 'Operador', value: detalle.gpsOperador },
+                                        ].map((item) => (
+                                            <div key={item.label}>
+                                                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{item.label}</p>
+                                                <p className="break-words font-medium text-slate-800 dark:text-slate-100">{item.value || '—'}</p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
                             {ultimoContrato && (
                                 <div className={`rounded-xl border p-4 ${ultimoContrato.estado === 'VIGENTE' ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-500/20 dark:bg-emerald-500/5' : ultimoContrato.estado === 'POR_VENCER' ? 'border-amber-200 bg-amber-50 dark:border-amber-500/20 dark:bg-amber-500/5' : 'border-red-200 bg-red-50 dark:border-red-500/20 dark:bg-red-500/5'}`}>
                                     <div className="flex items-center justify-between">
@@ -384,6 +418,9 @@ export default function VehiculosPage() {
     const deleteVehiculo = useVehiculosStore((s) => s.deleteVehiculo);
     const [search, setSearch] = useState('');
     const debouncedSearch = useDebounce(search, 350);
+    // Vista "Equipos GPS": la base de datos de la flota para imprimir la hoja del técnico.
+    const [vista, setVista] = useState<'lista' | 'gps'>('lista');
+    const [recargaGps, setRecargaGps] = useState(0);
 
     const [page, setPage] = useState(1);
     const [limit, setLimit] = useState(15);
@@ -462,6 +499,14 @@ export default function VehiculosPage() {
                             </button>
                         )}
                     </div>
+                    <div className="flex rounded-2xl border-2 border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900">
+                        {([['lista', 'Vehículos', 'solar:list-bold'], ['gps', 'Equipos GPS', 'solar:map-point-wave-bold']] as const).map(([id, label, icon]) => (
+                            <button key={id} type="button" onClick={() => setVista(id)}
+                                className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-sm font-semibold transition ${vista === id ? 'bg-slate-800 text-white dark:bg-white dark:text-slate-900' : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'}`}>
+                                <Icon icon={icon} />{label}
+                            </button>
+                        ))}
+                    </div>
                     <button onClick={() => setModalCrear(true)}
                         className="h-11 px-4 rounded-2xl text-white text-sm font-bold flex items-center gap-1.5 shadow-lg shadow-violet-500/30 hover:brightness-105 transition-all shrink-0"
                         style={{ background: ACCENT }}>
@@ -470,8 +515,15 @@ export default function VehiculosPage() {
                 </div>
             </div>
 
+            {/* Equipos GPS: la base de la flota para imprimir la hoja del técnico. */}
+            {vista === 'gps' && (
+                <div className="bg-white dark:bg-[#111827] rounded-3xl shadow-[0_2px_20px_rgba(15,23,42,0.05)] overflow-hidden">
+                    <EquiposGpsView onEditar={setVehiculoEditar} recarga={recargaGps} />
+                </div>
+            )}
+
             {/* Card contenedora */}
-            <div className="bg-white dark:bg-[#111827] rounded-3xl shadow-[0_2px_20px_rgba(15,23,42,0.05)] overflow-hidden">
+            <div className={`bg-white dark:bg-[#111827] rounded-3xl shadow-[0_2px_20px_rgba(15,23,42,0.05)] overflow-hidden ${vista === 'gps' ? 'hidden' : ''}`}>
                 {/* Toolbar */}
                 <div className="flex flex-wrap items-center gap-2.5 p-4 border-b border-slate-100 dark:border-slate-800">
                     <button onClick={cargar} className="h-9 px-3.5 rounded-xl border-2 text-sm font-bold flex items-center gap-1.5 transition-colors"
@@ -601,7 +653,7 @@ export default function VehiculosPage() {
             </div>
 
             {(modalCrear || vehiculoEditar) && (
-                <VehiculoModal vehiculo={vehiculoEditar} onClose={() => { setModalCrear(false); setVehiculoEditar(null); }} onSaved={() => { setModalCrear(false); setVehiculoEditar(null); cargar(); }} />
+                <VehiculoModal vehiculo={vehiculoEditar} onClose={() => { setModalCrear(false); setVehiculoEditar(null); }} onSaved={() => { setModalCrear(false); setVehiculoEditar(null); setRecargaGps((n) => n + 1); cargar(); }} />
             )}
             {vehiculoDetalle && <DetalleModal vehiculo={vehiculoDetalle} onClose={() => setVehiculoDetalle(null)} onNuevaActa={() => setVehiculoActa(vehiculoDetalle)} />}
             {vehiculoActa && <ActaModal vehiculo={vehiculoActa} onClose={() => setVehiculoActa(null)} onSaved={() => { setVehiculoActa(null); cargar(); }} />}

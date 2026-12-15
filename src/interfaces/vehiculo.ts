@@ -10,6 +10,11 @@ export interface IVehiculo {
     clienteId?: number | null;
     sedeId?: number | null;
     observaciones?: string | null;
+    // Equipo GPS instalado.
+    gpsUbicacion?: string | null;
+    gpsEquipo?: string | null;
+    gpsSim?: string | null;
+    gpsOperador?: string | null;
     creadoEn: string;
     actualizadoEn: string;
     cliente?: {
