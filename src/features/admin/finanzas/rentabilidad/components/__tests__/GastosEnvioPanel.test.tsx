@@ -63,9 +63,23 @@ describe('Gastos de envío en Finanzas', () => {
 
 describe('Envíos en la utilidad (pantalla)', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { partesGastos, filasPnl } = require('../../reporteRentabilidad');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const GastosPanel = require('../GastosPanel').default;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const PnlTable = require('../PnlTable').default;
+
+    it('la tarjeta de gastos separa operativos, compras y envíos', () => {
+        expect(partesGastos({ gastosTotales: 2580, comprasConsumo: 500, gastosEnvioDespacho: 1120 })).toEqual({
+            comprasGasto: 500, enviosGasto: 1120, gastosRegistrados: 960,
+        });
+        expect(partesGastos({ gastosTotales: 960 })).toEqual({ comprasGasto: 0, enviosGasto: 0, gastosRegistrados: 960 });
+    });
+
+    it('el Estado de Resultados y su PDF traen la línea "Envíos (flete y motorizados)"', () => {
+        const filas = filasPnl({ ...pnl, ventasNetas: 5000, gananciaBruta: 3000, costoMercaderia: 2000, gastosTotales: 2580, gananciaNeta: 420, margenBruto: 60, margenNeto: 8.4 } as any);
+        expect(filas.some((f: any) => f.label === 'Envíos (flete y motorizados)' && f.valor === 1120)).toBe(true);
+    });
 
     it('Gastos Operativos suma los envíos al total del periodo', () => {
         render(<GastosPanel gastos={[]} onAgregar={() => {}} onEditar={() => {}} onEliminar={() => {}} comprasConsumo={0} enviosDespacho={84} />);

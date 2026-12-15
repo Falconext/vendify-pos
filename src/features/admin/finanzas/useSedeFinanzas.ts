@@ -37,7 +37,9 @@ export function useSedeFinanzas() {
   };
 
   const sedeNombre = sedeId
-    ? (sedes.find((s: any) => s.id === sedeId)?.nombre ?? '')
+    // Parado en una sede que no es la principal la lista no se carga: el
+    // nombre sale de la sede activa.
+    ? (sedes.find((s: any) => s.id === sedeId)?.nombre ?? sedeActiva?.nombre ?? '')
     : 'Todas las sedes';
 
   return {

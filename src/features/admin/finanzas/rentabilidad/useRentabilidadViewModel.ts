@@ -1,9 +1,14 @@
+import React from 'react';
+import { pdf } from '@react-pdf/renderer';
 import apiClient from '@/utils/apiClient';
 import { useState, useEffect, useCallback } from 'react';
 import { get, post, patch, del } from '@/utils/fetch';
 import useAlertStore from '@/zustand/alert';
 import { useAuthStore } from '@/zustand/auth';
 import { tieneGastosEnvio } from '@/utils/pagoFlete';
+import { RentabilidadReportPDF } from './RentabilidadReportPDF';
+import { getMesFullLabel } from './RentabilidadModel';
+import { logoComoDataUrl, nombreArchivoReporte, rangoLegible, tituloPeriodo } from './reporteRentabilidad';
 import {
     PnlResponse,
     EvolucionPoint,
@@ -62,12 +67,15 @@ interface RentabilidadState {
 
 /**
  * @param sedeId sede por la que filtrar; `null`/undefined = todas las sedes.
+ * @param sedeNombre nombre de esa sede, para el encabezado del PDF.
  *   OJO: los gastos operativos, ingresos manuales y campañas se registran a
  *   nivel empresa (no tienen sedeId en la BD), así que esas cifras NO se filtran
  *   — la vista lo advierte cuando hay una sede seleccionada.
  */
-export function useRentabilidadViewModel(sedeId?: number | null) {
+export function useRentabilidadViewModel(sedeId?: number | null, sedeNombre?: string) {
     const { alert } = useAlertStore();
+    const auth = useAuthStore((s: any) => s.auth);
+    const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
     const now = new Date();
     const [state, setState] = useState<RentabilidadState>({
@@ -135,7 +143,6 @@ export function useRentabilidadViewModel(sedeId?: number | null) {
     }, [pnlQuery, qSede]);
 
     // Gastos de envío: solo con la característica del plan (el servidor la exige igual).
-    const auth = useAuthStore((s: any) => s.auth);
     const conGastosEnvio = tieneGastosEnvio(auth);
     const fetchGastosEnvio = useCallback(async () => {
         if (!conGastosEnvio) {
@@ -198,6 +205,54 @@ export function useRentabilidadViewModel(sedeId?: number | null) {
             alert('No se pudo descargar el Excel de utilidad por día', 'error');
         }
     }, [pnlQuery, qSede, rango.fi, rango.ff, alert]);
+
+    // PDF del reporte: se arma con lo que ya está en pantalla (mismo pnl,
+    // gastos, ingresos y evolución), así que los números son los mismos. No se
+    // vuelve a pedir nada al backend salvo el logo.
+    const exportarPdf = useCallback(async () => {
+        if (!state.pnl) return;
+        setIsGeneratingPdf(true);
+        try {
+            const emp = auth?.empresa;
+            const empresa = emp
+                ? { nombre: emp.razonSocial || emp.nombre, ruc: emp.ruc, direccion: emp.direccion }
+                : null;
+            // logoVista es la URL firmada (bucket privado); logo, el valor guardado.
+            const logo = await logoComoDataUrl(emp?.logoVista || emp?.logo);
+            const periodoTitulo = tituloPeriodo(periodo, mesActual, anioActual, rango.fi, rango.ff);
+            const blob = await pdf(
+                React.createElement(RentabilidadReportPDF, {
+                    pnl: state.pnl,
+                    evolucion: state.evolucion,
+                    gastos: state.gastos,
+                    ingresos: state.ingresos,
+                    valorInventario: state.valorInventario,
+                    periodo,
+                    periodoTitulo,
+                    rangoTexto: rangoLegible(rango.fi, rango.ff),
+                    mesListaGastos: periodo === 'mes' ? undefined : `${getMesFullLabel(mesDePeriodo.mes)} ${mesDePeriodo.anio}`,
+                    sedeNombre: sedeId ? sedeNombre : 'Todas las sedes',
+                    sedeFiltrada: !!sedeId,
+                    empresa,
+                    logo,
+                }) as any,
+            ).toBlob();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = nombreArchivoReporte(rango.fi, rango.ff, sedeId ? sedeNombre : null);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            // Se libera después: revocar en el acto cancela la descarga en Safari.
+            setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        } catch {
+            alert('No se pudo generar el PDF del análisis financiero', 'error');
+        } finally {
+            setIsGeneratingPdf(false);
+        }
+    }, [state.pnl, state.evolucion, state.gastos, state.ingresos, state.valorInventario, auth?.empresa,
+        periodo, mesActual, anioActual, rango.fi, rango.ff, mesDePeriodo.mes, mesDePeriodo.anio, sedeId, sedeNombre, alert]);
 
     // ─── Load on mount and on period change ──────────────────────────────────
     useEffect(() => {
@@ -449,5 +504,7 @@ export function useRentabilidadViewModel(sedeId?: number | null) {
         cerrarModalIngreso,
         cerrarModal,
         exportarUtilidadDiaria,
+        exportarPdf,
+        isGeneratingPdf,
     };
 }

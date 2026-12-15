@@ -1,14 +1,7 @@
 import { Fragment } from 'react';
 import { Icon } from '@iconify/react';
 import { GastoOperativo, formatCurrency, formatMonto, formatDate, getCategoriaLabel, getCategoriaIcon, MEDIOS_PAGO_GASTO, esGastoDeCaja } from '../RentabilidadModel';
-
-/** Convierte un gasto a soles: si es USD usa su tipo de cambio; si no, el monto tal cual. */
-function gastoEnSoles(gasto: GastoOperativo): number {
-    if (gasto.moneda === 'USD' && gasto.tipoCambio) {
-        return Number(gasto.monto) * Number(gasto.tipoCambio);
-    }
-    return Number(gasto.monto);
-}
+import { gastoEnSoles } from '../reporteRentabilidad';
 
 function medioPagoLabel(key?: string | null): string | null {
     if (!key) return null;

@@ -14,6 +14,7 @@ import {
     IngresoFormData,
 } from './RentabilidadModel';
 import PnlTable from './components/PnlTable';
+import { KpiReporte, etiquetaVariacion, kpisRentabilidad, partesGastos } from './reporteRentabilidad';
 import UtilidadDiariaTable from './components/UtilidadDiariaTable';
 import ComprasSinProductoPanel from './components/ComprasSinProductoPanel';
 import { useAuthStore } from '@/zustand/auth';
@@ -76,6 +77,9 @@ interface RentabilidadViewProps {
     marcarCompraSoloIgv?: (compraId: number, soloCreditoIgv: boolean) => Promise<void>;
     /** Descarga el Excel de utilidad por día del período y sede en pantalla. */
     exportarUtilidadDiaria?: () => Promise<void>;
+    /** Descarga el reporte PDF de lo que se ve: período, sede, tarjetas, P&L y tablas. */
+    exportarPdf?: () => Promise<void>;
+    isGeneratingPdf?: boolean;
 }
 
 // ─── KPI Card ─────────────────────────────────────────────────────────────────
@@ -211,15 +215,17 @@ export default function RentabilidadView(props: RentabilidadViewProps) {
         crearIngreso, actualizarIngreso, eliminarIngreso,
         abrirModalCrearIngreso, abrirModalEditarIngreso, cerrarModalIngreso,
         sedesOptions = [], sedeIdActual = null, marcarCompraSoloIgv, exportarUtilidadDiaria,
+        exportarPdf, isGeneratingPdf = false,
     } = props;
     const rol = useAuthStore((s: any) => s.auth?.rol);
     const esAdmin = rol === 'ADMIN_EMPRESA' || rol === 'ADMIN_SISTEMA';
     // Gastos registrados y compras sin producto: dos cosas distintas que suman
     // al total de la tarjeta. Antes la tarjeta decía 2,402 y el panel 1,578.
-    const comprasGasto = pnl?.comprasConsumo ?? 0;
-    // Envíos (flete y motorizados): con Gastos de envío también suman al total.
-    const enviosGasto = pnl?.gastosEnvioDespacho ?? 0;
-    const gastosRegistrados = (pnl?.gastosTotales ?? 0) - comprasGasto - enviosGasto;
+    const { comprasGasto, enviosGasto } = partesGastos(pnl);
+    // Valores y subtítulos de las tarjetas: los mismos que imprime el PDF.
+    const kpi = Object.fromEntries(
+        kpisRentabilidad(pnl, ingresos.length).map((k) => [k.clave, k]),
+    ) as Record<KpiReporte['clave'], KpiReporte>;
 
     const isNeta = (pnl?.gananciaNeta ?? 0) >= 0;
     const [isHistorialOpen, setIsHistorialOpen] = useState(false);
@@ -294,6 +300,17 @@ export default function RentabilidadView(props: RentabilidadViewProps) {
                         </button>
                     </div>
                     )}
+                    {exportarPdf && (
+                        <button
+                            onClick={exportarPdf}
+                            disabled={isGeneratingPdf || isLoading || !pnl}
+                            className="h-10 px-4 rounded-xl bg-rose-600 text-white text-sm font-bold hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-sm"
+                            data-testid="rentabilidad-pdf"
+                        >
+                            <Icon icon={isGeneratingPdf ? 'line-md:loading-twotone-loop' : 'solar:file-download-bold-duotone'} className="text-base" />
+                            {isGeneratingPdf ? 'Generando…' : 'Reporte PDF'}
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -311,77 +328,56 @@ export default function RentabilidadView(props: RentabilidadViewProps) {
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
                         {/* Ventas Netas */}
                         <KpiCard
-                            title="Ventas Netas"
-                            value={formatCurrency(pnl?.ventasNetas ?? 0)}
+                            title={kpi.ventas.titulo}
+                            value={kpi.ventas.valor}
                             icon="solar:cart-large-4-bold-duotone"
                             iconBg="bg-indigo-50 dark:bg-indigo-900/20"
                             iconColor="text-indigo-600 dark:text-indigo-400"
-                            sub={(pnl?.igvVentas ?? 0) > 0
-                                ? `Sin IGV · ${formatCurrency(pnl!.ventasConIgv ?? 0)} con IGV`
-                                : pnl?.criterioIgv === 'NINGUNO'
-                                    ? 'Ventas brutas (sin descontar IGV)'
-                                    : undefined}
+                            sub={kpi.ventas.sub}
                             subColor="text-indigo-500 dark:text-indigo-400"
                         />
 
                         {/* Ingresos Manuales (operativos del mes) */}
                         <KpiCard
-                            title="Ingresos Manuales"
-                            value={formatCurrency(pnl?.otrosIngresos ?? 0)}
+                            title={kpi.ingresos.titulo}
+                            value={kpi.ingresos.valor}
                             icon="solar:wallet-money-bold-duotone"
                             iconBg="bg-teal-50 dark:bg-teal-900/20"
                             iconColor="text-teal-600 dark:text-teal-400"
-                            sub={(pnl?.otrosIngresos ?? 0) > 0
-                                ? `Suma a la ganancia · ${ingresos.length} registro${ingresos.length === 1 ? '' : 's'}`
-                                : 'Sin ingresos manuales este mes'}
+                            sub={kpi.ingresos.sub}
                             subColor="text-teal-500 dark:text-teal-400"
                         />
 
                         {/* Ganancia Bruta */}
                         <KpiCard
-                            title="Ganancia Bruta"
-                            value={formatCurrency(pnl?.gananciaBruta ?? 0)}
+                            title={kpi.bruta.titulo}
+                            value={kpi.bruta.valor}
                             icon="solar:chart-bold-duotone"
                             iconBg="bg-blue-50 dark:bg-blue-900/20"
                             iconColor="text-blue-600 dark:text-blue-400"
-                            sub={pnl ? `Margen ${formatPercent(pnl.margenBruto)} · Costo real ${formatCurrency(pnl.costoMercaderia)}` : undefined}
+                            sub={kpi.bruta.sub}
                             subColor="text-blue-500 dark:text-blue-400"
                         />
 
-                        {/* Total Gastos Operativos */}
+                        {/* Total Gastos Operativos (gastos registrados + compras sin producto) */}
                         <KpiCard
-                            title="Gastos + compras"
-                            value={formatCurrency(pnl?.gastosTotales ?? 0)}
+                            title={kpi.gastos.titulo}
+                            value={kpi.gastos.valor}
                             icon="solar:bill-list-bold-duotone"
                             iconBg="bg-amber-50 dark:bg-amber-900/20"
                             iconColor="text-amber-600 dark:text-amber-400"
-                            sub={pnl
-                                ? [
-                                    // Lo que suma el total, por separado: los gastos registrados
-                                    // (los del panel) y las compras sin producto (gasolina, comida…).
-                                    `Gastos op. ${formatCurrency(gastosRegistrados)}`,
-                                    comprasGasto > 0 ? `Compras ${formatCurrency(comprasGasto)}` : null,
-                                    enviosGasto > 0 ? `Envíos ${formatCurrency(enviosGasto)}` : null,
-                                    // Las facturas que la empresa no pagó: se dicen, pero no suman.
-                                    (pnl.comprasSoloIgv?.cantidad ?? 0) > 0
-                                        ? `Fuera: ${formatCurrency(pnl.comprasSoloIgv!.neto)} solo IGV`
-                                        : null,
-                                    // Viendo una sede: los gastos compartidos no se le cargan,
-                                    // pero hay que decir cuánto quedó fuera o el número engaña.
-                                    pnl.gastosEmpresa ? `${formatCurrency(pnl.gastosEmpresa)} de empresa no incluidos` : null,
-                                ].filter(Boolean).join(' · ')
-                                : 'Sin gastos registrados'}
+                            sub={kpi.gastos.sub}
                             subColor="text-amber-500 dark:text-amber-400"
                         />
 
                         {/* Ganancia Neta — highlighted */}
                         <KpiCard
-                            title="Ganancia Neta Real"
-                            value={formatCurrency(pnl?.gananciaNeta ?? 0)}
+                            title={kpi.neta.titulo}
+                            value={kpi.neta.valor}
                             icon={isNeta ? 'solar:graph-up-bold-duotone' : 'solar:graph-down-bold-duotone'}
                             iconBg=""
                             iconColor=""
-                            sub={pnl ? `Margen ${formatPercent(pnl.margenNeto)}` : undefined}
+                            sub={kpi.neta.sub}
                             subColor="text-white/70"
                             highlighted
                             highlightColor={isNeta
@@ -391,7 +387,7 @@ export default function RentabilidadView(props: RentabilidadViewProps) {
                                 pnl != null && pnl.comparacion.variacionPorcentaje !== null
                                     ? <VariacionBadge
                                         variacion={pnl.comparacion.variacionPorcentaje}
-                                        label={periodo === 'mes' ? 'vs mes ant.' : periodo === 'dia' ? 'vs día ant.' : 'vs período ant.'}
+                                        label={etiquetaVariacion(periodo)}
                                     />
                                     : undefined
                             }

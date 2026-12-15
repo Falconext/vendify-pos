@@ -1,59 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Icon } from '@iconify/react';
-import { DiaUtilidad, PnlResponse, TotalUtilidad, formatCurrency } from '../RentabilidadModel';
-
-const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
-
-/** "lun 03/11" — el día de la semana ayuda a ver qué días se vende más. */
-function etiquetaDia(fecha: string): { dia: string; semana: string } {
-    const [y, m, d] = fecha.slice(0, 10).split('-').map(Number);
-    const semana = DIAS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-    return { dia: `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`, semana };
-}
-
-const pct = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}%`;
-const monto = (v: number) => (v < 0 ? `−${formatCurrency(Math.abs(v))}` : formatCurrency(v));
-
-/** Si el backend todavía no manda la lista completa, se arma con resumenDiario. */
-function diasDe(pnl: PnlResponse): { dias: DiaUtilidad[]; total: TotalUtilidad } {
-    const dias: DiaUtilidad[] = pnl.utilidadDiaria
-        ?? pnl.resumenDiario.map((d) => ({
-            fecha: String(d.fecha).slice(0, 10),
-            ventasNetas: d.ventasNetas,
-            costoMercaderia: d.costoMercaderia,
-            gananciaBruta: d.gananciaBruta,
-            margenBruto: d.margenBruto,
-            publicidad: d.publicidad,
-            otrosGastos: d.otrosGastos,
-            gastosOperativos: d.gastosOperativos,
-            gananciaNeta: d.gananciaNeta,
-            margenNeto: d.margenNeto,
-            pedidos: d.pedidos,
-        }));
-    if (pnl.utilidadDiariaTotal) return { dias, total: pnl.utilidadDiariaTotal };
-    const suma = (k: keyof DiaUtilidad) => dias.reduce((a, d) => a + Number(d[k] || 0), 0);
-    const ventas = suma('ventasNetas');
-    const bruta = suma('gananciaBruta');
-    const neta = suma('gananciaNeta');
-    const conVenta = dias.filter((d) => d.pedidos > 0).length;
-    return {
-        dias,
-        total: {
-            ventasNetas: ventas,
-            costoMercaderia: suma('costoMercaderia'),
-            gananciaBruta: bruta,
-            margenBruto: ventas > 0 ? (bruta / ventas) * 100 : 0,
-            gastosOperativos: suma('gastosOperativos'),
-            gananciaNeta: neta,
-            margenNeto: ventas > 0 ? (neta / ventas) * 100 : 0,
-            pedidos: suma('pedidos'),
-            diasConVenta: conVenta,
-            diasSinVenta: dias.length - conVenta,
-            ajustesSinDia: pnl.gananciaNeta - neta,
-            gananciaNetaPeriodo: pnl.gananciaNeta,
-        },
-    };
-}
+import { PnlResponse, formatCurrency } from '../RentabilidadModel';
+import { diasDe, etiquetaDia, hayAjusteSinDia, mejorDia, monto, pct } from '../reporteRentabilidad';
 
 interface Props {
     pnl: PnlResponse;
@@ -65,10 +13,10 @@ export default function UtilidadDiariaTable({ pnl, onExportar }: Props) {
     const [soloConVenta, setSoloConVenta] = useState(false);
     const [exportando, setExportando] = useState(false);
     const visibles = soloConVenta ? dias.filter((d) => d.pedidos > 0 || d.gastosOperativos > 0) : dias;
-    const mejor = dias.reduce<DiaUtilidad | null>((m, d) => (d.pedidos > 0 && (!m || d.gananciaNeta > m.gananciaNeta) ? d : m), null);
+    const mejor = mejorDia(dias);
     // Un par de céntimos es redondeo de sumar los días, no un ingreso o gasto:
     // mostrarlo como fila confunde más de lo que explica.
-    const hayAjuste = Math.abs(total.ajustesSinDia) >= 0.05;
+    const hayAjuste = hayAjusteSinDia(total);
 
     const exportar = async () => {
         if (!onExportar) return;

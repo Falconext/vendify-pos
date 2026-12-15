@@ -88,7 +88,7 @@ export default function FinanzasTabs() {
     // Sede compartida por todas las pestañas del análisis (Flujo de Caja tiene su
     // propio filtro interno). `null` = todas las sedes.
     const sede = useSedeFinanzas();
-    const vm = useRentabilidadViewModel(sede.sedeId);
+    const vm = useRentabilidadViewModel(sede.sedeId, sede.sedeNombre);
 
     return (
         <div className="min-h-screen overflow-x-hidden bg-[#F8F9FB] dark:bg-[#0A0D14]">
@@ -200,6 +200,8 @@ export default function FinanzasTabs() {
                         abrirModalEditarIngreso={vm.abrirModalEditarIngreso}
                         cerrarModalIngreso={vm.cerrarModalIngreso}
                         exportarUtilidadDiaria={vm.exportarUtilidadDiaria}
+                        exportarPdf={vm.exportarPdf}
+                        isGeneratingPdf={vm.isGeneratingPdf}
                         marcarCompraSoloIgv={vm.marcarCompraSoloIgv}
                     />
                 </div>
