@@ -159,6 +159,7 @@ export default function FinanzasTabs() {
                     <RentabilidadView
                         mesActual={vm.mesActual}
                         anioActual={vm.anioActual}
+                        gastosEnvio={vm.gastosEnvio}
                         periodo={vm.periodo}
                         dia={vm.dia}
                         fechaInicio={vm.fechaInicio}

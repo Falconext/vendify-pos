@@ -35,6 +35,8 @@ export interface RepartidorFila {
 /** Fila del panel del jefe (`GET /reparto/jefe/pedidos`). */
 export interface FilaReparto {
     comprobanteId: number;
+    /** Lo que se le paga al motorizado por este envío ("Pago del flete"). Solo en el panel del jefe. */
+    costoCourier?: number | null;
     referencia: string;
     situacion: SituacionReparto;
     estado: string;

@@ -4,6 +4,7 @@
  *
  * En el celular salen pegados abajo, donde llega el pulgar.
  */
+import { CampoPagoFlete, errorFlete, fleteCambiado } from '@/utils/pagoFlete';
 import { useState, type ReactNode } from 'react';
 import { Icon } from '@iconify/react';
 import {
@@ -103,7 +104,13 @@ export function DialogoNoEntregado({ guardando, onGuardar, onCerrar, errorExtern
     );
 }
 
-export interface DatosCobro { monto: number; medio: string; referencia?: string }
+export interface DatosCobro {
+    monto: number;
+    medio: string;
+    referencia?: string;
+    /** Solo el jefe, con Gastos de envío en el plan: lo que se le paga al motorizado. */
+    pagoFlete?: number;
+}
 
 /**
  * "Registrar cobro": el monto viene con lo que había que cobrar; el N° de
@@ -112,8 +119,11 @@ export interface DatosCobro { monto: number; medio: string; referencia?: string 
  */
 export function DialogoCobro({
     aCobrar, inicial, guardando, onGuardar, onCerrar, titulo = 'Registrar cobro', textoGuardar = 'Guardar cobro', children, errorExterno,
+    pagoFlete,
 }: {
     errorExterno?: string | null;
+    /** Con esto sale "Pago del flete (S/)" con lo ya anotado. Sin esto, no sale. */
+    pagoFlete?: { inicial: number | null; transportista?: string | null };
     aCobrar: number;
     inicial?: { monto?: number | null; medio?: string | null; referencia?: string | null };
     guardando?: boolean;
@@ -130,17 +140,22 @@ export function DialogoCobro({
     );
     const [referencia, setReferencia] = useState(inicial?.referencia ?? '');
     const [error, setError] = useState<string | null>(null);
+    const [flete, setFlete] = useState(
+        pagoFlete?.inicial != null ? Number(pagoFlete.inicial).toFixed(2) : '',
+    );
     const conOperacion = pideNroOperacion(medio);
 
     const enviar = () => {
-        const e = errorCobro(monto, medio);
+        const e = errorCobro(monto, medio) ?? (pagoFlete ? errorFlete(flete) : null);
         setError(e);
         if (e) return;
         const ref = String(referencia || '').trim();
+        const fleteNuevo = pagoFlete ? fleteCambiado(flete, pagoFlete.inicial) : null;
         onGuardar({
             monto: Math.round(Number(monto) * 100) / 100,
             medio,
             ...(conOperacion && ref ? { referencia: ref } : {}),
+            ...(fleteNuevo !== null ? { pagoFlete: fleteNuevo } : {}),
         });
     };
 
@@ -172,6 +187,16 @@ export function DialogoCobro({
                            onChange={(e) => setReferencia(e.target.value)} placeholder="El que sale en el comprobante"
                            className={claseCampo} />
                 </>
+            )}
+            {pagoFlete && (
+                <div className="mt-3">
+                    <CampoPagoFlete
+                        texto={flete}
+                        onChange={(v) => { setFlete(v); setError(null); }}
+                        transportista={pagoFlete.transportista ?? 'PROPIOS'}
+                        claseEtiqueta="mb-1 block text-xs font-bold uppercase tracking-wide text-gray-400"
+                    />
+                </div>
             )}
             {(error || errorExterno) && <p className="mt-2 text-sm font-semibold text-red-600" data-testid="cobro-error">{error || errorExterno}</p>}
             <button type="button" onClick={enviar} disabled={guardando} data-testid="cobro-guardar"

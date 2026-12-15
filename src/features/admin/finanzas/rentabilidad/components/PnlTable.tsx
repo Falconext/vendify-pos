@@ -1,5 +1,5 @@
 import { Icon } from '@iconify/react';
-import { PnlResponse, OtroIngreso, formatCurrency, formatPercent, getCategoriaLabel, getCategoriaIcon, TIPOS_INGRESO, CATEGORIA_COMPRAS } from '../RentabilidadModel';
+import { PnlResponse, OtroIngreso, formatCurrency, formatPercent, getCategoriaLabel, getCategoriaIcon, TIPOS_INGRESO, CATEGORIA_COMPRAS, AVISO_ENVIOS_MANUAL } from '../RentabilidadModel';
 
 interface PnlTableProps {
     pnl: PnlResponse;
@@ -273,6 +273,11 @@ export default function PnlTable({ pnl }: PnlTableProps) {
                             barColor="bg-amber-400"
                         />
                     ))}
+                    {pnl.avisoEnviosManual && (
+                        <p className="mx-3 mt-1 mb-2 rounded-xl bg-amber-50 dark:bg-amber-900/20 px-3 py-2 text-[11px] font-semibold text-amber-800 dark:text-amber-200" data-testid="aviso-envios-manual">
+                            {AVISO_ENVIOS_MANUAL}
+                        </p>
+                    )}
                 </>
             )}
 

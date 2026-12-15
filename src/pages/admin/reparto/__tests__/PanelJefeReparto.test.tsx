@@ -291,3 +291,44 @@ describe('Panel del jefe de reparto', () => {
         expect(getMock).not.toHaveBeenCalled();
     });
 });
+
+describe('Pago del flete al confirmar el cobro (Gastos de envío)', () => {
+    const conPlan = () => { auth = { rol: 'ADMIN_EMPRESA', empresa: { plan: { features: { tieneGastosEnvio: true } } } }; };
+    const filasConFlete = (costo: number | null) => {
+        const r = respuesta();
+        r.data = r.data.map((f: any) => (f.comprobanteId === 24 ? { ...f, costoCourier: costo } : f));
+        getMock.mockImplementation((url: string) =>
+            url.startsWith('/reparto/jefe/motorizados')
+                ? Promise.resolve({ data: { code: 1, data: MOTORIZADOS } })
+                : Promise.resolve({ data: { code: 1, data: r } }));
+    };
+
+    it('con el plan sale el campo con lo ya anotado y viaja con la confirmación', async () => {
+        conPlan();
+        filasConFlete(8);
+        await abrir();
+        fireEvent.click(within(filaDom(24)).getByTestId('accion-confirmar-cobro'));
+        expect(screen.getByTestId('input-pago-flete')).toHaveValue(8);
+        expect(screen.getByText(/Lo que le pagaste al motorizado por este envío/)).toBeInTheDocument();
+        fireEvent.change(screen.getByTestId('input-pago-flete'), { target: { value: '12' } });
+        fireEvent.click(screen.getByTestId('cobro-guardar'));
+        await waitFor(() => expect(postMock).toHaveBeenCalledWith('/reparto/jefe/pedidos/24/confirmar-cobro', { monto: 75, medio: 'YAPE', referencia: '0099', pagoFlete: 12 }));
+        await waitFor(() => expect(alertMock).toHaveBeenCalledWith(expect.stringContaining('y el flete (S/ 12.00) en el envío'), 'success'));
+    });
+
+    it('sin cambiarlo no se manda', async () => {
+        conPlan();
+        filasConFlete(8);
+        await abrir();
+        fireEvent.click(within(filaDom(24)).getByTestId('accion-confirmar-cobro'));
+        fireEvent.click(screen.getByTestId('cobro-guardar'));
+        await waitFor(() => expect(postMock).toHaveBeenCalledWith('/reparto/jefe/pedidos/24/confirmar-cobro', { monto: 75, medio: 'YAPE', referencia: '0099' }));
+    });
+
+    it('sin el plan no sale el campo', async () => {
+        filasConFlete(8);
+        await abrir();
+        fireEvent.click(within(filaDom(24)).getByTestId('accion-confirmar-cobro'));
+        expect(screen.queryByTestId('campo-pago-flete')).not.toBeInTheDocument();
+    });
+});

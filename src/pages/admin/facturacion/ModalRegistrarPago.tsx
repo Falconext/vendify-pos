@@ -10,6 +10,8 @@ import { AVISO_OPERACION, medioConOperacion, operacionReal, useRestriccionesAses
 import { Calendar } from '@/components/Date';
 import { diaLima, hoyLima } from '@/utils/fechaLima';
 import { cuentaVinculadaA, medioExtra, mediosExtraDeEmpresa, type MedioPagoExtra } from '@/utils/mediosPago';
+import { CampoPagoFlete, guardarPagoFlete, mensajeFlete, tieneGastosEnvio, usePagoFleteDeVenta } from '@/utils/pagoFlete';
+import useAlertStore from '@/zustand/alert';
 
 // Mismo estilo de inputs que "Coordinar envío" (EditarDespachoModal).
 const inp = "w-full h-10 px-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-indigo-400/30 focus:border-indigo-400 transition-all placeholder:text-slate-400";
@@ -65,6 +67,10 @@ const ModalRegistrarPago = ({ comprobante, onClose, onSuccess }: ModalRegistrarP
     const [pagoRegistrado, setPagoRegistrado] = useState<any>(null);
     const [nuevoSaldoFinal, setNuevoSaldoFinal] = useState<number>(0);
     const [error, setError] = useState<string>('');
+
+    // "Pago del flete": con envío y plan con Gastos de envío (desde Corporativo).
+    const { alert } = useAlertStore();
+    const flete = usePagoFleteDeVenta(comprobante?.id, tieneGastosEnvio(auth));
 
     // Cobranza con vendedores de campo: casuística activada por empresa (perfil).
     const cobranzaCampo = Boolean((auth as any)?.empresa?.cobranzaCampo);
@@ -152,6 +158,7 @@ const ModalRegistrarPago = ({ comprobante, onClose, onSuccess }: ModalRegistrarP
         if (bancoObligatorio && cuentasActivas.length > 0 && !cuentaBancariaId) {
             setError('Selecciona la cuenta de destino del pago'); return;
         }
+        if (flete.error) { setError(flete.error); return; }
         setError('');
 
         const vendedorNombre = cobranzaCampo ? usuarios.find((u: any) => u.id === vendedorId)?.nombre : undefined;
@@ -180,6 +187,15 @@ const ModalRegistrarPago = ({ comprobante, onClose, onSuccess }: ModalRegistrarP
             setSubiendoComprobante(false);
             if (!up.success) {
                 setError(up.error || 'El pago se registró, pero falló la subida del comprobante');
+            }
+        }
+
+        // El flete va al despacho, aparte del pago: si falla, el pago ya quedó.
+        if (flete.porGuardar !== null) {
+            try {
+                await guardarPagoFlete(comprobante.id, flete.porGuardar);
+            } catch (e: any) {
+                alert(`El pago se registró, pero no se guardó el pago del flete: ${mensajeFlete(e)}`, 'warning');
             }
         }
 
@@ -250,7 +266,7 @@ const ModalRegistrarPago = ({ comprobante, onClose, onSuccess }: ModalRegistrarP
             ? `No puede ser anterior a la emisión (${aDdMmAaaa(emision)}).`
             : '';
     const pagoAtrasado = !errorFecha && fechaPago < hoy;
-    const puedeRegistrar = !loading && !subiendoComprobante && montoNum > 0 && !montoInvalido && !errorFecha;
+    const puedeRegistrar = !loading && !subiendoComprobante && montoNum > 0 && !montoInvalido && !errorFecha && !flete.error;
     const setMontoLimpio = (v: string) => { setMonto(v); setError(''); };
 
     const content = (
@@ -421,6 +437,17 @@ const ModalRegistrarPago = ({ comprobante, onClose, onSuccess }: ModalRegistrarP
                                 placeholder="Notas adicionales" className={inp} data-testid="input-observacion" />
                         </div>
                     </div>
+
+                    {flete.visible && (
+                        <CampoPagoFlete
+                            texto={flete.texto}
+                            onChange={(v) => { flete.setTexto(v); setError(''); }}
+                            transportista={flete.estado?.transportista}
+                            agrupadaEn={flete.estado?.agrupadaEn}
+                            error={flete.error}
+                            claseEtiqueta={lbl}
+                        />
+                    )}
 
                     {/* Cobranza con vendedores de campo (activada por empresa) */}
                     {cobranzaCampo && (

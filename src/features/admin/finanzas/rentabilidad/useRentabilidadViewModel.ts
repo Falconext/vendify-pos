@@ -2,6 +2,8 @@ import apiClient from '@/utils/apiClient';
 import { useState, useEffect, useCallback } from 'react';
 import { get, post, patch, del } from '@/utils/fetch';
 import useAlertStore from '@/zustand/alert';
+import { useAuthStore } from '@/zustand/auth';
+import { tieneGastosEnvio } from '@/utils/pagoFlete';
 import {
     PnlResponse,
     EvolucionPoint,
@@ -9,6 +11,7 @@ import {
     GastoFormData,
     IngresoManual,
     IngresoFormData,
+    GastosEnvioResumen,
 } from './RentabilidadModel';
 
 export type PeriodoRentabilidad = 'dia' | 'mes' | 'rango';
@@ -44,6 +47,8 @@ interface RentabilidadState {
     gastos: GastoOperativo[];
     ingresos: IngresoManual[];
     valorInventario: number | null;
+    /** Lo pagado a motorizados y en fletes (plan con Gastos de envío). */
+    gastosEnvio: GastosEnvioResumen | null;
     isLoading: boolean;
     isModalOpen: boolean;
     gastoEditando: GastoOperativo | null;
@@ -77,6 +82,7 @@ export function useRentabilidadViewModel(sedeId?: number | null) {
         gastos: [],
         ingresos: [],
         valorInventario: null,
+        gastosEnvio: null,
         isLoading: false,
         isModalOpen: false,
         gastoEditando: null,
@@ -127,6 +133,18 @@ export function useRentabilidadViewModel(sedeId?: number | null) {
             setState(prev => ({ ...prev, pnl: resp.data! }));
         }
     }, [pnlQuery, qSede]);
+
+    // Gastos de envío: solo con la característica del plan (el servidor la exige igual).
+    const auth = useAuthStore((s: any) => s.auth);
+    const conGastosEnvio = tieneGastosEnvio(auth);
+    const fetchGastosEnvio = useCallback(async () => {
+        if (!conGastosEnvio) {
+            setState(prev => ({ ...prev, gastosEnvio: null }));
+            return;
+        }
+        const resp = await get<GastosEnvioResumen>(`analisis-financiero/gastos-envio?${pnlQuery}${qSede}`);
+        setState(prev => ({ ...prev, gastosEnvio: resp.success && resp.data ? resp.data : null }));
+    }, [conGastosEnvio, pnlQuery, qSede]);
 
     const fetchGastos = useCallback(async () => {
         const resp = await get<GastoOperativo[]>(`analisis-financiero/gastos?mes=${mesDePeriodo.mes}&anio=${mesDePeriodo.anio}${qSede}`);
@@ -187,13 +205,13 @@ export function useRentabilidadViewModel(sedeId?: number | null) {
         const load = async () => {
             setState(prev => ({ ...prev, isLoading: true }));
             try {
-                await Promise.all([fetchPnl(), fetchGastos(), fetchIngresos()]);
+                await Promise.all([fetchPnl(), fetchGastos(), fetchIngresos(), fetchGastosEnvio()]);
             } finally {
                 setState(prev => ({ ...prev, isLoading: false }));
             }
         };
         load();
-    }, [pnlQuery, mesDePeriodo.mes, mesDePeriodo.anio, rango.fi, rango.ff, rangoValido, qSede]);
+    }, [pnlQuery, mesDePeriodo.mes, mesDePeriodo.anio, rango.fi, rango.ff, rangoValido, qSede, conGastosEnvio]);
 
     // Fetch evolution and current inventory value only once on mount
     useEffect(() => {
@@ -400,6 +418,7 @@ export function useRentabilidadViewModel(sedeId?: number | null) {
         gastos: state.gastos,
         ingresos: state.ingresos,
         valorInventario: state.valorInventario,
+        gastosEnvio: state.gastosEnvio,
         isLoading: state.isLoading,
         isModalOpen: state.isModalOpen,
         gastoEditando: state.gastoEditando,

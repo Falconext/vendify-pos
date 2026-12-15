@@ -147,3 +147,46 @@ describe('Reporte de envíos · la entrada tiene que ser alcanzable', () => {
         expect(conEntrada.filter((c) => ruteadas.includes(c)).length).toBeGreaterThan(0);
     });
 });
+
+describe('Reporte de envíos · por repartidor (lo pagado a cada motorizado)', () => {
+    const conRepartidores = {
+        ...resumen,
+        courier: 'PROPIOS',
+        porRepartidor: [
+            { nombre: 'Luis', pedidos: 4, montoCobrar: 0, totalVenta: 400, costoCourier: 32 },
+            { nombre: 'GERNI · Pedro', pedidos: 2, montoCobrar: 0, totalVenta: 200, costoCourier: 50 },
+            { nombre: '(sin repartidor)', pedidos: 3, montoCobrar: 0, totalVenta: 300, costoCourier: 63 },
+        ],
+    };
+    beforeEach(() => {
+        getMock.mockImplementation((url: string) =>
+            Promise.resolve({ data: { data: url.includes('/reparto/resumen') ? conRepartidores : {} } }));
+    });
+    afterAll(() => getMock.mockReset());
+
+    it('en reparto propio muestra cuánto se pagó a cada uno, de mayor a menor', async () => {
+        render(<ReporteEnviosModal onClose={() => {}} />);
+        fireEvent.click(screen.getByTestId('reporte-courier-PROPIOS'));
+        const bloque = await screen.findByTestId('bloque-por-repartidor');
+        expect(bloque).toHaveTextContent('Por repartidor · pagado');
+        const texto = bloque.textContent || '';
+        expect(texto).toContain('S/ 50.00');
+        expect(texto).toContain('4 envíos · S/ 32.00');
+        expect(texto.indexOf('Sin motorizado')).toBeLessThan(texto.indexOf('GERNI · Pedro'));
+        expect(texto.indexOf('GERNI · Pedro')).toBeLessThan(texto.indexOf('Luis'));
+    });
+
+    it('en "Todos" no cuenta como motorizado lo que no tiene repartidor (agencias)', async () => {
+        render(<ReporteEnviosModal onClose={() => {}} />);
+        fireEvent.click(screen.getByTestId('reporte-courier-TODOS'));
+        const bloque = await screen.findByTestId('bloque-por-repartidor');
+        expect(bloque).not.toHaveTextContent('Sin motorizado');
+        expect(bloque).toHaveTextContent('Luis');
+    });
+
+    it('en Shalom u Olva no sale', async () => {
+        render(<ReporteEnviosModal onClose={() => {}} />);
+        await screen.findByText('Mes a mes');
+        expect(screen.queryByTestId('bloque-por-repartidor')).not.toBeInTheDocument();
+    });
+});

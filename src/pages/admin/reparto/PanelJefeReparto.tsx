@@ -10,6 +10,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import moment from 'moment';
 import { useAuthStore } from '@/zustand/auth';
+import { tieneGastosEnvio } from '@/utils/pagoFlete';
 import useAlertStore from '@/zustand/alert';
 import { esJefeReparto, esMotorizado, tieneRepartidor, RUTA_MIS_ENTREGAS } from '@/utils/rolReparto';
 import {
@@ -50,6 +51,8 @@ type Modal =
 
 export default function PanelJefeReparto() {
     const auth = useAuthStore((s: any) => s.auth);
+    // "Pago del flete" al confirmar el cobro: plan con Gastos de envío.
+    const conGastosEnvio = tieneGastosEnvio(auth);
     const { alert } = useAlertStore();
     const autorizado = esJefeReparto(auth);
     const hoy = useMemo(() => moment().format('YYYY-MM-DD'), []);
@@ -429,7 +432,8 @@ export default function PanelJefeReparto() {
             {modal?.tipo === 'cobro' && (
                 <DialogoCobro titulo={`Confirmar cobro · ${modal.fila.referencia}`} textoGuardar="Recibí el dinero"
                               aCobrar={modal.fila.aCobrar} inicial={cobroModal ?? undefined} guardando={guardando} onCerrar={() => setModal(null)}
-                              onGuardar={(datos: DatosCobro) => void ejecutar(() => confirmarCobro(modal.fila.comprobanteId, datos), () => 'Cobro confirmado. El pago quedó registrado en la venta.')}>
+                              pagoFlete={conGastosEnvio ? { inicial: modal.fila.costoCourier ?? null, transportista: 'PROPIOS' } : undefined}
+                              onGuardar={(datos: DatosCobro) => void ejecutar(() => confirmarCobro(modal.fila.comprobanteId, datos), () => `Cobro confirmado. El pago quedó registrado en la venta${datos.pagoFlete != null ? ` y el flete (S/ ${datos.pagoFlete.toFixed(2)}) en el envío` : ''}.`)}>
                     <div className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-900/20 dark:text-amber-100" data-testid="cobro-declarado">
                         {cobroModal?.declaradoEn ? (
                             <>

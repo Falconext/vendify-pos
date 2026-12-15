@@ -26,6 +26,16 @@ export interface CompraSinProducto {
     soloCreditoIgv: boolean;
 }
 
+/** GET analisis-financiero/gastos-envio: lo pagado por envíos (EnvioDespacho.costoCourier). */
+export interface GastoEnvioGrupo { nombre: string; envios: number; monto: number }
+export interface GastosEnvioResumen {
+    periodo: { fechaInicio: string; fechaFin: string };
+    motorizados: { monto: number; envios: number; porRepartidor: GastoEnvioGrupo[] };
+    fletes: { monto: number; envios: number; porCourier: GastoEnvioGrupo[] };
+    total: number;
+    enviosSinPago: number;
+}
+
 export interface PnlResponse {
     periodo: {
         mes: number;
@@ -59,6 +69,10 @@ export interface PnlResponse {
     gastosTotales: number;
     gastoPublicidad: number;
     gastosPorCategoria: Array<{ categoria: string; etiqueta: string | null; monto: number }>;
+    /** Lo pagado por envíos del período (plan con Gastos de envío). Ya está en gastosTotales. */
+    gastosEnvioDespacho?: number;
+    /** Hay envíos pagados y además gastos "Envíos" anotados a mano. */
+    avisoEnviosManual?: boolean;
     /**
      * Gastos marcados como "de toda la empresa" (sin sede) que NO están sumados
      * arriba porque se está viendo una sede concreta. 0 en la vista consolidada.
@@ -272,15 +286,21 @@ export type CategoriaKey = typeof CATEGORIAS_FIJAS[number]['key'];
 
 // Categoría virtual del P&L: compras de consumo propio (no es un GastoOperativo).
 export const CATEGORIA_COMPRAS = 'COMPRAS';
+// Categoría virtual del P&L: lo pagado por envíos (Pago del flete / Pago al
+// courier), con la característica `tieneGastosEnvio` del plan.
+export const CATEGORIA_ENVIOS_DESPACHO = 'ENVIOS_DESPACHO';
+export const AVISO_ENVIOS_MANUAL = "También tienes gastos 'Envíos' anotados a mano: revisa que no sean los mismos fletes.";
 
 export function getCategoriaLabel(key: string): string {
     if (key === CATEGORIA_COMPRAS) return 'Compra';
+    if (key === CATEGORIA_ENVIOS_DESPACHO) return 'Envíos (flete y motorizados)';
     const found = CATEGORIAS_FIJAS.find(c => c.key === key);
     return found ? found.label : key;
 }
 
 export function getCategoriaIcon(key: string): string {
     if (key === CATEGORIA_COMPRAS) return 'solar:cart-large-2-bold-duotone';
+    if (key === CATEGORIA_ENVIOS_DESPACHO) return 'solar:scooter-bold-duotone';
     const found = CATEGORIAS_FIJAS.find(c => c.key === key);
     return found ? found.icon : 'solar:box-bold-duotone';
 }

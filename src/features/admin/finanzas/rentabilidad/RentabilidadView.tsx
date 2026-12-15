@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import {
     PnlResponse,
+    GastosEnvioResumen,
     GastoOperativo,
     EvolucionPoint,
     formatCurrency,
@@ -17,6 +18,7 @@ import UtilidadDiariaTable from './components/UtilidadDiariaTable';
 import ComprasSinProductoPanel from './components/ComprasSinProductoPanel';
 import { useAuthStore } from '@/zustand/auth';
 import GastosPanel from './components/GastosPanel';
+import GastosEnvioPanel from './components/GastosEnvioPanel';
 import IngresosPanel from './components/IngresosPanel';
 import EvolucionChart from './components/EvolucionChart';
 import GastoFormModal from './components/GastoFormModal';
@@ -35,6 +37,8 @@ interface RentabilidadViewProps {
     gastos: GastoOperativo[];
     ingresos: IngresoManual[];
     valorInventario: number | null;
+    /** Lo pagado por envíos (plan con Gastos de envío); `null` = no se muestra. */
+    gastosEnvio?: GastosEnvioResumen | null;
     isLoading: boolean;
     isModalOpen: boolean;
     gastoEditando: GastoOperativo | null;
@@ -197,7 +201,7 @@ function InventarioNota({ valorInventario }: { valorInventario: number }) {
 
 export default function RentabilidadView(props: RentabilidadViewProps) {
     const {
-        mesActual, anioActual, pnl, evolucion, gastos, ingresos, valorInventario,
+        mesActual, anioActual, pnl, evolucion, gastos, ingresos, valorInventario, gastosEnvio = null,
         isLoading, isModalOpen, gastoEditando, isSaving, isCurrentOrFuture,
         isIngresoModalOpen, ingresoEditando, isSavingIngreso,
         navegarMes, crearGasto, actualizarGasto, eliminarGasto,
@@ -213,7 +217,9 @@ export default function RentabilidadView(props: RentabilidadViewProps) {
     // Gastos registrados y compras sin producto: dos cosas distintas que suman
     // al total de la tarjeta. Antes la tarjeta decía 2,402 y el panel 1,578.
     const comprasGasto = pnl?.comprasConsumo ?? 0;
-    const gastosRegistrados = (pnl?.gastosTotales ?? 0) - comprasGasto;
+    // Envíos (flete y motorizados): con Gastos de envío también suman al total.
+    const enviosGasto = pnl?.gastosEnvioDespacho ?? 0;
+    const gastosRegistrados = (pnl?.gastosTotales ?? 0) - comprasGasto - enviosGasto;
 
     const isNeta = (pnl?.gananciaNeta ?? 0) >= 0;
     const [isHistorialOpen, setIsHistorialOpen] = useState(false);
@@ -355,6 +361,7 @@ export default function RentabilidadView(props: RentabilidadViewProps) {
                                     // (los del panel) y las compras sin producto (gasolina, comida…).
                                     `Gastos op. ${formatCurrency(gastosRegistrados)}`,
                                     comprasGasto > 0 ? `Compras ${formatCurrency(comprasGasto)}` : null,
+                                    enviosGasto > 0 ? `Envíos ${formatCurrency(enviosGasto)}` : null,
                                     // Las facturas que la empresa no pagó: se dicen, pero no suman.
                                     (pnl.comprasSoloIgv?.cantidad ?? 0) > 0
                                         ? `Fuera: ${formatCurrency(pnl.comprasSoloIgv!.neto)} solo IGV`
@@ -406,7 +413,9 @@ export default function RentabilidadView(props: RentabilidadViewProps) {
                                     onEditar={abrirModalEditar}
                                     onEliminar={eliminarGasto}
                                     comprasConsumo={comprasGasto}
+                                    enviosDespacho={enviosGasto}
                                 />
+                                {gastosEnvio && <GastosEnvioPanel pnl={pnl} gastosEnvio={gastosEnvio} />}
                                 {(pnl.comprasSinProducto?.length ?? 0) > 0 && marcarCompraSoloIgv && (
                                     <ComprasSinProductoPanel
                                         compras={pnl.comprasSinProducto!}

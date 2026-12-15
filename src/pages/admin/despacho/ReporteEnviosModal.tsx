@@ -50,6 +50,7 @@ type Resumen = {
     porCourier?: Grupo[];
     porEstado?: Grupo[];
     porSede?: Grupo[];
+    porRepartidor?: Grupo[];
     incompletos?: { documento: string; falta: string }[];
 };
 
@@ -297,6 +298,17 @@ export function ReporteEnviosModal({ onClose }: { onClose: () => void }) {
                                 icono="solar:clipboard-check-bold-duotone"
                                 grupos={resumen?.porEstado}
                             />
+                            {(courier === 'PROPIOS' || courier === 'TODOS') && (
+                                <Bloque
+                                    // Cuánto se le pagó a cada motorizado ("Pago al
+                                    // courier" / "Pago del flete"). Ya iba en el Excel.
+                                    titulo="Por repartidor · pagado"
+                                    icono="solar:scooter-bold-duotone"
+                                    grupos={gruposPorRepartidor(resumen?.porRepartidor, courier)}
+                                    modo="pagado"
+                                    testId="bloque-por-repartidor"
+                                />
+                            )}
                         </div>
                     </>
                 )}
@@ -328,21 +340,39 @@ export function ReporteEnviosModal({ onClose }: { onClose: () => void }) {
     );
 }
 
+/**
+ * Repartidores ordenados por lo que se les pagó. En "Todos" los envíos por
+ * agencia caen en "(sin repartidor)": ese renglón ahí no es un motorizado.
+ */
+function gruposPorRepartidor(grupos: Grupo[] | undefined, courier: Courier): Grupo[] {
+    if (!Array.isArray(grupos)) return [];
+    return grupos
+        .filter((g) => courier !== 'TODOS' || g.nombre !== '(sin repartidor)')
+        .map((g) => (g.nombre === '(sin repartidor)' ? { ...g, nombre: 'Sin motorizado' } : g))
+        .sort((a, b) => Number(b.costoCourier ?? 0) - Number(a.costoCourier ?? 0) || b.pedidos - a.pedidos);
+}
+
 function Bloque({
     titulo,
     icono,
     grupos,
     etiqueta,
+    modo = 'pedidos',
+    testId,
 }: {
     titulo: string;
     icono: string;
     grupos?: Grupo[];
     etiqueta?: (nombre: string) => string;
+    /** `pagado`: la barra y la cifra son lo pagado al courier, con los envíos al lado. */
+    modo?: 'pedidos' | 'pagado';
+    testId?: string;
 }) {
     if (!Array.isArray(grupos) || grupos.length === 0) return null;
-    const max = Math.max(...grupos.map((g) => g.pedidos), 1);
+    const valor = (g: Grupo) => (modo === 'pagado' ? Number(g.costoCourier ?? 0) : g.pedidos);
+    const max = Math.max(...grupos.map(valor), 1);
     return (
-        <div className="rounded-2xl border border-slate-200 p-3 dark:border-slate-800">
+        <div className="rounded-2xl border border-slate-200 p-3 dark:border-slate-800" data-testid={testId}>
             <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-slate-500">
                 <Icon icon={icono} className="text-base" />
                 {titulo}
@@ -354,14 +384,23 @@ function Bloque({
                             <span className="truncate font-semibold text-slate-700 dark:text-slate-200">
                                 {etiqueta ? etiqueta(g.nombre) : g.nombre}
                             </span>
-                            <span className="shrink-0 font-black text-slate-900 dark:text-white">
-                                {g.pedidos}
-                            </span>
+                            {modo === 'pagado' ? (
+                                <span className="shrink-0 text-slate-500">
+                                    {g.pedidos} envío{g.pedidos === 1 ? '' : 's'} ·{' '}
+                                    <span className="font-black text-slate-900 dark:text-white">
+                                        S/ {Number(g.costoCourier ?? 0).toFixed(2)}
+                                    </span>
+                                </span>
+                            ) : (
+                                <span className="shrink-0 font-black text-slate-900 dark:text-white">
+                                    {g.pedidos}
+                                </span>
+                            )}
                         </div>
                         <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                             <div
-                                className="h-full rounded-full bg-indigo-500"
-                                style={{ width: `${(g.pedidos / max) * 100}%` }}
+                                className={`h-full rounded-full ${modo === 'pagado' ? 'bg-amber-500' : 'bg-indigo-500'}`}
+                                style={{ width: `${(valor(g) / max) * 100}%` }}
                             />
                         </div>
                     </div>

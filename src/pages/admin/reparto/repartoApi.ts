@@ -76,7 +76,7 @@ export const devolverPedido = (comprobanteId: number, nota?: string) =>
         'No se pudo marcar como devuelto.',
     );
 
-export const confirmarCobro = (comprobanteId: number, body: { monto?: number; medio?: string; referencia?: string }) =>
+export const confirmarCobro = (comprobanteId: number, body: { monto?: number; medio?: string; referencia?: string; pagoFlete?: number }) =>
     llamar<FilaReparto>(() => apiClient.post(`/reparto/jefe/pedidos/${comprobanteId}/confirmar-cobro`, body), 'No se pudo confirmar el cobro.');
 
 /* ── Motorizado ────────────────────────────────────────────────────────── */
