@@ -28,6 +28,9 @@ export interface FiltrosInformales {
     sedeId?: number | null;
     /** Solo si el usuario puede filtrar por vendedor. */
     usuarioId?: number | null;
+    /** Solo las notas que llevan este producto (o una de sus variantes). */
+    productoId?: number | null;
+    clienteId?: number | null;
 }
 
 /** Filtros de las notas de venta/pedido para `comprobante/listar` y `comprobante/exportar-resumen`. */
@@ -50,6 +53,8 @@ export function paramsInformales(f: FiltrosInformales): Record<string, string | 
     }
     if (f.usuarioId) params.usuarioId = f.usuarioId;
     if (f.sedeId) params.sedeId = f.sedeId;
+    if (f.productoId) params.productoId = f.productoId;
+    if (f.clienteId) params.clienteId = f.clienteId;
     return params;
 }
 
@@ -62,6 +67,9 @@ export interface FiltrosFormales {
     soloPendientesSunat?: boolean;
     sedeId?: number | null;
     usuarioId?: number | null;
+    /** Solo los comprobantes que llevan este producto (o una de sus variantes). */
+    productoId?: number | null;
+    clienteId?: number | null;
 }
 
 /** Filtros de boletas/facturas para `comprobante/listar` y `comprobante/exportar-resumen`. */
@@ -77,6 +85,8 @@ export function paramsFormales(f: FiltrosFormales): Record<string, string | numb
     if (f.soloPendientesSunat) params.soloPendientesSunat = 'true';
     if (f.usuarioId) params.usuarioId = f.usuarioId;
     if (f.sedeId) params.sedeId = f.sedeId;
+    if (f.productoId) params.productoId = f.productoId;
+    if (f.clienteId) params.clienteId = f.clienteId;
     return params;
 }
 

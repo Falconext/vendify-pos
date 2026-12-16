@@ -42,6 +42,8 @@ import BotonExportar from '@/components/BotonExportar';
 import { paramsFormales } from './filtrosListado';
 import { respuestaSunat, tieneCdrSunat, tieneXmlSunat } from './adjuntosSunat';
 import FiltrosFechaRapidos from '@/components/FiltrosFechaRapidos';
+import BuscadorFiltro from '@/components/BuscadorFiltro';
+import { buscarClientes, buscarProductos, precioDelProductoEnFila, type OpcionBuscada } from '@/services/historialVentas.service';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4001/api';
 
@@ -125,6 +127,9 @@ const Comprobantes = () => {
     const [fechaFin, setFechaFin] = useState<string>(moment().endOf('month').format("YYYY-MM-DD"));
     const [stateInvoice, setStateInvoice] = useState<string>("TODOS");
     const [selectedSedeId, setSelectedSedeId] = useState<number | null>(null);
+    // Producto + cliente: "¿a cuánto le dejé esto a este cliente?".
+    const [productoFiltro, setProductoFiltro] = useState<OpcionBuscada | null>(null);
+    const [clienteFiltro, setClienteFiltro] = useState<OpcionBuscada | null>(null);
     const [selectedUsuarioId, setSelectedUsuarioId] = useState<number | null>(null);
     const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
     const [paymentMethod, setPaymentMethod] = useState<string>("Efectivo");
@@ -294,7 +299,9 @@ const Comprobantes = () => {
                 estado: stateInvoice === "TODOS" ? "" : stateInvoice,
                 ...(soloPendientesSunat ? { soloPendientesSunat: 'true' } : {}),
                 ...(canFilterByUsuario && selectedUsuarioId ? { usuarioId: selectedUsuarioId } : {}),
-                ...(effectiveSedeId ? { sedeId: effectiveSedeId } : {})
+                ...(effectiveSedeId ? { sedeId: effectiveSedeId } : {}),
+                ...(productoFiltro ? { productoId: productoFiltro.id } : {}),
+                ...(clienteFiltro ? { clienteId: clienteFiltro.id } : {}),
             })
                 .filter(([, value]) => value !== undefined)
                 .reduce((obj, [key, value]) => ({ ...obj, [key]: value }), {});
@@ -323,7 +330,7 @@ const Comprobantes = () => {
                 setInvoicesLoading(false);
             }
         }
-    }, [currentPage, itemsPerPage, debounce, fechaInicio, fechaFin, stateInvoice, soloPendientesSunat, effectiveSedeId, selectedUsuarioId, canFilterByUsuario]);
+    }, [currentPage, itemsPerPage, debounce, fechaInicio, fechaFin, stateInvoice, soloPendientesSunat, effectiveSedeId, selectedUsuarioId, canFilterByUsuario, productoFiltro, clienteFiltro]);
 
     // Estable: el modal de baja lo llama al ver la baja aceptada.
     const recargarTrasBaja = useCallback(() => { void fetchFormalInvoices(); }, [fetchFormalInvoices]);
@@ -391,6 +398,8 @@ const Comprobantes = () => {
             sunatRetriesCount: (item as any).sunatRetriesCount ?? 0,
             sunatErrorMsg: item.sunatErrorMsg ?? null,
             documentoId: (item as any).documentoId,
+            // Con el filtro de producto: a cuánto salió ese producto aquí.
+            precioProducto: precioDelProductoEnFila(item as any),
         };
 
         const canEmitirSunat = ["BOLETA", "FACTURA", "NOTA DE CREDITO", "NOTA DE DEBITO"].includes(rowBase.comprobante);
@@ -719,6 +728,8 @@ const Comprobantes = () => {
         stateInvoice !== 'TODOS' ? stateInvoice : '',
         selectedSedeId,
         selectedUsuarioId,
+        productoFiltro?.id,
+        clienteFiltro?.id,
     ].filter(Boolean).length;
 
     return (
@@ -775,6 +786,8 @@ const Comprobantes = () => {
                                 soloPendientesSunat,
                                 sedeId: effectiveSedeId,
                                 usuarioId: canFilterByUsuario ? selectedUsuarioId : null,
+                                productoId: productoFiltro?.id ?? null,
+                                clienteId: clienteFiltro?.id ?? null,
                             }),
                             listado: 'true',
                         })}
@@ -852,6 +865,28 @@ const Comprobantes = () => {
                         </div>
                         {/* Fila 2: filtros (fechas, estado, sede, vendedor, formato) */}
                         <div className="flex flex-wrap items-end gap-2.5">
+                            <div className="w-full sm:w-56">
+                                <BuscadorFiltro
+                                    label="Producto"
+                                    placeholder="Nombre o código"
+                                    valor={productoFiltro}
+                                    onCambiar={(v) => { setProductoFiltro(v); setcurrentPage(1); }}
+                                    buscar={buscarProductos}
+                                    testId="filtro-producto"
+                                    icono="solar:box-minimalistic-linear"
+                                />
+                            </div>
+                            <div className="w-full sm:w-56">
+                                <BuscadorFiltro
+                                    label="Cliente"
+                                    placeholder="Nombre, DNI o RUC"
+                                    valor={clienteFiltro}
+                                    onCambiar={(v) => { setClienteFiltro(v); setcurrentPage(1); }}
+                                    buscar={buscarClientes}
+                                    testId="filtro-cliente"
+                                    icono="solar:user-linear"
+                                />
+                            </div>
                             <div className="w-full sm:w-40">
                                 <Calendar text="Desde" name="fechaInicio" value={moment(fechaInicio).format('DD/MM/YYYY')} onChange={handleDate} className="admin-date-filter" portal />
                             </div>
@@ -919,6 +954,7 @@ const Comprobantes = () => {
                                         { label: 'Comprobante', key: 'comprobanteBadge' },
                                         { label: 'Cliente', key: 'clientBadge' },
                                         'Importe',
+                                        ...(productoFiltro ? [{ label: 'Precio del producto', key: 'precioProducto' }] : []),
                                         'Num doc',
                                         'Vendedor',
                                         'Sede',

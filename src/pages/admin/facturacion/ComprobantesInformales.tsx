@@ -1,5 +1,7 @@
 import { CLASE_ETIQUETA_PREVENTA, etiquetaPreventaDePedido } from '@/pages/admin/preventas/preventasModelo';
 import FiltrosFechaRapidos from '@/components/FiltrosFechaRapidos';
+import BuscadorFiltro from '@/components/BuscadorFiltro';
+import { buscarClientes, buscarProductos, precioDelProductoEnFila, type OpcionBuscada } from '@/services/historialVentas.service';
 import { ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 import Input from "@/components/Input";
 import DataTable from "@/components/Datatable";
@@ -146,6 +148,9 @@ const ComprobantesInformales = () => {
     const [tipoNota, setTipoNota] = useState<TipoNotaFiltro>("TODOS");
     const [soloSinConvertir, setSoloSinConvertir] = useState(false);
     const [selectedSedeId, setSelectedSedeId] = useState<number | null>(null);
+    // Producto + cliente: "¿a cuánto le dejé esto a este cliente?".
+    const [productoFiltro, setProductoFiltro] = useState<OpcionBuscada | null>(null);
+    const [clienteFiltro, setClienteFiltro] = useState<OpcionBuscada | null>(null);
     const [selectedUsuarioId, setSelectedUsuarioId] = useState<number | null>(null);
     const [isOpenModalImportarNV, setIsOpenModalImportarNV] = useState(false);
     const [isOpenConfigFormato, setIsOpenConfigFormato] = useState(false);
@@ -383,6 +388,8 @@ const ComprobantesInformales = () => {
             fabricacion,
             esOT: item.tipoDoc === 'OT',
             _item: item,
+            // Con el filtro de producto: a cuánto salió ese producto aquí.
+            precioProducto: precioDelProductoEnFila(item as any),
         };
 
         const acciones = (
@@ -567,7 +574,9 @@ const ComprobantesInformales = () => {
         sinConvertir: soloSinConvertir,
         sedeId: effectiveSedeId,
         usuarioId: canFilterByUsuario ? selectedUsuarioId : null,
-    }), [debounce, fechaInicio, fechaFin, stateInvoice, estadoFabricacion, tipoNota, soloSinConvertir, effectiveSedeId, selectedUsuarioId, canFilterByUsuario]);
+        productoId: productoFiltro?.id ?? null,
+        clienteId: clienteFiltro?.id ?? null,
+    }), [debounce, fechaInicio, fechaFin, stateInvoice, estadoFabricacion, tipoNota, soloSinConvertir, effectiveSedeId, selectedUsuarioId, canFilterByUsuario, productoFiltro, clienteFiltro]);
 
     const recargarLista = useCallback(() => {
         getAllInvoices({ ...filtrosActuales(), page: currentPage, limit: itemsPerPage });
@@ -994,6 +1003,28 @@ const ComprobantesInformales = () => {
                         </div>
                         {/* Fila 2: filtros (fechas, estado, sede, vendedor, formato) */}
                         <div className="flex flex-wrap items-end gap-2.5">
+                            <div className="w-full sm:w-56">
+                                <BuscadorFiltro
+                                    label="Producto"
+                                    placeholder="Nombre o código"
+                                    valor={productoFiltro}
+                                    onCambiar={(v) => { setProductoFiltro(v); setcurrentPage(1); }}
+                                    buscar={buscarProductos}
+                                    testId="filtro-producto"
+                                    icono="solar:box-minimalistic-linear"
+                                />
+                            </div>
+                            <div className="w-full sm:w-56">
+                                <BuscadorFiltro
+                                    label="Cliente"
+                                    placeholder="Nombre, DNI o RUC"
+                                    valor={clienteFiltro}
+                                    onCambiar={(v) => { setClienteFiltro(v); setcurrentPage(1); }}
+                                    buscar={buscarClientes}
+                                    testId="filtro-cliente"
+                                    icono="solar:user-linear"
+                                />
+                            </div>
                             <div className="w-full sm:w-40">
                                 <Calendar text="Desde" name="fechaInicio" value={moment(fechaInicio).format('DD/MM/YYYY')} onChange={handleDate} className="admin-date-filter" portal />
                             </div>
@@ -1173,6 +1204,7 @@ const ComprobantesInformales = () => {
                                     // Junto al cliente: la tabla es ancha y al final quedaba fuera de vista.
                                     ...(hayOT ? [{ label: 'Fabricación', key: 'fabricacion' }] : []),
                                     'Importe',
+                                    ...(productoFiltro ? [{ label: 'Precio del producto', key: 'precioProducto' }] : []),
                                     { label: 'Saldo', key: 'saldoBadge' },
                                     'Num doc',
                                     'Vendedor',

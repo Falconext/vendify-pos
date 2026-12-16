@@ -8,6 +8,8 @@ import { BarcodeScannerInput } from "@/components/BarcodeScannerInput";
 import apiClient from "@/utils/apiClient";
 import ModalAnticipos from "./ModalAnticipos";
 import ModalHistorialCompras from "./ModalHistorialCompras";
+import ModalHistorialVentas from "./ModalHistorialVentas";
+import { esNombreGenericoCliente } from "@/pages/admin/despacho/repartoPropio";
 import { puedeVerCostos } from "@/services/historialCompras.service";
 import { useAuthStore } from "@/zustand/auth";
 import { DETALLE_ADICIONAL_MAX } from '@/utils/detalleAdicional';
@@ -24,6 +26,11 @@ export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?
     const [historialDe, setHistorialDe] = useState<{ id: number; nombre: string } | null>(null);
     const verCostos = puedeVerCostos(useAuthStore((s: any) => s.auth));
     const conHistorial = (item: any) => verCostos && item.__catalogType === 'PRODUCTO' && !esServicio(item);
+    // Historial de ventas (a quién, cuándo y a cuánto): no es dato sensible, lo ve todo el que vende.
+    const [ventasDe, setVentasDe] = useState<{ id: number; nombre: string } | null>(null);
+    const conHistorialVentas = (item: any) => item.__catalogType === 'PRODUCTO';
+    // El cliente de la venta en curso, salvo el genérico (CLIENTES VARIOS no dice nada de precios).
+    const clienteDeLaVenta = vm.selectedClient?.id && !esNombreGenericoCliente(vm.selectedClient?.nombre) ? vm.selectedClient : null;
     const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
     // Subir/cambiar imagen del producto directo desde la card del POS
     const [uploadingId, setUploadingId] = useState<number | null>(null);
@@ -556,6 +563,18 @@ export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?
                                     <Icon icon="solar:bill-list-linear" className="text-lg" />
                                 </button>
                             )}
+                            {conHistorialVentas(item) && (
+                                <button
+                                    type="button"
+                                    onClick={() => setVentasDe({ id: item.id, nombre: item.descripcion })}
+                                    title="Historial de ventas"
+                                    aria-label="Historial de ventas"
+                                    data-testid={`historial-ventas-${item.id}`}
+                                    className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-gray-200 bg-white text-gray-500 transition hover:border-emerald-300 hover:text-emerald-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                >
+                                    <Icon icon="solar:history-linear" className="text-lg" />
+                                </button>
+                            )}
                             </div>
                         );
                     })}
@@ -633,6 +652,19 @@ export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?
                                         className="absolute right-2 bottom-2 grid h-8 w-8 place-items-center rounded-lg bg-white/95 text-gray-600 shadow-md ring-1 ring-black/5 transition hover:bg-violet-600 hover:text-white dark:bg-slate-900/90 dark:text-slate-200"
                                     >
                                         <Icon icon="solar:bill-list-linear" className="text-[17px]" />
+                                    </button>
+                                )}
+                                {/* Historial de ventas, en la misma imagen: tampoco agrega el producto. */}
+                                {conHistorialVentas(item) && (
+                                    <button
+                                        type="button"
+                                        onClick={(e) => { e.stopPropagation(); setVentasDe({ id: item.id, nombre: item.descripcion }); }}
+                                        title="Historial de ventas"
+                                        aria-label="Historial de ventas"
+                                        data-testid={`historial-ventas-${item.id}`}
+                                        className={`absolute bottom-2 ${conHistorial(item) ? 'right-11' : 'right-2'} grid h-8 w-8 place-items-center rounded-lg bg-white/95 text-gray-600 shadow-md ring-1 ring-black/5 transition hover:bg-emerald-600 hover:text-white dark:bg-slate-900/90 dark:text-slate-200`}
+                                    >
+                                        <Icon icon="solar:history-linear" className="text-[17px]" />
                                     </button>
                                 )}
                             </div>
@@ -805,6 +837,14 @@ export const POSCatalogLayout = ({ vm, layout = 'CATALOGO' }: { vm: any; layout?
                 productoId={historialDe.id}
                 nombre={historialDe.nombre}
                 onClose={() => setHistorialDe(null)}
+            />
+        )}
+        {ventasDe && (
+            <ModalHistorialVentas
+                productoId={ventasDe.id}
+                nombre={ventasDe.nombre}
+                cliente={clienteDeLaVenta}
+                onClose={() => setVentasDe(null)}
             />
         )}
         {infoProduct && (
