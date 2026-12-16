@@ -26,6 +26,8 @@ export interface Combo {
   precioCombo: number;
   descuentoPorcentaje: number;
   activo: boolean;
+  /** Código de la etiqueta: escanearlo en el POS agrega el combo entero. */
+  codigoBarras?: string | null;
   fechaInicio?: string;
   fechaFin?: string;
   items: ComboItem[];
@@ -36,6 +38,8 @@ export interface CreateComboDto {
   descripcion?: string;
   imagenUrl?: string;
   precioCombo: number;
+  /** Vacío o null quita el código. */
+  codigoBarras?: string | null;
   activo?: boolean;
   fechaInicio?: string;
   fechaFin?: string;
@@ -96,7 +100,7 @@ export const useCombosStore = create<CombosState>()(
           useAlertStore.getState().alert('Combo creado correctamente', 'success');
           return true;
         } else {
-          useAlertStore.getState().alert(resp.message || 'Error al crear combo', 'error');
+          useAlertStore.getState().alert(resp.message || resp.error || 'Error al crear combo', 'error');
           return false;
         }
       } catch (error: any) {
@@ -121,7 +125,7 @@ export const useCombosStore = create<CombosState>()(
           useAlertStore.getState().alert('Combo actualizado correctamente', 'success');
           return true;
         } else {
-          useAlertStore.getState().alert(resp.message || 'Error al actualizar combo', 'error');
+          useAlertStore.getState().alert(resp.message || resp.error || 'Error al actualizar combo', 'error');
           return false;
         }
       } catch (error: any) {

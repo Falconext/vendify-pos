@@ -8,7 +8,7 @@ import useAlertStore from '@/zustand/alert';
 import { etiquetaProductoKit, opcionesDeKit, requiereVariante } from './kitOpciones';
 
 const initialForm = {
-    nombre: '', descripcion: '', imagenUrl: '', precioCombo: 0,
+    nombre: '', descripcion: '', imagenUrl: '', precioCombo: 0, codigoBarras: '',
     activo: true, fechaInicio: '', fechaFin: '',
     items: [] as { productoId: number; cantidad: number }[],
 };
@@ -24,6 +24,10 @@ export const useCombosViewModel = () => {
     const [uploading, setUploading] = useState(false);
     const [form, setForm] = useState(initialForm);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const [generandoCodigo, setGenerandoCodigo] = useState(false);
+    // Etiquetas: combos a imprimir (null = modal cerrado) y la selección múltiple.
+    const [etiquetasIds, setEtiquetasIds] = useState<number[] | null>(null);
+    const [seleccionEtiquetas, setSeleccionEtiquetas] = useState<Set<number>>(new Set());
 
     /**
      * Lo que ofrece el selector: un producto con tallas/colores entra como cada
@@ -56,6 +60,7 @@ export const useCombosViewModel = () => {
             setForm({
                 nombre: combo.nombre, descripcion: combo.descripcion || '',
                 imagenUrl: combo.imagenUrl || '', precioCombo: Number(combo.precioCombo),
+                codigoBarras: combo.codigoBarras || '',
                 activo: combo.activo, fechaInicio: combo.fechaInicio ? combo.fechaInicio.split('T')[0] : '',
                 fechaFin: combo.fechaFin ? combo.fechaFin.split('T')[0] : '',
                 items: combo.items.map(i => ({ productoId: i.productoId, cantidad: i.cantidad })),
@@ -129,6 +134,8 @@ export const useCombosViewModel = () => {
         const payload = {
             nombre: form.nombre, descripcion: form.descripcion || undefined,
             imagenUrl: form.imagenUrl || undefined, precioCombo: form.precioCombo,
+            // Vacío = sin código (al editar, lo quita).
+            codigoBarras: form.codigoBarras.trim() || null,
             activo: form.activo, fechaInicio: form.fechaInicio || undefined,
             fechaFin: form.fechaFin || undefined, items: form.items,
         };
@@ -173,6 +180,37 @@ export const useCombosViewModel = () => {
         else useAlertStore.getState().alert('Primero guarda el kit para poder subir la imagen al servidor.', 'info');
     };
 
+    /**
+     * Botón "Generar" del código de barras: pide al servidor un EAN-13 interno
+     * libre (no choca con otro combo ni con ningún producto). Se guarda con el kit.
+     */
+    const generarCodigoBarras = async () => {
+        setGenerandoCodigo(true);
+        try {
+            const qs = editingCombo ? `?comboId=${editingCombo.id}` : '';
+            const resp = await apiClient.get(`/combos/codigo-barras/sugerido${qs}`);
+            const codigo = resp.data?.data?.codigoBarras ?? resp.data?.codigoBarras;
+            if (codigo) setForm(prev => ({ ...prev, codigoBarras: String(codigo) }));
+        } catch (error: any) {
+            useAlertStore.getState().alert(error?.response?.data?.message || 'No se pudo generar el código', 'error');
+        } finally {
+            setGenerandoCodigo(false);
+        }
+    };
+
+    const alternarSeleccionEtiqueta = (id: number) =>
+        setSeleccionEtiquetas(prev => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+
+    const abrirEtiquetas = (ids: number[]) => { if (ids.length) setEtiquetasIds(ids); };
+
+    // Al cerrar se refresca: "Generar los que faltan" pudo asignar códigos.
+    const cerrarEtiquetas = () => { setEtiquetasIds(null); fetchCombos(true); };
+
     const handleEliminarCombo = async (id: number) => {
         if (!confirm('¿Estás seguro de eliminar este kit?')) return;
         await deleteCombo(id);
@@ -185,5 +223,8 @@ export const useCombosViewModel = () => {
         getProductOptionLabel, buscarEnCatalogo, requiereVariante, opcionesProducto,
         calcularPrecioRegular, calcularDescuento, calcularCosto, guardarCombo, onFileSelect,
         handleEliminarCombo, toggleComboActivo, refreshCombos,
+        generandoCodigo, generarCodigoBarras,
+        etiquetasIds, abrirEtiquetas, cerrarEtiquetas,
+        seleccionEtiquetas, setSeleccionEtiquetas, alternarSeleccionEtiqueta,
     };
 };

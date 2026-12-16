@@ -5,6 +5,7 @@ import InputPro from '@/components/InputPro';
 import { Calendar } from '@/components/Date';
 import Select from '@/components/Select';
 import { etiquetaProductoKit } from '@/features/admin/tienda/kitOpciones';
+import ModalEtiquetasBarras from '@/features/admin/kardex/products/components/ModalEtiquetasBarras';
 import {
   InventoryCard,
   InventoryEmptyState,
@@ -27,6 +28,7 @@ export default function CombosAdmin() {
   const filteredCombos = vm.combos.filter((combo) => {
     const matchesSearch = !search.trim()
       || combo.nombre.toLowerCase().includes(search.toLowerCase())
+      || String(combo.codigoBarras || '').toLowerCase() === search.trim().toLowerCase()
       || String(combo.descripcion || '').toLowerCase().includes(search.toLowerCase());
     const matchesStatus = status === 'TODOS'
       || (status === 'ACTIVOS' ? combo.activo : !combo.activo);
@@ -60,6 +62,12 @@ export default function CombosAdmin() {
               onClick={() => vm.refreshCombos()}
             />
             <InventoryToolbarButton
+              icon="mdi:barcode"
+              label={vm.seleccionEtiquetas.size ? `Etiquetas (${vm.seleccionEtiquetas.size})` : 'Etiquetas'}
+              // Sin selección imprime los que se ven con el filtro actual.
+              onClick={() => vm.abrirEtiquetas(vm.seleccionEtiquetas.size ? [...vm.seleccionEtiquetas] : filteredCombos.map((c) => c.id))}
+            />
+            <InventoryToolbarButton
               icon="solar:add-circle-bold"
               label="Nuevo kit"
               onClick={() => vm.abrirModal()}
@@ -76,6 +84,18 @@ export default function CombosAdmin() {
               icon="solar:box-linear"
               label={`${filteredCombos.length} kits`}
             />
+            {filteredCombos.length > 0 && (
+              <label className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  data-testid="combos-seleccionar-todos"
+                  className="h-4 w-4 accent-violet-600"
+                  checked={filteredCombos.every((c) => vm.seleccionEtiquetas.has(c.id))}
+                  onChange={(e) => vm.setSeleccionEtiquetas(e.target.checked ? new Set(filteredCombos.map((c) => c.id)) : new Set())}
+                />
+                Seleccionar
+              </label>
+            )}
             <div className="flex flex-wrap gap-2">
               {(['TODOS', 'ACTIVOS', 'INACTIVOS'] as const).map((option) => (
                 <button
@@ -118,9 +138,24 @@ export default function CombosAdmin() {
                   <span className={`px-2.5 py-1 rounded-full text-xs font-bold backdrop-blur-md shadow-lg ${combo.activo ? 'bg-green-500/80 text-white' : 'bg-gray-500/80 text-white'}`}>{combo.activo ? 'Activo' : 'Inactivo'}</span>
                   <span className="bg-red-500/80 text-white px-2.5 py-1 rounded-full text-xs font-bold backdrop-blur-md shadow-lg">-{Math.round(Number(combo.descuentoPorcentaje))}%</span>
                 </div>
+                <div className="absolute left-3 top-3">
+                  <input
+                    type="checkbox"
+                    aria-label={`Seleccionar ${combo.nombre} para etiquetas`}
+                    data-testid={`combo-seleccion-${combo.id}`}
+                    checked={vm.seleccionEtiquetas.has(combo.id)}
+                    onChange={() => vm.alternarSeleccionEtiqueta(combo.id)}
+                    className="h-4 w-4 cursor-pointer accent-violet-600"
+                  />
+                </div>
               </div>
               <div className="p-5">
                 <h3 className="font-bold text-lg mb-1 text-gray-900 dark:text-white">{combo.nombre}</h3>
+                {combo.codigoBarras && (
+                  <p className="-mt-0.5 mb-1 inline-flex items-center gap-1 font-mono text-[11px] text-gray-400 dark:text-gray-500">
+                    <Icon icon="mdi:barcode" width={14} />{combo.codigoBarras}
+                  </p>
+                )}
                 <p className="text-sm text-gray-500 dark:text-gray-400 mb-3 line-clamp-2">{combo.descripcion || 'Sin descripción'}</p>
                 <div className="flex items-center justify-between mb-4 bg-gray-50 dark:bg-slate-800 rounded-xl p-3">
                   <div>
@@ -140,6 +175,7 @@ export default function CombosAdmin() {
                 )}
                 <div className="flex gap-2">
                   <button onClick={() => vm.toggleComboActivo(combo)} className={`flex-1 py-2.5 rounded-2xl text-sm font-semibold transition-all ${combo.activo ? 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700 border border-transparent dark:border-slate-700' : 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/50 border border-green-200 dark:border-green-800/50'}`}>{combo.activo ? 'Desactivar' : 'Activar'}</button>
+                  <button onClick={() => vm.abrirEtiquetas([combo.id])} title="Imprimir etiquetas" aria-label={`Etiquetas de ${combo.nombre}`} data-testid={`combo-etiquetas-${combo.id}`} className="p-2.5 bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-gray-300 rounded-2xl hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors border border-transparent dark:border-slate-700"><Icon icon="mdi:barcode" width={18} /></button>
                   <button onClick={() => vm.abrirModal(combo)} className={`p-2.5 ${t.soft} dark:bg-indigo-900/30 dark:text-indigo-400 rounded-2xl hover:opacity-80 transition-colors border dark:border-indigo-800/50`}><Icon icon="solar:pen-bold" width={18} /></button>
                   <button onClick={() => vm.handleEliminarCombo(combo.id)} className="p-2.5 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-2xl hover:bg-red-200 dark:hover:bg-red-900/50 transition-colors border dark:border-red-800/50"><Icon icon="solar:trash-bin-trash-bold" width={18} /></button>
                 </div>
@@ -190,6 +226,25 @@ export default function CombosAdmin() {
               <div className="space-y-5 border-slate-100 p-6 dark:border-slate-800 lg:border-r">
                 <InputPro name="nombre" isLabel label="Nombre del kit *" value={vm.form.nombre} onChange={(e) => vm.setForm(prev => ({ ...prev, nombre: e.target.value }))} placeholder="Ej: Kit de cervezas" />
                 <InputPro isLabel name="descripcion" label="Descripción" value={vm.form.descripcion} onChange={(e) => vm.setForm(prev => ({ ...prev, descripcion: e.target.value }))} placeholder="Lo que verá el cliente en la tienda" />
+
+                <div>
+                  <div className="flex items-end gap-2">
+                    <div className="min-w-0 flex-1">
+                      <InputPro isLabel name="codigoBarras" label="Código de barras" value={vm.form.codigoBarras} onChange={(e) => vm.setForm(prev => ({ ...prev, codigoBarras: e.target.value }))} placeholder="Escanéalo o genera uno" />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={vm.generarCodigoBarras}
+                      disabled={vm.generandoCodigo}
+                      data-testid="combo-generar-codigo"
+                      className="mb-[2px] inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                      <Icon icon={vm.generandoCodigo ? 'svg-spinners:180-ring-with-bg' : 'mdi:barcode'} width={16} />
+                      Generar
+                    </button>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">Al escanearlo en la venta entra el kit completo. No puede repetir el código de un producto.</p>
+                </div>
 
                 <div>
                   <p className="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">Imagen</p>
@@ -397,6 +452,11 @@ export default function CombosAdmin() {
         </div>
         );
       })()}
+      <ModalEtiquetasBarras
+        isOpen={vm.etiquetasIds !== null}
+        onClose={vm.cerrarEtiquetas}
+        comboIds={vm.etiquetasIds ?? []}
+      />
     </InventoryPage>
   );
 }

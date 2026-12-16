@@ -40,8 +40,35 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   /** Productos a etiquetar. Se piden al backend al abrir. */
-  productoIds: number[];
+  productoIds?: number[];
+  /**
+   * Combos / packs a etiquetar (en vez de productos): mismo modal, mismos
+   * tamaños; el precio es el del combo y al escanearlo el POS agrega el combo.
+   */
+  comboIds?: number[];
 }
+
+/** De dónde salen las etiquetas: productos o combos usan el mismo modal. */
+const fuenteDeEtiquetas = (esCombo: boolean) =>
+  esCombo
+    ? {
+        base: '/combos/codigos-barras',
+        clave: 'comboIds',
+        plural: 'combos',
+        singular: 'combo',
+        prefijo: '29',
+        nombre: 'Nombre del combo',
+      }
+    : {
+        base: '/productos/codigos-barras',
+        clave: 'productoIds',
+        plural: 'productos',
+        singular: 'producto',
+        prefijo: '2',
+        nombre: 'Nombre del producto',
+      };
+
+const SIN_IDS: number[] = [];
 
 /**
  * Se imprime el código que el producto ya tiene: EAN-13 si lo es, Code 128 si
@@ -51,8 +78,11 @@ interface Props {
 const conCodigoImprimible = (data: EtiquetaProducto[]): EtiquetaProducto[] =>
   data.map((p) => ({ ...p, valido: simbologiaDeCodigo(p.codigoBarras) !== null }));
 
-export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: Props) {
+export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds, comboIds }: Props) {
   const auth = useAuthStore((s) => s.auth);
+  const esCombo = Array.isArray(comboIds);
+  const ids = comboIds ?? productoIds ?? SIN_IDS;
+  const fuente = fuenteDeEtiquetas(esCombo);
   const [cargando, setCargando] = useState(false);
   const [generando, setGenerando] = useState(false);
   const [productos, setProductos] = useState<EtiquetaProducto[]>([]);
@@ -80,19 +110,19 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
   };
 
   useEffect(() => {
-    if (!isOpen || !productoIds.length) return;
+    if (!isOpen || !ids.length) return;
     let cancelado = false;
     (async () => {
       setCargando(true);
       try {
-        const resp = await apiClient.post('/productos/codigos-barras/etiquetas', { productoIds });
+        const resp = await apiClient.post(`${fuente.base}/etiquetas`, { [fuente.clave]: ids });
         const data = conCodigoImprimible(resp.data?.data ?? resp.data ?? []);
         if (cancelado) return;
         setProductos(data);
         setSeleccionados(new Set(data.filter((p) => p.valido).map((p) => p.id)));
         setCantidades(Object.fromEntries(data.map((p) => [p.id, 1])));
       } catch {
-        if (!cancelado) useAlertStore.getState().alert('No se pudieron cargar los productos', 'error');
+        if (!cancelado) useAlertStore.getState().alert(`No se pudieron cargar los ${fuente.plural}`, 'error');
       } finally {
         if (!cancelado) setCargando(false);
       }
@@ -100,7 +130,8 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
     return () => {
       cancelado = true;
     };
-  }, [isOpen, productoIds]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, ids, esCombo]);
 
   // Lo que se lista e imprime: con "solo con stock", los agotados ni aparecen.
   const visibles = useMemo(
@@ -116,11 +147,11 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
     if (!sinCodigo.length) return;
     setGenerando(true);
     try {
-      const gen = await apiClient.post('/productos/codigos-barras/generar', {
-        productoIds: sinCodigo.map((p) => p.id),
+      const gen = await apiClient.post(`${fuente.base}/generar`, {
+        [fuente.clave]: sinCodigo.map((p) => p.id),
       });
       const generados: unknown[] = gen.data?.data?.generados ?? gen.data?.generados ?? [];
-      const resp = await apiClient.post('/productos/codigos-barras/etiquetas', { productoIds });
+      const resp = await apiClient.post(`${fuente.base}/etiquetas`, { [fuente.clave]: ids });
       const data = conCodigoImprimible(resp.data?.data ?? resp.data ?? []);
       setProductos(data);
       setSeleccionados(new Set(data.filter((p) => p.valido).map((p) => p.id)));
@@ -130,7 +161,7 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
         .alert(
           generados.length
             ? `Se generaron ${generados.length} códigos de barra`
-            : 'No hubo códigos por generar: esos productos ya tienen uno que no se puede imprimir',
+            : `No hubo códigos por generar: esos ${fuente.plural} ya tienen uno que no se puede imprimir`,
           generados.length ? 'success' : 'error',
         );
     } catch (e: any) {
@@ -233,7 +264,7 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
               <h2 className="truncate text-base font-bold text-gray-800 dark:text-white sm:text-lg">Etiquetas de código de barras</h2>
               <p className="text-xs text-gray-500">
                 {etiquetas.length} etiqueta{etiquetas.length === 1 ? '' : 's'} a imprimir ·{' '}
-                {visibles.filter((p) => seleccionados.has(p.id)).length} de {visibles.length} productos
+                {visibles.filter((p) => seleccionados.has(p.id)).length} de {visibles.length} {fuente.plural}
               </p>
             </div>
           </div>
@@ -307,8 +338,9 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
               </p>
               <div className="flex flex-col gap-1.5">
                 {[
-                  ['Nombre del producto', mostrarNombre, setMostrarNombre],
-                  ['Variante (color / talla)', mostrarVariante, setMostrarVariante],
+                  [fuente.nombre, mostrarNombre, setMostrarNombre],
+                  // Un combo no tiene talla ni color.
+                  ...(esCombo ? [] : [['Variante (color / talla)', mostrarVariante, setMostrarVariante]]),
                   ['Precio', mostrarPrecio, setMostrarPrecio],
                 ].map(([label, valor, set]: any) => (
                   <label key={label} className="flex items-center gap-2 text-xs font-semibold text-gray-700 dark:text-gray-300">
@@ -325,7 +357,7 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
             </div>
 
             <div>
-              <p className="mb-2 text-[10px] font-black uppercase tracking-wide text-gray-500">Qué productos</p>
+              <p className="mb-2 text-[10px] font-black uppercase tracking-wide text-gray-500">Qué {fuente.plural}</p>
               <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 dark:text-gray-300">
                 <input
                   type="checkbox"
@@ -333,7 +365,7 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
                   onChange={(e) => cambiarSoloConStock(e.target.checked)}
                   className="h-4 w-4 accent-violet-600"
                 />
-                Solo productos con stock
+                Solo {fuente.plural} con stock
               </label>
               {soloConStock && ocultosSinStock > 0 && (
                 <p className="mt-1 text-[11px] leading-snug text-gray-400">
@@ -345,10 +377,10 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
             {sinCodigo.length > 0 && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/50 dark:bg-amber-900/20">
                 <p className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
-                  {sinCodigo.length} producto{sinCodigo.length === 1 ? '' : 's'} sin código de barras
+                  {sinCodigo.length} {fuente.singular}{sinCodigo.length === 1 ? '' : 's'} sin código de barras
                 </p>
                 <p className="mt-0.5 text-[11px] leading-snug text-amber-700 dark:text-amber-400">
-                  Se les asignará un EAN-13 interno (prefijo 2), válido para cualquier escáner y sin
+                  Se les asignará un EAN-13 interno (prefijo {fuente.prefijo}), válido para cualquier escáner y sin
                   riesgo de chocar con un producto de fábrica.
                 </p>
                 <button
@@ -385,7 +417,7 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
                   <thead className="text-[10px] font-black uppercase tracking-wide text-gray-500">
                     <tr>
                       <th className="py-1.5 pr-2 w-8" />
-                      <th className="py-1.5 pr-2">Producto</th>
+                      <th className="py-1.5 pr-2">{esCombo ? 'Combo' : 'Producto'}</th>
                       <th className="py-1.5 pr-2">Código</th>
                       <th className="py-1.5 pr-2 w-24">Cantidad</th>
                     </tr>
@@ -489,7 +521,7 @@ export default function ModalEtiquetasBarras({ isOpen, onClose, productoIds }: P
                 )}
                 {!etiquetas.length && (
                   <p className="py-10 text-center text-xs text-gray-400">
-                    Selecciona al menos un producto con código de barras.
+                    Selecciona al menos un {fuente.singular} con código de barras.
                   </p>
                 )}
               </div>

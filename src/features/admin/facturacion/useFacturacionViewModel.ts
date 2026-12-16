@@ -2139,10 +2139,28 @@ export const useFacturacionViewModel = () => {
         setBarcodeError(false);
         
         try {
-            const queryParams = sedeActiva?.id ? `?sedeId=${sedeActiva.id}` : '';
+            // incluirCombos: si el código es la etiqueta de un combo / pack, viene el combo.
+            const queryParams = `?incluirCombos=1${sedeActiva?.id ? `&sedeId=${sedeActiva.id}` : ''}`;
             const resp: any = await get(`productos/barcode/${encodeURIComponent(trimmed)}${queryParams}`);
             const producto = resp?.data ?? resp;
-            if (producto?.id && producto?.disponibleEnSede === false) {
+            if (producto?.esCombo && producto?.combo?.id) {
+                // Etiqueta de un combo / pack: entra igual que al tocarlo en el
+                // catálogo (mismo precio, mismo control de stock, mismo descuento de
+                // cada producto al emitir). Se prefiere el combo ya cargado en el POS.
+                const cargado = (combos || []).find((c: any) => Number(c?.id) === Number(producto.combo.id));
+                handleComboClick(cargado ?? producto.combo);
+                setBarcodeInput('');
+            } else if (producto?.multipleMatches) {
+                // Prefijo (4+) coincide con varios productos: no se agrega ninguno para
+                // no facturar el equivocado; se pide precisar más caracteres.
+                useAlertStore.getState().alert(
+                    `Hay ${producto.count} productos cuyo código empieza con "${trimmed}". Escribe más caracteres para identificarlo.`,
+                    'warning',
+                );
+                setBarcodeInput('');
+                setBarcodeError(true);
+                setTimeout(() => setBarcodeError(false), 2000);
+            } else if (producto?.id && producto?.disponibleEnSede === false) {
                 // Existe en la empresa pero NO está asignado a esta sede: no se
                 // vende desde aquí (catálogo por sede). Se asigna desde Inventario.
                 useAlertStore.getState().alert(
