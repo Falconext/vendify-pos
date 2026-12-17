@@ -213,7 +213,7 @@ export default function ResellerClientes() {
         const alcanza = Number(info.saldo) >= Number(info.costo);
         setConfirm({
             title: 'Renovar suscripción',
-            information: `Se renovará ${row.empresa} por S/ ${Number(info.costo).toFixed(2)} (${info.ciclo === 'ANUAL' ? 'anual: +365 días' : 'mensual: +30 días'}). Tu saldo actual es S/ ${Number(info.saldo).toFixed(2)}.${alcanza ? '' : ' ⚠️ Saldo insuficiente: recarga antes de renovar.'}`,
+            information: `Se renovará ${row.empresa} por S/ ${Number(info.costo).toFixed(2)} (${info.ciclo === 'ANUAL' ? 'anual: +1 año' : 'mensual: +1 mes'}). Tu saldo actual es S/ ${Number(info.saldo).toFixed(2)}.${alcanza ? '' : ' ⚠️ Saldo insuficiente: recarga antes de renovar.'}`,
             confirmText: 'Renovar',
             onConfirm: async () => { await renovarCliente(auth.resellerId!, row.id); },
         });
